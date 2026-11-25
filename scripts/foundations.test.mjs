@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {mkdtempSync, mkdirSync, writeFileSync, readFileSync, existsSync, cpSync, rmSync, chmodSync} from 'node:fs';
+import {mkdtempSync, mkdirSync, writeFileSync, readFileSync, existsSync, cpSync, rmSync, chmodSync, constants} from 'node:fs';
 import {resolve, dirname, join, delimiter} from 'node:path';
 import {tmpdir} from 'node:os';
 import {fileURLToPath} from 'node:url';
@@ -30,7 +30,7 @@ function fixture(t){
  json(root,'package.json',pkg);
  // Test double for npm: no network, dependencies or product checks. Never use this outside fixture.
  const shimDir=join(root,'fixture-bin');mkdirSync(shimDir);
- write(root,'fixture-bin/shim.mjs',`import {writeFileSync} from 'node:fs';import {join} from 'node:path';const [op,name]=process.argv.slice(2);const outputs=${JSON.stringify(outputs)};if(op==='audit')process.exit(0);if(op!=='run')process.exit(2);if(process.env.FIXTURE_FAIL===name)process.exit(7);if(outputs[name]&&process.env.FIXTURE_MISSING!==name)writeFileSync(join(process.env.KAWING_EVIDENCE_DIR,outputs[name]),JSON.stringify({fixture:true,case:name}));`);
+ write(root,'fixture-bin/shim.mjs',`import {writeFileSync,mkdirSync,symlinkSync} from 'node:fs';import {join} from 'node:path';const [op,name]=process.argv.slice(2);const outputs=${JSON.stringify(outputs)};if(op==='audit')process.exit(0);if(op!=='run')process.exit(2);if(process.env.FIXTURE_FAIL===name)process.exit(7);if(outputs[name]&&process.env.FIXTURE_MISSING!==name){const p=join(process.env.KAWING_EVIDENCE_DIR,outputs[name]);if(process.env.FIXTURE_DIRECTORY===name)mkdirSync(p);else if(process.env.FIXTURE_SYMLINK===name){writeFileSync(p+'.target',JSON.stringify({fixture:true,case:name}));symlinkSync(p+'.target',p);}else writeFileSync(p,process.env.FIXTURE_BAD_JSON===name?'not JSON':JSON.stringify({fixture:true,case:name}));}`);
  if(process.platform==='win32')write(root,'fixture-bin/npm.cmd','@echo off\r\n"%KAWING_TEST_NODE%" "%~dp0shim.mjs" %*\r\nexit /b %errorlevel%\r\n');
  else {write(root,'fixture-bin/npm','#!/bin/sh\nexec "$KAWING_TEST_NODE" "$(dirname "$0")/shim.mjs" "$@"\n');chmodSync(join(shimDir,'npm'),0o755);}
  const env={...process.env,GITHUB_REPOSITORY:'fixture/example',KAWING_TEST_NODE:process.execPath};
@@ -42,7 +42,7 @@ function fixture(t){
    for(const k of Object.keys(env))if(k.toLowerCase()==='pathext')delete env[k];
    env.PATHEXT='.COM;.EXE;.BAT;.CMD';
  }else env.PATH=shimDir+delimiter+originalPath;
- for(const k of Object.keys(env))if(['GITHUB_OUTPUT','GITHUB_STEP_SUMMARY','GITHUB_SHA','FIXTURE_FAIL','FIXTURE_MISSING','CLAUDE_CODE_SUBAGENT_MODEL'].includes(k))delete env[k];
+ for(const k of Object.keys(env))if(['GITHUB_OUTPUT','GITHUB_STEP_SUMMARY','GITHUB_SHA','FIXTURE_FAIL','FIXTURE_MISSING','FIXTURE_DIRECTORY','FIXTURE_BAD_JSON','FIXTURE_SYMLINK','CLAUDE_CODE_SUBAGENT_MODEL'].includes(k))delete env[k];
  const run=(file,more={},args=[])=>spawnSync(process.execPath,[join(root,file),...args],{cwd:root,env:{...env,...more},encoding:'utf8',timeout:30000});
  const check=()=>run('scripts/check-governance.mjs');
  const release=(more={})=>run('scripts/release-readiness.mjs',more);
@@ -65,6 +65,8 @@ test('empty or shared mandatory folders fail unless sharing approved',t=>{const 
 test('release rejects invalid governance',t=>{const f=fixture(t);write(f.root,'DESIGN.md','__REQUIRED_VISUAL_BASELINE__');status(f.release(),1);assert.equal(f.report().ready,false);});
 test('release rejects missing script and no-op script',t=>{const f=fixture(t);delete f.pkg.scripts.lint;f.pkg.scripts.typecheck='echo fake pass';json(f.root,'package.json',f.pkg);status(f.release(),1);const r=f.report();assert.equal(r.checks.find(x=>x.name==='lint').status,'fail');assert.equal(r.checks.find(x=>x.name==='typecheck').status,'fail');});
 test('release rejects failed task and missing evidence',t=>{const f=fixture(t);status(f.release({FIXTURE_FAIL:'test:e2e',FIXTURE_MISSING:'test:a11y'}),1);const r=f.report();assert.equal(r.checks.find(x=>x.name==='test:e2e').status,'fail');assert.match(r.checks.find(x=>x.name==='test:a11y').detail,/Missing or invalid evidence/);});
+test('release rejects directory and malformed evidence reports',t=>{const f=fixture(t);status(f.release({FIXTURE_DIRECTORY:'test:e2e',FIXTURE_BAD_JSON:'test:a11y'}),1);const r=f.report();for(const name of ['test:e2e','test:a11y']){const result=r.checks.find(x=>x.name===name);assert.equal(result.status,'fail');assert.match(result.detail,/Missing or invalid evidence/);}assert.equal(r.ready,false);});
+test('release rejects symlink evidence when no-follow is supported',{skip:process.platform==='win32'||!constants.O_NOFOLLOW},t=>{const f=fixture(t);status(f.release({FIXTURE_SYMLINK:'test:e2e'}),1);const r=f.report();assert.equal(r.checks.find(x=>x.name==='test:e2e').status,'fail');assert.equal(r.ready,false);});
 test('release accepts passing synthetic scripts with all reports',t=>{const f=fixture(t);status(f.release(),0);assert.equal(f.report().ready,true);});
 test('documentation gate requires changelog, checkpoint, README and affected design/module docs',async()=>{const {requiredDocs}=await import('./check-docs.mjs');const tracked=new Set(['README.md','CHANGELOG.md','docs/CURRENT.md','DESIGN.md','src/ui/README.md','src/ui/button.tsx']);const changed=['src/ui/button.tsx'];assert.deepEqual(requiredDocs(changed,tracked),['CHANGELOG.md','DESIGN.md','README.md','docs/CURRENT.md','src/ui/README.md']);assert.deepEqual(requiredDocs([...changed,...tracked],tracked),[]);assert.deepEqual(requiredDocs(['docs/CURRENT.md'],tracked),[]);});
 test('documentation gate requires architecture and quality documents for affected paths',async()=>{const {requiredDocs}=await import('./check-docs.mjs');const tracked=new Set(['README.md','CHANGELOG.md','docs/CURRENT.md','ARCHITECTURE.md','QUALITY.md']);assert.deepEqual(requiredDocs(['src/server/service.ts','.github/workflows/quality.yml','README.md','CHANGELOG.md','docs/CURRENT.md'],tracked),['ARCHITECTURE.md','QUALITY.md','TECHNICAL-OVERVIEW.md']);});

@@ -1,4 +1,4 @@
-import { readFileSync, existsSync, mkdirSync, mkdtempSync, statSync, writeFileSync, appendFileSync } from 'node:fs';
+import { readFileSync, existsSync, mkdirSync, mkdtempSync, openSync, fstatSync, closeSync, constants, writeFileSync, appendFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { spawnSync } from 'node:child_process';
 const root = resolve('.');
@@ -42,7 +42,16 @@ if (pm && report.checks.every(c=>c.status==='pass')) {
     if (/^\s*(?:true|echo(?:\s+.*)?|exit\s+0|node\s+-e\s+["']?process\.exit\(0\)["']?)\s*$/i.test(pkg.scripts[name])) {record(name,'fail',0,'Trivial no-op script');continue;}
     execute(name,['run',name]);
     if(reports[name]&&report.checks.at(-1).status==='pass'){
-      try{const p=resolve(evidenceDir,reports[name]);if(!statSync(p).isFile())throw Error('Not a file');const data=JSON.parse(readFileSync(p,'utf8'));if(!data||typeof data!=='object'||Object.keys(data).length===0)throw Error('Empty report');}catch(error){report.checks.at(-1).status='fail';report.checks.at(-1).detail='Missing or invalid evidence '+reports[name]+': '+error.message;}
+      try {
+        const p=resolve(evidenceDir,reports[name]);
+        // Validate and read the same open file, not two independent pathname lookups.
+        const fd=openSync(p,constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0) | (constants.O_NONBLOCK ?? 0));
+        try {
+          if(!fstatSync(fd).isFile())throw Error('Not a regular file');
+          const data=JSON.parse(readFileSync(fd,'utf8'));
+          if(!data||typeof data!=='object'||Object.keys(data).length===0)throw Error('Empty report');
+        } finally { closeSync(fd); }
+      } catch(error){report.checks.at(-1).status='fail';report.checks.at(-1).detail='Missing or invalid evidence '+reports[name]+': '+error.message;}
     }
   }
 } else for (const name of ['dependency-audit',...required]) record(name,'blocked',0,'Invalid configuration');

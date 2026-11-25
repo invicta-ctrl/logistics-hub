@@ -23,3 +23,6 @@ Isolated Node 22.23.4 is now available; see CURRENT for executable path and veri
 
 ### Exact development-tool license review
 Four reviewed packages (axe-core, @axe-core/playwright, minimatch and @isaacs/nonrecursive-glob-match) are permitted for development/CI tooling only with exact pinned version, license, dev-only lock flag and installed license notice. This does not authorize redistribution or runtime bundling; any scope/version change requires re-review. Remaining Sharp/libvips LGPL/composite license entries and institutional asset rights fail closed. Existing landing snapshots are unapproved review candidates in ignored quality/runs; no Windows-to-Linux baseline substitution.
+
+### Evidence reader security repair
+PR #97 CodeQL alert 14 identified a pathname check/read race. The project-local readiness runner opens evidence once, validates the same descriptor with fstat, reads it and closes it in finally; no-follow and nonblocking flags are used where supported. Foundation tests exercise malformed JSON, directories, symlinks on supported platforms and valid reports. New readiness failures are not waived under the owner's latest direction. No master kit change in this slice.
