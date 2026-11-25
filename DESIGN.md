@@ -16,3 +16,6 @@ Follow AGENTS visual workflow and mandatory localhost preview; inspect the actua
 ## Product overrides
 Use the adopted design research; establish product-specific semantic tokens, typography and layouts in Figma; actual approved colors/type/layout remain pending. Preserve licensed identity assets and real workflow behavior. No generic card-heavy AI aesthetic or decorative noise.
 If no override exists, record the adopted baseline and why; do not invent visual decisions. For the component library, record supported theme token contract, primitive family, Figma reference, variants and states, accessibility, ownership, versioning and release criteria.
+
+## Existing stock-menu compatibility — LH-GOV-001
+Mobile bottom sheets (including the photo menu) retain their sheet entrance. Anchored row menus retain a short entrance that stays inside the viewport; native positioning precedes the expanded-state announcement, and the fallback uses normal document flow. Preserve keyboard Escape and focus restoration. This is a regression fix to an existing approved interaction, not a new visual baseline or redesign.

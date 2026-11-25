@@ -1622,8 +1622,9 @@ dialog.sheet:focus-visible { outline: 2px solid var(--brand); outline-offset: -2
     @keyframes sheet-in { from { transform: translateY(100%); } }
     @keyframes sheet-out { to { transform: translateY(100%); } }
     .menu { transition-duration: var(--dur-3); }
-    .menu:not(:popover-open) { opacity: 1; transform: translateY(100%); }
-    @starting-style { .menu:popover-open { opacity: 1; transform: translateY(100%); } }
+    /* Only bottom sheets slide a full height; anchored row menus must stay in the viewport. */
+    .menu:is(:not(.menu--row), .photo-menu):not(:popover-open) { opacity: 1; transform: translateY(100%); }
+    @starting-style { .menu:is(:not(.menu--row), .photo-menu):popover-open { opacity: 1; transform: translateY(100%); } }
   }
   @keyframes rise { from { opacity: 0; transform: translateY(8px); } }
   @keyframes fade-out { to { opacity: 0; } }

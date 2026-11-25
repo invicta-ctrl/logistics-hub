@@ -182,7 +182,7 @@ export function rowActionMenu(id: string, label: string, actions: Html): Html {
 export function bindRowActionMenus(scope: HTMLElement): void {
   const native = "showPopover" in HTMLElement.prototype;
   const triggers = [...scope.querySelectorAll<HTMLButtonElement>("[data-row-menu]")];
-  const position = (trigger: HTMLButtonElement, menu: HTMLElement) => requestAnimationFrame(() => {
+  const position = (trigger: HTMLButtonElement, menu: HTMLElement) => {
     const triggerRect = trigger.getBoundingClientRect();
     const menuRect = menu.getBoundingClientRect();
     const gutter = 8;
@@ -191,7 +191,7 @@ export function bindRowActionMenus(scope: HTMLElement): void {
     const top = below + menuRect.height <= window.innerHeight - gutter ? below : Math.max(gutter, triggerRect.top - menuRect.height - 4);
     menu.style.left = `${Math.round(left)}px`;
     menu.style.top = `${Math.round(top)}px`;
-  });
+  };
   for (const trigger of triggers) {
     const menu = document.getElementById(trigger.getAttribute("aria-controls") ?? "");
     if (!(menu instanceof HTMLElement)) continue;
@@ -199,8 +199,8 @@ export function bindRowActionMenus(scope: HTMLElement): void {
     expanded(false);
     if (native) menu.addEventListener("toggle", (event) => {
       const open = (event as ToggleEvent).newState === "open";
-      expanded(open);
       if (open) position(trigger, menu);
+      expanded(open);
     });
     else {
       trigger.removeAttribute("popovertarget");
@@ -212,8 +212,8 @@ export function bindRowActionMenus(scope: HTMLElement): void {
         const open = menu.hidden;
         scope.querySelectorAll<HTMLElement>(".menu--row:not([hidden])").forEach((other) => { other.hidden = true; scope.querySelector<HTMLButtonElement>(`[aria-controls="${other.id}"]`)?.setAttribute("aria-expanded", "false"); });
         menu.hidden = !open;
+        // The fallback is in normal document flow and needs no fixed positioning.
         expanded(open);
-        if (open) position(trigger, menu);
       });
       menu.addEventListener("keydown", (event) => {
         if (event.key !== "Escape") return;

@@ -4,6 +4,8 @@ A concise index of what changed in each product version/revision and accepted sp
 
 ## Unreleased — documentation and governance
 
+- **2026-11-26 · LH-GOV-001 CI regression repair:** fix mobile anchored stock-row menus inheriting full-height sheet animation and publish expansion only after positioning. Deterministic regression fails before fix, native/fallback repeat tests 10/10 and adjacent browser tests 10/10 pass; pinned build/typecheck passes. Remote candidate still unqualified.
+
 - **2026-11-26 · LH-GOV-001 readiness security repair:** address CodeQL alert 14 by validating and reading a single open evidence descriptor; reject malformed/directory and supported-platform symlink evidence. Pinned performance and real Worker axe suites pass. Owner requires full readiness, superseding transition exception for integration. Hosted verification and remaining qualification pending.
 
 - **2026-11-26 · LH-GOV-001 transition decision:** owner acknowledges automatic main deployment and authorizes a one-time adoption exception for newly introduced readiness gaps only; existing protected checks, exact-source verification, production preflight and truthful failure evidence remain required. No quality gate was disabled and no deployment performed.

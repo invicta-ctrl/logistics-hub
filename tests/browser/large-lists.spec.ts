@@ -276,8 +276,20 @@ test("Stock row menus keep one primary action and restore focus after Escape", a
   const more = page.getByRole("button", { name: `More actions for ${stockItem.name}` });
   await expect(page.getByRole("button", { name: "Stock in" })).toBeVisible();
   await expect(more).toBeVisible();
+  await more.evaluate((trigger) => {
+    const menu = document.getElementById(trigger.getAttribute("aria-controls") ?? "")!;
+    const observer = new MutationObserver(() => {
+      if (trigger.getAttribute("aria-expanded") !== "true") return;
+      const rect = menu.getBoundingClientRect();
+      trigger.setAttribute("data-menu-diagnostics", JSON.stringify({ top: menu.style.top, left: menu.style.left, rect: rect.toJSON(), viewport: [innerWidth, innerHeight], transform: getComputedStyle(menu).transform }));
+      trigger.setAttribute("data-positioned-at-expand", String(Boolean(menu.style.top && menu.style.left) && rect.left >= 0 && rect.top >= 0 && rect.right <= innerWidth && rect.bottom <= innerHeight));
+      observer.disconnect();
+    });
+    observer.observe(trigger, { attributes: true, attributeFilter: ["aria-expanded"] });
+  });
   await more.click();
   await expect(more).toHaveAttribute("aria-expanded", "true");
+  await expect(more).toHaveAttribute("data-positioned-at-expand", "true");
   const menu = page.locator(`#attention-actions-${stockItem.id}`);
   await expect(menu).toBeVisible();
   expect(await menu.evaluate((element) => {
