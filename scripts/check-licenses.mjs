@@ -12,12 +12,31 @@ const reviewedTools = new Map([
   ["node_modules/axe-core", {version:"4.14.1",license:"MPL-2.0",notice:"LICENSE",scope:"Playwright accessibility testing only"}],
   ["node_modules/minimatch", {version:"11.0.9",license:"BlueOak-1.0.0",notice:"LICENSE.md",scope:"ESLint tooling only"}],
   ["node_modules/@isaacs/nonrecursive-glob-match", {version:"1.1.0",license:"BlueOak-1.0.0",notice:"LICENSE.md",scope:"ESLint tooling only"}],
+  ["node_modules/@img/sharp-libvips-darwin-arm64", {version:"1.3.4",license:"LGPL-3.0-or-later",integrity:"sha512-5R89nBYiRdUlSWJxPhO+GVtaXzXSxKnRu/xqMn3KTA3L9EB9Oy/P+Nn2f2vlhPuUdy/Zusb2DarbyTpGCfEDuw==",notice:"README.md",optional:true,scope:"Wrangler/Miniflare local development and CI only; no application distribution"}],
+  ["node_modules/@img/sharp-libvips-darwin-x64", {version:"1.3.4",license:"LGPL-3.0-or-later",integrity:"sha512-iR2OKH80yi0U+dUplyh3/xdpFvps6YkCwsXenIJxqxR1v9o+xtKTGbS9H7cps+2Vxjc8B1j96p75NmTGjIhtpQ==",notice:"README.md",optional:true,scope:"Wrangler/Miniflare local development and CI only; no application distribution"}],
+  ["node_modules/@img/sharp-libvips-linux-arm", {version:"1.3.4",license:"LGPL-3.0-or-later",integrity:"sha512-LmRtTsOHuvM2+wlO2Db37dx5MiZhB0FvSunciw48YjdOkZz9KAiRbm8ujeMOA1INqmei5NapFxYEK1D1ZSidmw==",notice:"README.md",optional:true,scope:"Wrangler/Miniflare local development and CI only; no application distribution"}],
+  ["node_modules/@img/sharp-libvips-linux-arm64", {version:"1.3.4",license:"LGPL-3.0-or-later",integrity:"sha512-Y3dgX/6lE2QhQb+Gxy0WZxfg9MEm/JBjamZpS2IklP7xIQoKN4hzAm7KcMVGtaVDt3neE9OKBC7vAfonA/Lr1A==",notice:"README.md",optional:true,scope:"Wrangler/Miniflare local development and CI only; no application distribution"}],
+  ["node_modules/@img/sharp-libvips-linux-ppc64", {version:"1.3.4",license:"LGPL-3.0-or-later",integrity:"sha512-Le6boB8Tai0Nis+gIxIpKx68UDVVIqdR8Tin5Yf1z2LJJQLDJvCDRqRu+jC2qCoD+eIomonmOwB4smBRxfVpYQ==",notice:"README.md",optional:true,scope:"Wrangler/Miniflare local development and CI only; no application distribution"}],
+  ["node_modules/@img/sharp-libvips-linux-riscv64", {version:"1.3.4",license:"LGPL-3.0-or-later",integrity:"sha512-aHkkIEHPRdQEegJN20MLmGtxYD9R2wQr3Cwpddnu5+YKMt6Uzax7S9h5gpZTo8wyrGuZSlfQ63OevL5mTyOC7Q==",notice:"README.md",optional:true,scope:"Wrangler/Miniflare local development and CI only; no application distribution"}],
+  ["node_modules/@img/sharp-libvips-linux-s390x", {version:"1.3.4",license:"LGPL-3.0-or-later",integrity:"sha512-ra/mB6MikESDUO7Yg+Mi95bFBb9GsObURuhnOv3OqknjGe9sZrG8tCe9q0xSIGrtLgvgw0gKnFWcK4blSgQOuQ==",notice:"README.md",optional:true,scope:"Wrangler/Miniflare local development and CI only; no application distribution"}],
+  ["node_modules/@img/sharp-libvips-linux-x64", {version:"1.3.4",license:"LGPL-3.0-or-later",integrity:"sha512-GJ//SSXbnwSDes02umB3nDJLFcQzw8a18V8fyhqr6tV515tOEMdImjjxj1AoafMRz56F3PHgftnj1QEKSU1zkw==",notice:"README.md",optional:true,scope:"Wrangler/Miniflare local development and CI only; no application distribution"}],
+  ["node_modules/@img/sharp-libvips-linuxmusl-arm64", {version:"1.3.4",license:"LGPL-3.0-or-later",integrity:"sha512-hvulFwtjUcagsis6BBxHwGFwWoNZjgYmULGVrZcyfNbjA8hKILbRxGg15/7w5HDyXHXUos/j6baAWqnCyQ2DWA==",notice:"README.md",optional:true,scope:"Wrangler/Miniflare local development and CI only; no application distribution"}],
+  ["node_modules/@img/sharp-libvips-linuxmusl-x64", {version:"1.3.4",license:"LGPL-3.0-or-later",integrity:"sha512-6zXKeE/p39I1AmA3cJG35eyBGNqNddLnUXjhwBnsGjFPWqf5VKkDBEqaEkPDoTEtkxwi2vv8Tcr2mDyP4So7Fg==",notice:"README.md",optional:true,scope:"Wrangler/Miniflare local development and CI only; no application distribution"}],
+  ["node_modules/@img/sharp-wasm32", {version:"0.35.5",license:"Apache-2.0 AND LGPL-3.0-or-later AND MIT",integrity:"sha512-Ptsga1su4tQx+LLF1ECS9U6nz5kmrXKo6XVbtR48Ke3ZRxxgaWBu7IDtEe1quo8hiupwm6WFqxVlXaSf7IINGQ==",notice:"LICENSE",optional:true,scope:"Wrangler/Miniflare local development and CI only; no application distribution"}],
+  ["node_modules/@img/sharp-win32-arm64", {version:"0.35.5",license:"Apache-2.0 AND LGPL-3.0-or-later",integrity:"sha512-X4t7g+7ZA5DKblCBEXGjUqqemj4vczING/5viFwAL8h4N3qYeyjwdCvRLHi4EdOUI+2Z7UFlp1VM+p/AuEtm6Q==",notice:"LICENSE",optional:true,scope:"Wrangler/Miniflare local development and CI only; no application distribution"}],
+  ["node_modules/@img/sharp-win32-ia32", {version:"0.35.5",license:"Apache-2.0 AND LGPL-3.0-or-later",integrity:"sha512-5Zm82LoBc43nhwNybZlG7Y1KO//Zhsn306fQl29ZOuStHLGTo3BWL83q3cznX0poxSAMuYL1On/BHBxkBeKr6A==",notice:"LICENSE",optional:true,scope:"Wrangler/Miniflare local development and CI only; no application distribution"}],
+  ["node_modules/@img/sharp-win32-x64", {version:"0.35.5",license:"Apache-2.0 AND LGPL-3.0-or-later",integrity:"sha512-x76eH0vEiHlcMQu8Y8IenntaACtddpT6W0wmXtWrnKcnKI7ME5DdgqhAD6SEWOEl1v2zDvkZDhFA9KnURwpfqg==",notice:"LICENSE",optional:true,scope:"Wrangler/Miniflare local development and CI only; no application distribution"}],
 ]);
 const dependencies=Object.entries(lock.packages).filter(([name])=>name).map(([name,entry])=>{
   const tool=reviewedTools.get(name);
   const noticePresent=tool ? existsSync(resolve(name,tool.notice)) : false;
-  const reviewedLocalTool=Boolean(tool && entry.dev===true && entry.version===tool.version && entry.license===tool.license && noticePresent);
-  return {name,version:entry.version,license:entry.license??null,devOnly:entry.dev===true,reviewed:allowed.has(entry.license)||reviewedLocalTool,reviewScope:reviewedLocalTool?tool.scope:null,noticePresent:tool?noticePresent:null};
+  // Optional binaries for other platforms need not be installed. Their exact published
+  // package inventories and integrity were reviewed; an installed variant must retain its notice.
+  const installed=existsSync(resolve(name));
+  const exactOptional=Boolean(tool?.optional && entry.optional===true && tool.integrity===entry.integrity);
+  const noticeQualified=noticePresent || (exactOptional && !installed);
+  const reviewedLocalTool=Boolean(tool && entry.dev===true && entry.version===tool.version && entry.license===tool.license && (!tool.optional || exactOptional) && noticeQualified);
+  return {name,version:entry.version,license:entry.license??null,devOnly:entry.dev===true,installed,reviewed:allowed.has(entry.license)||reviewedLocalTool,reviewScope:reviewedLocalTool?tool.scope:null,noticePresent:tool?noticePresent:null};
 });
 const files=execFileSync("git",["ls-files","public"],{encoding:"utf8"}).trim().split(/\r?\n/).filter(Boolean);
 const assetRecords=files.map(file=>({file,...(assets[file]??{status:"unverified",reason:"No approved provenance record"}),actualSha256:createHash("sha256").update(readFileSync(file)).digest("hex")}));

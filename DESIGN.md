@@ -19,3 +19,6 @@ If no override exists, record the adopted baseline and why; do not invent visual
 
 ## Existing stock-menu compatibility — LH-GOV-001
 Mobile bottom sheets (including the photo menu) retain their sheet entrance. Anchored row menus retain a short entrance that stays inside the viewport; native positioning precedes the expanded-state announcement, and the fallback uses normal document flow. Preserve keyboard Escape and focus restoration. This is a regression fix to an existing approved interaction, not a new visual baseline or redesign.
+
+## Existing landing comparison baseline — LH-GOV-001
+The existing institutional landing was manually inspected at 390, 768 and 1440 x 900 in Windows Chromium; navigation, heading, search and primary actions remain visible without top-fold clipping. These exact screenshots match the previously reviewed captures. Technical comparison snapshots do not approve a new design or establish institutional artwork rights. Linux CI needs its own reviewed capture; new Figma design approval remains mandatory for modernization.
