@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import worker, { type Env } from "../src/worker";
 import { hashPassword } from "../src/session";
+import type { itemDetail } from "../src/inventory";
 import { memoryR2, migratedD1 } from "./d1-sqlite";
 
 /*
@@ -18,7 +19,7 @@ let shelf: string;
 const call = (path: string, init: RequestInit = {}) => worker.fetch(new Request(`${origin}${path}`, init), env);
 const as = (cookie: string, path: string, method = "GET", body?: unknown, headers: Record<string, string> = {}) =>
   call(path, { method, headers: { origin, cookie, "content-type": "application/json", ...headers }, body: body === undefined ? undefined : JSON.stringify(body) });
-const json = async <T = Record<string, any>>(response: Response | Promise<Response>) => (await (await response).json()) as T;
+const json = async <T = Record<string, unknown>>(response: Response | Promise<Response>) => (await (await response).json()) as T;
 
 beforeEach(async () => {
   const database = migratedD1();
@@ -40,13 +41,18 @@ async function item(name: string, quantity: number, fields: Record<string, unkno
 let keys = 0;
 const key = () => `wp3-key-${String(++keys).padStart(6, "0")}`;
 const move = (id: string, body: Record<string, unknown>) => as(one, `/api/staff/items/${id}/movements`, "POST", { key: key(), ...body });
-const detailOf = (id: string) => json(as(one, `/api/staff/items/${id}`));
+const detailOf = (id: string) => json<ItemHistoryDetail>(as(one, `/api/staff/items/${id}`));
 function callsOf(response: Response): number {
   const timing = response.headers.get("server-timing") ?? "";
   return [...timing.matchAll(/desc="(\d+) calls"/g)].reduce((sum, match) => sum + Number(match[1]), 0);
 }
 
 type Row = { id: string; sortAt: string; afterQuantity?: number };
+type ItemHistoryDetail = Omit<Awaited<ReturnType<typeof itemDetail>>, "movements" | "events" | "historyNext"> & {
+  movements: Row[];
+  events: Array<Row & { action: string }>;
+  historyNext: { at: string; id: string } | null;
+};
 type Page = { movements: Row[]; events: Row[]; next: { at: string; id: string } | null };
 const newestFirst = (a: Row, b: Row) => a.sortAt === b.sortAt ? (a.id < b.id ? 1 : -1) : a.sortAt < b.sortAt ? 1 : -1;
 
@@ -95,7 +101,8 @@ describe("an item's history, a page at a time (§4.3)", () => {
   it("gives each movement on a later page its balance from the whole ledger", async () => {
     const id = await busyItem();
     const first = await detailOf(id);
-    const older = await json<Page>(as(one, `/api/staff/items/${id}/history?before=${encodeURIComponent(`${first.historyNext.at},${first.historyNext.id}`)}`));
+    const { at, id: marker } = first.historyNext!;
+    const older = await json<Page>(as(one, `/api/staff/items/${id}/history?before=${encodeURIComponent(`${at},${marker}`)}`));
     const ledger = new Map((sqlite.prepare(`SELECT id, SUM(signed_quantity) OVER (ORDER BY julianday(created_at), rowid) AS after FROM inventory_movements WHERE item_id = ?`).all(id) as Array<{ id: string; after: number }>)
       .map((row) => [row.id, row.after]));
     expect(older.movements.length).toBeGreaterThan(0);

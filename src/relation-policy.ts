@@ -1,5 +1,6 @@
 // Explicit item links (V1.11, migration 0030): the fixed vocabulary shared by the Worker (validation) and the browser (labels, search).
 
+export const ITEM_LINKS_CHANGED = "item-links-changed";
 export const RELATION_KINDS = ["ALTERNATIVE", "REPLACEMENT", "USED_WITH", "CONTENTS"] as const;
 export type RelationKind = typeof RELATION_KINDS[number];
 /** Which end of a link an item is: `from` holds it (item_id: the replaced item, the container), `to` is the other (related_id). */

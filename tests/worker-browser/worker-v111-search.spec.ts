@@ -33,6 +33,8 @@ const field = (page: Page) => page.getByRole("combobox", { name: "Search the Hub
 
 test("search opens an item, and a link made on its record is found from the other item", async ({ page }) => {
   await signIn(page);
+  // Reopen search inside its warm-cache window even on slower CI runners.
+  await page.clock.setFixedTime(new Date());
   const directoryCalls: string[] = [];
   page.on("request", (request) => { if (request.url().includes("/api/staff/admin/directory")) directoryCalls.push(request.url()); });
 
@@ -67,7 +69,8 @@ test("search opens an item, and a link made on its record is found from the othe
   await expect(sheet).toBeHidden();
   await page.keyboard.press("Control+k");
   await field(page).fill(otherName);
-  await expect(page.getByRole("option", { name: new RegExp(`^Bond Paper - A4, item, Used with ${otherName.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`) })).toBeVisible();
+  const relatedPaper = page.getByRole("option", { name: new RegExp(`^Bond Paper - A4, item, Used with ${otherName.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`) });
+  await expect(relatedPaper).toBeVisible();
   expect(directoryCalls).toEqual([]);
 
   // Remove it again from the other end.
@@ -79,6 +82,13 @@ test("search opens an item, and a link made on its record is found from the othe
   await other.locator("#item-advanced > summary").click();
   await other.getByRole("button", { name: "Remove the link: Used with Bond Paper - A4" }).click();
   await expect(other.locator(".item-links__row")).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await expect(other).toBeHidden();
+  const refreshed = page.waitForResponse((response) => response.url().endsWith("/api/staff/search") && response.status() === 200);
+  await page.keyboard.press("Control+k");
+  await field(page).fill(otherName);
+  await refreshed;
+  await expect(relatedPaper).toHaveCount(0);
 });
 
 test("an administrator finds people by name; a staff account is refused by the Worker", async ({ page, browser, baseURL }) => {

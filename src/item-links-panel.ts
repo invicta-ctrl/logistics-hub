@@ -1,5 +1,5 @@
 import { compact, words } from "./duplicates";
-import { RELATION_CHOICES, type RelationKind, type RelationSide } from "./relation-policy";
+import { ITEM_LINKS_CHANGED, RELATION_CHOICES, type RelationKind, type RelationSide } from "./relation-policy";
 import { ApiError, type Html, api, failure, html, icon, mount, setMessage, toast } from "./ui";
 
 /*
@@ -106,6 +106,7 @@ export function bindItemLinks(host: HTMLElement, options: Options): { render: ()
       remove.disabled = true;
       try {
         const answer = await api<{ links: ItemLink[] }>(`/api/staff/items/${encodeURIComponent(options.itemId())}/links/${encodeURIComponent(link.id)}`, { method: "DELETE" });
+        document.dispatchEvent(new Event(ITEM_LINKS_CHANGED));
         options.changed(answer.links);
         toast(`Link removed: ${link.words} ${link.name}.`);
         host.querySelector<HTMLElement>("[data-link-add], [data-link-remove]")?.focus();
@@ -154,6 +155,7 @@ export function bindItemLinks(host: HTMLElement, options: Options): { render: ()
       const name = picked.name;
       busy = false;
       adding = false; query = ""; picked = null; choice = 0;
+      document.dispatchEvent(new Event(ITEM_LINKS_CHANGED));
       options.changed(answer.links);
       toast(`Linked: ${label} ${name}.`);
       host.querySelector<HTMLElement>("[data-link-add]")?.focus();

@@ -1,5 +1,5 @@
 import "./search-palette.css";
-import { RELATION_WORDS } from "./relation-policy";
+import { ITEM_LINKS_CHANGED, RELATION_WORDS } from "./relation-policy";
 import { type GoHit, type ItemHit, type KitHit, type PersonHit, type PlaceHit, type Prepared, type SearchIndex, type Why, MIN_QUERY, prepare, queryWords, searchCatalog, searchShortcuts } from "./search";
 import { ApiError, type Html, type IconName, categoryName, html, icon, itemVisual, itemThumbnailUrl, mount, navigate } from "./ui";
 
@@ -29,30 +29,36 @@ type Option = { id: string; label: string; body: Html; href?: string; expand?: G
 /** `more` follows the rows once they are all shown: where to see every match when the group holds only the best few. */
 type Group = { key: GroupKey; title: string; total: number; best: number; rows: Option[]; more?: Option };
 
-let held: { etag: string; prepared: Prepared; checkedAt: number } | null = null;
-let fetching: Promise<void> | null = null;
+let indexVersion = 0;
+let held: { etag: string; prepared: Prepared; checkedAt: number; version: number } | null = null;
+let fetching: { version: number; completion: Promise<void> } | null = null;
 let indexError: ApiError | null = null;
 
-/** Fetches the index when it is missing or stale; an unchanged index costs one 304. */
+document.addEventListener(ITEM_LINKS_CHANGED, () => { indexVersion += 1; });
+
+/** Reuse a recent index only if no link write has completed since its request began. */
 function loadIndex(): Promise<void> {
-  if (held && Date.now() - held.checkedAt < FRESH_MS) return Promise.resolve();
-  fetching ??= (async () => {
+  if (held?.version === indexVersion && Date.now() - held.checkedAt < FRESH_MS) return Promise.resolve();
+  if (fetching) return fetching.version === indexVersion ? fetching.completion : fetching.completion.then(loadIndex);
+  const version = indexVersion;
+  const completion = (async () => {
     let response: Response;
     try {
       response = await fetch(INDEX_URL, { credentials: "same-origin", headers: held ? { "if-none-match": held.etag, accept: "application/json" } : { accept: "application/json" }, signal: AbortSignal.timeout(15_000) });
     } catch {
       throw new ApiError(0, "Search needs a connection. The pages below still open.");
     }
-    if (response.status === 304 && held) { held.checkedAt = Date.now(); return; }
+    if (response.status === 304 && held) { held = { ...held, checkedAt: Date.now(), version }; return; }
     if (!response.ok) {
       const body = await response.json().catch(() => ({})) as { error?: string };
       throw new ApiError(response.status, body.error ?? "Search could not load. Try again.");
     }
     const data = await response.json() as SearchIndex;
-    held = { etag: response.headers.get("etag") ?? "", prepared: prepare(data), checkedAt: Date.now() };
+    held = { etag: response.headers.get("etag") ?? "", prepared: prepare(data), checkedAt: Date.now(), version };
   })().then(() => { indexError = null; }, (error: unknown) => { indexError = error instanceof ApiError ? error : new ApiError(0, "Search could not load. Try again."); })
     .finally(() => { fetching = null; });
-  return fetching;
+  fetching = { version, completion };
+  return completion;
 }
 
 /** Starts loading early when someone points at or tabs to the search button; failures wait for the real open. */

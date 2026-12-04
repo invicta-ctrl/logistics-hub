@@ -22,7 +22,7 @@ let shelf: string;
 const call = (path: string, init: RequestInit = {}) => worker.fetch(new Request(`${origin}${path}`, init), env);
 const as = (role: string, path: string, method = "GET", body?: unknown) =>
   call(path, { method, headers: { origin, cookie: cookies[role]!, "content-type": "application/json" }, body: body === undefined ? undefined : JSON.stringify(body) });
-const json = async <T = Record<string, any>>(response: Response | Promise<Response>) => (await (await response).json()) as T;
+const json = async <T = Record<string, unknown>>(response: Response | Promise<Response>) => (await (await response).json()) as T;
 
 async function seed(id: string, username: string, role: string) {
   sqlite.prepare("INSERT INTO staff_accounts(id, username, display_name, password_hash, role) VALUES(?, ?, ?, ?, ?)").run(id, username, `${username} name`, await hashPassword("correct horse battery"), role);

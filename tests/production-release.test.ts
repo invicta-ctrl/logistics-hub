@@ -1,11 +1,11 @@
-// @ts-nocheck: exercises a plain .mjs tool against a fake Cloudflare.
 import { spawnSync } from "node:child_process";
 import { createHash, createPublicKey, generateKeyPairSync } from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
+// @ts-expect-error: The release script is a JavaScript tool without declarations.
 import * as ops from "../scripts/ops/production-release.mjs";
 
 /*
@@ -504,7 +504,10 @@ describe("secrets and the wrangler sandbox", () => {
       expect(seen.env.HOME).toBe(path.join(work, ".home"));
       expect(seen.env.CLOUDFLARE_API_BASE_URL).toBeUndefined();
     } finally {
-      for (const [name, value] of Object.entries(before)) value === undefined ? delete process.env[name] : (process.env[name] = value);
+      for (const [name, value] of Object.entries(before)) {
+        if (value === undefined) delete process.env[name];
+        else process.env[name] = value;
+      }
     }
   });
 
@@ -522,8 +525,10 @@ describe("secrets and the wrangler sandbox", () => {
       expect(stderr).toContain("account=***");
       expect(stdout + stderr).not.toMatch(/dummy-\d{4}/);
     } finally {
-      before[0] === undefined ? delete process.env.CLOUDFLARE_API_TOKEN : (process.env.CLOUDFLARE_API_TOKEN = before[0]);
-      before[1] === undefined ? delete process.env.CLOUDFLARE_ACCOUNT_ID : (process.env.CLOUDFLARE_ACCOUNT_ID = before[1]);
+      if (before[0] === undefined) delete process.env.CLOUDFLARE_API_TOKEN;
+      else process.env.CLOUDFLARE_API_TOKEN = before[0];
+      if (before[1] === undefined) delete process.env.CLOUDFLARE_ACCOUNT_ID;
+      else process.env.CLOUDFLARE_ACCOUNT_ID = before[1];
     }
   });
 
