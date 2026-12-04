@@ -80,15 +80,25 @@ test("search opens an item, and a link made on its record is found from the othe
   const other = page.getByRole("dialog", { name: otherName });
   await other.getByRole("tab", { name: /^(Edit details|Review & edit)$/ }).click();
   await other.locator("#item-advanced > summary").click();
-  await other.getByRole("button", { name: "Remove the link: Used with Bond Paper - A4" }).click();
-  await expect(other.locator(".item-links__row")).toHaveCount(0);
-  await page.keyboard.press("Escape");
-  await expect(other).toBeHidden();
-  const refreshed = page.waitForResponse((response) => response.url().endsWith("/api/staff/search") && response.status() === 200);
-  await page.keyboard.press("Control+k");
-  await field(page).fill(otherName);
-  await refreshed;
-  await expect(relatedPaper).toHaveCount(0);
+  let releaseRemoval!: () => void;
+  const holdRemoval = new Promise<void>((resolve) => { releaseRemoval = resolve; });
+  await page.route("**/api/staff/items/*/links/*", async (route) => {
+    if (route.request().method() === "DELETE") await holdRemoval;
+    await route.continue();
+  });
+  try {
+    await other.getByRole("button", { name: "Remove the link: Used with Bond Paper - A4" }).click();
+    // Leave the record while the write is pending and keep search open when it completes.
+    await page.keyboard.press("Escape");
+    await expect(other).toBeHidden();
+    await page.keyboard.press("Control+k");
+    await field(page).fill(otherName);
+    await expect(relatedPaper).toBeVisible();
+    releaseRemoval();
+    await expect(relatedPaper).toHaveCount(0);
+  } finally {
+    releaseRemoval();
+  }
 });
 
 test("an administrator finds people by name; a staff account is refused by the Worker", async ({ page, browser, baseURL }) => {

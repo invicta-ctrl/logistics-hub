@@ -34,7 +34,10 @@ let held: { etag: string; prepared: Prepared; checkedAt: number; version: number
 let fetching: { version: number; completion: Promise<void> } | null = null;
 let indexError: ApiError | null = null;
 
-document.addEventListener(ITEM_LINKS_CHANGED, () => { indexVersion += 1; });
+document.addEventListener(ITEM_LINKS_CHANGED, () => {
+  indexVersion += 1;
+  if (dialog?.open) refreshPaletteIndex();
+});
 
 /** Reuse a recent index only if no link write has completed since its request began. */
 function loadIndex(): Promise<void> {
@@ -48,12 +51,14 @@ function loadIndex(): Promise<void> {
     } catch {
       throw new ApiError(0, "Search needs a connection. The pages below still open.");
     }
+    if (version !== indexVersion) return;
     if (response.status === 304 && held) { held = { ...held, checkedAt: Date.now(), version }; return; }
     if (!response.ok) {
       const body = await response.json().catch(() => ({})) as { error?: string };
       throw new ApiError(response.status, body.error ?? "Search could not load. Try again.");
     }
     const data = await response.json() as SearchIndex;
+    if (version !== indexVersion) return;
     held = { etag: response.headers.get("etag") ?? "", prepared: prepare(data), checkedAt: Date.now(), version };
   })().then(() => { indexError = null; }, (error: unknown) => { indexError = error instanceof ApiError ? error : new ApiError(0, "Search could not load. Try again."); })
     .finally(() => { fetching = null; });
@@ -409,6 +414,14 @@ function announce(): void {
   status.textContent = counts.length ? `${counts.join(", ")}.` : `No matches for ${query}.`;
 }
 
+/** A fresh index re-ranks the current query and keeps the active result if it still exists. */
+function refreshPaletteIndex(): void {
+  const version = indexVersion;
+  void loadIndex().then(() => {
+    if (dialog?.open && version === indexVersion) render(false);
+  });
+}
+
 /** Opens global search, or closes it when it is already open (the same shortcut does both). `isAdmin`: show the Staff Directory. */
 export function togglePalette(isAdmin: boolean): void {
   dialog ??= build();
@@ -424,6 +437,5 @@ export function togglePalette(isAdmin: boolean): void {
   render(false);
   dialog.showModal();
   input.focus();
-  // A fresh index re-ranks whatever has been typed meanwhile; the active result stays where it was.
-  void loadIndex().then(() => { if (dialog?.open) render(false); });
+  refreshPaletteIndex();
 }
