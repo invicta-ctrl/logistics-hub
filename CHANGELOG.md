@@ -4,6 +4,8 @@ A concise index of what changed in each product version/revision and accepted sp
 
 ## Unreleased — documentation and governance
 
+- **2026-12-04 · LH-GOV-001 PR #97 hook repair:** record executable Git modes for both existing hooks so POSIX checkouts can run the unchanged governance and documentation checks. Preserve all readiness failures and release controls; no deployment.
+
 - **2026-11-26 · LH-GOV-001 focused qualification:** review exact optional Sharp/libvips tooling license inventories and integrity; all 254 dependency entries pass. Establish inspected Windows landing comparison snapshots; local visual suite 7/7 passes. Institutional asset rights, Linux screenshot baseline and protected fixture lint remain unresolved. No deployment.
 
 - **2026-11-26 · LH-GOV-001 CI regression repair:** fix mobile anchored stock-row menus inheriting full-height sheet animation and publish expansion only after positioning. Deterministic regression fails before fix, native/fallback repeat tests 10/10 and adjacent browser tests 10/10 pass; pinned build/typecheck passes. Remote candidate still unqualified.

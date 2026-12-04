@@ -1,5 +1,9 @@
 # Current checkpoint — Logistics Hub
 Status: blocked
+
+2026-12-04 PR #97 reconciliation: remote candidate a225502813d65a15736219e73a12ca82892f3639, local pre-repair head 91a4ac110fd519078c44a029e855e7a2a11a2d1e, three unpublished repairs preserved. Owner explicitly directed PR #97 repair. Existing required browser and CodeQL fixes are committed locally, hosted qualification pending. Fix the remaining P1 finding by committing executable modes for both existing Git hooks; no hook content or quality thresholds changed. Perform the repair in a temporary isolated checkout, preserve staged Staff Home work in the sole development worktree, then remove the temporary checkout normally. The live readiness preflight remains blocked; candidate snapshot checks can run without falsely qualifying release. No asset-rights approval, main update or deployment. Full readiness, independent exact-head review, and production preflight remain mandatory.
+- Reviewed unchanged: README.md — existing setup and deployment instructions are unaffected by the hook mode correction.
+- Reviewed unchanged: QUALITY.md — hook enforcement, snapshot validation and fail-closed release requirements are unchanged; only the Git executable bits are corrected.
 Accepted specification: docs/specs/LH-GOV-001.md
 Idle reason: Not idle; local governance adoption is committed, but production/main integration is not qualified.
 Target root/repo, branch and baseline SHA: D:\Documents\Projects\Logistics Hub; invicta-ctrl/logistics-hub; slice/lh-gov-001-adoption, latest verified remote main 70bfc7d459aa746e4191fb80fee2acaf0a5a66db (PR #96 merged); local pre-batch HEAD a8cff86a954e29aa4a568da03fa606f015ce7399. Read actual HEAD on restart.
