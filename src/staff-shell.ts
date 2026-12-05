@@ -554,7 +554,7 @@ export function staffLogin(): void {
   const ended = new URLSearchParams(window.location.search).has("expired");
   mount(app, html`<main id="main-content" class="auth">
     <section class="auth__panel" aria-labelledby="signin-title">
-      <a class="auth__brand" href="/" data-route aria-label="Department of Logistics home">${MARK}<span>Department of Logistics<span class="auth__affiliation">Holy Angel University Student Council</span></span></a>
+      <a class="auth__brand" href="/" data-route aria-labelledby="staff-auth-brand-name">${MARK}<span id="staff-auth-brand-name">Department of Logistics <span class="auth__affiliation">Holy Angel University Student Council</span></span></a>
       <h1 id="signin-title">Staff sign in</h1>
       <form id="staff-login" class="form" novalidate>
         <div class="form-alert" id="login-alert" role="alert" hidden></div>
