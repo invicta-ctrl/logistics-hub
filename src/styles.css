@@ -498,7 +498,7 @@ input[type=checkbox], input[type=radio] { width: 1rem; height: 1rem; margin: 0; 
 .steps p { max-width: 52ch; margin-top: var(--space-1); color: var(--text-2); font-size: var(--text-base); line-height: 1.5; text-wrap: pretty; }
 .campus { position: relative; grid-area: campus; overflow: clip; border-radius: var(--radius-xl); background: var(--brand-dark); }
 .campus img { width: 100%; aspect-ratio: 2 / 1; object-fit: cover; object-position: center 55%; }
-.campus figcaption { position: absolute; inset: auto 0 0; padding: var(--space-4) var(--space-3) var(--space-2); background: linear-gradient(transparent, var(--brand-dark)); color: var(--on-dark); font-size: var(--text-sm); }
+.campus figcaption { position: absolute; inset: auto 0 0; padding: var(--space-4) var(--space-3) var(--space-2); background: linear-gradient(color-mix(in srgb, var(--brand-dark) 75%, transparent), var(--brand-dark)); color: var(--on-dark); font-size: var(--text-sm); }
 
 .site-footer { border-top: 1px solid var(--line); background: var(--subtle); color: var(--text-3); font-size: .875rem; }
 .site-footer__inner { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-6); padding-block: var(--space-10); }

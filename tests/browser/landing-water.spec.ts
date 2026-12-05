@@ -116,12 +116,12 @@ test("the water runs on a normal screen, stops when reduced motion is turned on,
 });
 
 test("the water pauses while the hero is scrolled away and starts again when it returns", async ({ page }) => {
-  await page.setViewportSize({ width: 1280, height: 700 });
+  await page.setViewportSize({ width: 1280, height: 560 });
   await page.goto("/");
   await expect(page.locator(".water-layer canvas.ready")).toHaveCount(1, { timeout: 10_000 });
   expect((await spy(page)).pointer).toBe(1);
-  await page.locator(".campus").scrollIntoViewIfNeeded();
   await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+  await expect.poll(() => page.locator(".hero").evaluate((hero) => hero.getBoundingClientRect().bottom)).toBeLessThan(-50);
   await expect.poll(async () => (await spy(page)).pointer).toBe(0);
   await page.evaluate(() => window.scrollTo(0, 0));
   await expect.poll(async () => (await spy(page)).pointer).toBe(1);
