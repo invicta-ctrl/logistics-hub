@@ -126,9 +126,21 @@ test("a Lending Hub row opens the item's sheet, which says how to borrow it and 
   await expect(sheet).toBeHidden();
   await expect(page).toHaveURL(/\/lending$/);
   await expect(open).toBeFocused();
+  // Change the address and immediately open a different record before the old dialog's close event arrives.
+  await open.click();
+  await expect(sheet).toBeVisible();
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.getByRole("button", { name: "Cork Board" }).evaluate((button) => {
+    const address = new URL(window.location.href);
+    address.searchParams.delete("item");
+    window.history.replaceState(window.history.state, "", address);
+    window.dispatchEvent(new PopStateEvent("popstate"));
+    (button as HTMLButtonElement).click();
+  });
+  await page.emulateMedia({ reducedMotion: "no-preference" });
   // Escape closes it too; an item all out, or Self-Service paused or unknown, offers no hand-off.
-  await page.getByRole("button", { name: "Cork Board" }).click();
   const cork = page.getByRole("dialog", { name: "Cork Board" });
+  await expect(cork).toBeVisible();
   await expect(cork.getByText("For USC use only.", { exact: false })).toBeVisible();
   await expect(cork.getByRole("link", { name: /with Self-Service/ })).toHaveCount(0);
   await page.keyboard.press("Escape");

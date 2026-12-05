@@ -4,7 +4,7 @@ A concise index of what changed in each product version/revision and accepted sp
 
 ## Unreleased — documentation and governance
 
-- **2026-12-05 · LH-GOV-001 hosted qualification repairs.** A delayed browser close event no longer clears a newly opened item sheet. The regression test opens the next item before that event and verifies the picture controls and item URL. The reviewed landing snapshots allow up to 64 individual differing pixels per image after the hosted runner showed 48–59. Readiness keeps the actual and diff images available when a visual check fails. See the [adoption evidence](docs/evidence/LH-GOV-001.md).
+- **2026-12-05 · LH-GOV-001 hosted qualification repairs.** Item and Lending sheets finish their previous close before a new sheet opens, even when the browser delivers the close event later. The regression tests cover the new picture controls, heading and address. The reviewed landing snapshots allow up to 64 individual differing pixels per image after the hosted runner showed 48–59. Readiness keeps the actual and diff images available when a visual check fails. See the [adoption evidence](docs/evidence/LH-GOV-001.md).
 
 - **2026-12-05 · LH-GOV-001 qualification · Updated.** Recorded the owner's project-specific grant for the existing public assets and captured Linux visual baselines for the current landing. The existing asset files are retained. The production trigger was checked against the documented main-branch deployment path. GitHub's protected checks job now requires successful regression and readiness results, with a test for the expanded read-only CI job graph. See the [adoption evidence](docs/evidence/LH-GOV-001.md).
 

@@ -20,6 +20,8 @@ If no override exists, record the adopted baseline and why; do not invent visual
 ## Existing stock-menu compatibility — LH-GOV-001
 Mobile bottom sheets (including the photo menu) retain their sheet entrance. Anchored row menus retain a short entrance that stays inside the viewport; native positioning precedes the expanded-state announcement, and the fallback uses normal document flow. Preserve keyboard Escape and focus restoration. This is a regression fix to an existing approved interaction, not a new visual baseline or redesign.
 
+Managed sheet closes finish content cleanup and focus restoration as soon as the dialog leaves the top layer. Reopening then shows the new record and uses its own title and address. A platform-originated close can still return an unsaved form to the screen and ask for confirmation.
+
 ## Existing landing comparison baseline — LH-GOV-001
 The existing institutional landing was manually inspected at 390, 768 and 1440 x 900 in Windows Chromium; navigation, heading, search and primary actions remain visible without top-fold clipping. These exact screenshots match the previously reviewed captures. Linux Chromium references for the same viewports were captured and independently checked on 2026-12-05. The approval recorded in the license inventory applies to the existing artwork. New Figma design approval remains mandatory for modernization.
 
