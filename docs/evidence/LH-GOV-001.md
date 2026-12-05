@@ -64,3 +64,10 @@ Baseline a8cff86, remote main 70bfc7d and adoption a225502 unchanged; clean star
 | `public/brand/water-still.webp` | Static WebGL fallback first committed in `e284931` as part of the [owner-supplied landing package integration](../road-to-v2/releases/v1.16.14.md). Confirm the underlying still’s authorship/source and public redistribution grant. |
 
 The older archived PR #89 clone matches all eight icons and four then-existing brand images. The archived inventory build matches all 13 files. Matching copies establish continuity of the files; those copies carry no permission record. Linux visual acceptance, full readiness, independent review and production trigger preflight remain release gates.
+
+## 2026-12-05 qualification checkpoint
+
+- [PR #97](https://github.com/invicta-ctrl/logistics-hub/pull/97) starting head `5232bb1` passed the protected CodeQL, checks and worker-e2e statuses. The new readiness workflow stopped during governance preflight because the previous checkpoint recorded unresolved blockers.
+- Earl, the stated rights holder, approved public website use and public GitHub redistribution for the DoL emblem, USC crest, campus photograph, water still, YDD artwork and the eight listed app-icon derivatives. The recorded grant is specific to this project. All 13 asset hashes match the pre-existing files. The pinned license check passed for 254 dependencies and 18 assets.
+- The Linux baselines were captured at 390, 768 and 1440 × 900 in the lockfile's Playwright Chromium on Node 22.23.4. They show the existing landing with reduced motion and bundled fonts. The Windows references are preserved. The strict Linux rerun passed all seven visual checks without updating snapshots.
+- Cloudflare readback found one Workers Builds trigger for the existing `logistics-hub` Worker connected to repository `main`. It runs the existing production build and Wrangler deployment commands. The live public build matches the prior main frontend, and the existing live Worker deployment is the rollback target. Provider identifiers stay in the private operational evidence. No provider setting or deployment was changed.
