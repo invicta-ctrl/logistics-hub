@@ -26,7 +26,7 @@
   "release": {
     "trigger": "workers-builds",
     "target": "Cloudflare Worker logistics-hub; existing isolated production environment at logistics.hausc.org",
-    "approval": "Existing documented production policy (docs/DEPLOYMENT.md; LH-CD-01); actual trigger not requalified, no deployment authorized. CURRENT blocks release until single-trigger evidence and approved cutover."
+    "approval": "Existing production policy in docs/DEPLOYMENT.md and LH-CD-01. The single main-branch Workers Builds trigger was read back on 2026-12-05. The readiness enforcement and per-release authorization requirements in QUALITY.md still apply."
   },
   "layoutShared": {
     "src": {
