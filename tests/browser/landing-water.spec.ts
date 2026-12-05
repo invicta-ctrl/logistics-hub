@@ -50,12 +50,19 @@ test("the landing page has its water layer, grain and campus photograph, and not
   }
 });
 
-test("service links keep their text readable with 200% text on a phone and tablet", async ({ page }) => {
+test("landing search and service links remain readable at 200% on a phone and tablet", async ({ page }) => {
   for (const width of [320, 768]) {
     await page.setViewportSize({ width, height: 900 });
     await page.goto("/");
     await page.evaluate(() => { document.documentElement.style.fontSize = "200%"; });
     await page.evaluate(() => document.fonts.ready);
+    const input = page.getByRole("searchbox", { name: "Equipment name" });
+    expect(await input.evaluate((field: HTMLInputElement) => {
+      const style = getComputedStyle(field);
+      const text = document.createElement("canvas").getContext("2d")!;
+      text.font = style.font;
+      return field.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight) >= text.measureText(field.placeholder).width;
+    }), `${width}px search hint at 200% text`).toBe(true);
     const copy = page.locator(".hero__services a :is(strong, p)");
     await expect(copy).toHaveCount(6);
     expect(await copy.evaluateAll((nodes) => nodes.every((node) => {

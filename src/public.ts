@@ -136,11 +136,11 @@ export function landing(): void {
     <section class="section" aria-labelledby="steps-title">
       <div class="container how">
         <h2 id="steps-title" class="section__title">How borrowing works</h2>
-        <ol class="steps" role="list">
-          <li><span class="steps__n" aria-hidden="true">1</span><div><h3>Find what you need</h3><p>Open an item in the Lending Hub to check how many are available and how to borrow it.</p></div></li>
-          <li><span class="steps__n" aria-hidden="true">2</span><div><h3>Visit the Logistics office</h3><p>Borrow in person. When Self-Service is open, you can record it on your phone at the office. Online requests are currently closed.</p></div></li>
-          <li><span class="steps__n" aria-hidden="true">3</span><div><h3>Return it by the due date</h3><p>Confirm the return date when you borrow. Bring the equipment back to the Logistics office.</p></div></li>
-        </ol>
+        <ul class="steps" role="list">
+          <li><span class="steps__icon">${icon("search")}</span><div><h3>Find what you need</h3><p>Open an item in the Lending Hub to check how many are available and how to borrow it.</p></div></li>
+          <li><span class="steps__icon">${icon("pin")}</span><div><h3>Visit the Logistics office</h3><p>Borrow in person. When Self-Service is open, you can record it on your phone at the office. Online requests are currently closed.</p></div></li>
+          <li><span class="steps__icon">${icon("giveBack")}</span><div><h3>Return it by the due date</h3><p>Confirm the return date when you borrow. Bring the equipment back to the Logistics office.</p></div></li>
+        </ul>
         <figure class="campus"><img src="/brand/hau-campus-dusk.webp" alt="Front of Holy Angel University at dusk" width="1500" height="1000" loading="lazy" decoding="async" /><figcaption>Holy Angel University, Angeles City</figcaption></figure>
       </div>
     </section>
