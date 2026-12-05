@@ -2,7 +2,8 @@ import { beforeEach, describe, expect, it } from "vitest";
 import worker, { type Env } from "../src/worker";
 import { hashPassword } from "../src/session";
 import { MAX_LINKS } from "../src/relation-policy";
-import { MAX_PEOPLE } from "../src/search";
+import { MAX_PEOPLE, type PersonHit, type SearchIndex } from "../src/search";
+import type { ActivityEvent } from "../src/activity";
 import { memoryR2, migratedD1 } from "./d1-sqlite";
 
 /*
@@ -19,7 +20,7 @@ const cookies: Record<string, string> = {};
 const call = (path: string, init: RequestInit = {}) => worker.fetch(new Request(`${origin}${path}`, init), env);
 const as = (who: string, path: string, method = "GET", body?: unknown, headers: Record<string, string> = {}) =>
   call(path, { method, headers: { origin, cookie: who, "content-type": "application/json", ...headers }, body: body === undefined ? undefined : JSON.stringify(body) });
-const json = async <T = Record<string, any>>(response: Response | Promise<Response>) => (await (await response).json()) as T;
+const json = async <T = Record<string, unknown>>(response: Response | Promise<Response>) => (await (await response).json()) as T;
 
 async function seed(id: string, username: string, role: string) {
   sqlite.prepare("INSERT INTO staff_accounts(id, username, display_name, password_hash, role) VALUES(?, ?, ?, ?, ?)").run(id, username, username, await hashPassword(PASSWORD), role);
@@ -87,7 +88,7 @@ describe("who may read global search", () => {
       const response = await as(cookies[who]!, "/api/staff/admin/directory/search?q=maria");
       expect(response.status, who).toBe(200);
       expect(response.headers.get("cache-control")).toBe("private, no-store");
-      expect((await json(response)).people.map((each: { name: string }) => each.name)).toEqual(["Maria Clara Santos"]);
+      expect((await json<{ people: PersonHit[] }>(response)).people.map((each) => each.name)).toEqual(["Maria Clara Santos"]);
     }
   });
 
@@ -113,7 +114,7 @@ describe("who may read global search", () => {
 describe("the search index", () => {
   it("carries the catalog's searchable fields and nothing else", async () => {
     const response = await as(cookies.staff!, "/api/staff/search");
-    const index = await json(response);
+    const index = await json<SearchIndex & { revision: number }>(response);
     expect(Object.keys(index).sort()).toEqual(["items", "kits", "links", "places", "revision"]);
     expect(index.items.length).toBe(397);
     // An allowlist, not a blocklist: any new column must be added here on purpose.
@@ -148,7 +149,7 @@ describe("people search", () => {
     sqlite.prepare("INSERT INTO staff_id_cards(person_id, media_id, front_width, front_height, back_width, back_height, created_at, created_by) VALUES(?, 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee', 10, 10, 10, 10, '2026-10-01T00:00:00Z', 'ACC-owner')").run(PER(1));
     sqlite.prepare("UPDATE staff_directory SET account_id = 'ACC-staff' WHERE id = ?").run(PER(1));
     const response = await as(cookies.owner!, "/api/staff/admin/directory/search?q=santos");
-    const { people } = await json(response);
+    const { people } = await json<{ people: PersonHit[] }>(response);
     expect(people).toHaveLength(1);
     expect(Object.keys(people[0]).sort()).toEqual(["active", "department", "id", "name", "officer", "position", "score", "why"]);
     const body = JSON.stringify(people);
@@ -228,8 +229,8 @@ describe("item links", () => {
       { action: "ITEM_UNLINKED", entityId: "ITM-0002", actor: "ACC-admin" }
     ]);
     expect(JSON.parse(audits[1]!.details)).toMatchObject({ otherId: "ITM-0001", kind: "USED_WITH", side: "to", words: "Used with" });
-    const { events } = await json(as(cookies.admin!, "/api/staff/activity?source=CATALOG"));
-    const sentences = events.map((event: { summary: string }) => event.summary).filter((summary: string) => /link/.test(summary));
+    const { events } = await json<{ events: ActivityEvent[] }>(as(cookies.admin!, "/api/staff/activity?source=CATALOG"));
+    const sentences = events.map((event) => event.summary).filter((summary) => /link/.test(summary));
     expect(sentences).toHaveLength(2);
     expect(sentences[0]).toMatch(/^admin removed the link .+: Used with .+\.$/);
     expect(sentences[1]).toMatch(/^staff linked .+: Used with .+\.$/);
@@ -256,6 +257,7 @@ describe("migration 0030 and its release manifest", async () => {
   const fs = await import("node:fs");
   const { createHash } = await import("node:crypto");
   const { DatabaseSync } = await import("node:sqlite");
+  // @ts-expect-error: The JavaScript release script has no TypeScript declarations.
   const ops = await import("../scripts/ops/production-release.mjs");
   const manifest = JSON.parse(fs.readFileSync("ops/releases/v1.11.json", "utf8")) as { migrations: { pending: Array<{ name: string; sha256: string }> }; expect: { schemaAdded: string[]; schemaChanged: string[]; tableRowsAfter: Record<string, number> } };
   const sha = (text: string) => createHash("sha256").update(text).digest("hex");

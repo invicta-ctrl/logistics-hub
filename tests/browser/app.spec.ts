@@ -126,9 +126,21 @@ test("a Lending Hub row opens the item's sheet, which says how to borrow it and 
   await expect(sheet).toBeHidden();
   await expect(page).toHaveURL(/\/lending$/);
   await expect(open).toBeFocused();
+  // Change the address and immediately open a different record before the old dialog's close event arrives.
+  await open.click();
+  await expect(sheet).toBeVisible();
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.getByRole("button", { name: "Cork Board" }).evaluate((button) => {
+    const address = new URL(window.location.href);
+    address.searchParams.delete("item");
+    window.history.replaceState(window.history.state, "", address);
+    window.dispatchEvent(new PopStateEvent("popstate"));
+    (button as HTMLButtonElement).click();
+  });
+  await page.emulateMedia({ reducedMotion: "no-preference" });
   // Escape closes it too; an item all out, or Self-Service paused or unknown, offers no hand-off.
-  await page.getByRole("button", { name: "Cork Board" }).click();
   const cork = page.getByRole("dialog", { name: "Cork Board" });
+  await expect(cork).toBeVisible();
   await expect(cork.getByText("For USC use only.", { exact: false })).toBeVisible();
   await expect(cork.getByRole("link", { name: /with Self-Service/ })).toHaveCount(0);
   await page.keyboard.press("Escape");
@@ -874,13 +886,19 @@ test("phones: Items rows keep picture, name, quantity and status; an item sheet 
   await expect(sheet.getByText("Background removed", { exact: true })).toHaveCount(0);
   await page.waitForTimeout(500);
   await page.screenshot({ path: "test-results/browser/phone-item-sheet.png" });
-  await sheet.getByRole("button", { name: "Close" }).first().click();
+  // Reopen as soon as the dialog leaves the top layer. The browser dispatches the old close event asynchronously.
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await sheet.getByRole("button", { name: "Close" }).first().evaluate((button) => {
+    (button as HTMLButtonElement).click();
+    document.querySelector<HTMLButtonElement>("tr[data-key=ITM-0463] .row-link")!.click();
+  });
+  await page.emulateMedia({ reducedMotion: "no-preference" });
 
   // An item without a photo: its icon opens one menu (add a photo, or choose the icon); there is no separate Take photo.
-  await page.locator("tr[data-key=ITM-0463] .row-link").click();
   const calcSheet = page.getByRole("dialog", { name: "8-Digit Calculator" });
   const tile = calcSheet.getByRole("button", { name: /^Add photo or choose an icon/ });
   await expect(tile).toBeVisible();
+  await expect(page).toHaveURL(/\?item=ITM-0463$/);
   await expect(calcSheet.getByRole("button", { name: "Take photo" })).toHaveCount(0);
   await page.waitForTimeout(400);
   await page.screenshot({ path: "test-results/browser/phone-item-empty.png" });

@@ -182,7 +182,7 @@ export function rowActionMenu(id: string, label: string, actions: Html): Html {
 export function bindRowActionMenus(scope: HTMLElement): void {
   const native = "showPopover" in HTMLElement.prototype;
   const triggers = [...scope.querySelectorAll<HTMLButtonElement>("[data-row-menu]")];
-  const position = (trigger: HTMLButtonElement, menu: HTMLElement) => requestAnimationFrame(() => {
+  const position = (trigger: HTMLButtonElement, menu: HTMLElement) => {
     const triggerRect = trigger.getBoundingClientRect();
     const menuRect = menu.getBoundingClientRect();
     const gutter = 8;
@@ -191,7 +191,7 @@ export function bindRowActionMenus(scope: HTMLElement): void {
     const top = below + menuRect.height <= window.innerHeight - gutter ? below : Math.max(gutter, triggerRect.top - menuRect.height - 4);
     menu.style.left = `${Math.round(left)}px`;
     menu.style.top = `${Math.round(top)}px`;
-  });
+  };
   for (const trigger of triggers) {
     const menu = document.getElementById(trigger.getAttribute("aria-controls") ?? "");
     if (!(menu instanceof HTMLElement)) continue;
@@ -199,8 +199,8 @@ export function bindRowActionMenus(scope: HTMLElement): void {
     expanded(false);
     if (native) menu.addEventListener("toggle", (event) => {
       const open = (event as ToggleEvent).newState === "open";
-      expanded(open);
       if (open) position(trigger, menu);
+      expanded(open);
     });
     else {
       trigger.removeAttribute("popovertarget");
@@ -212,8 +212,8 @@ export function bindRowActionMenus(scope: HTMLElement): void {
         const open = menu.hidden;
         scope.querySelectorAll<HTMLElement>(".menu--row:not([hidden])").forEach((other) => { other.hidden = true; scope.querySelector<HTMLButtonElement>(`[aria-controls="${other.id}"]`)?.setAttribute("aria-expanded", "false"); });
         menu.hidden = !open;
+        // The fallback is in normal document flow and needs no fixed positioning.
         expanded(open);
-        if (open) position(trigger, menu);
       });
       menu.addEventListener("keydown", (event) => {
         if (event.key !== "Escape") return;
@@ -403,6 +403,9 @@ export function sheet(dialog: HTMLDialogElement, options: { dirty?: () => boolea
   let closedByPlatform = false;
   /** Set while the sheet closes on purpose (its own close, or leaving the page); any other close is the platform's. */
   let intended = false;
+  let cleanupPending = false;
+  // The router has already moved the address when the page is left.
+  let leaving = false;
   const edits = () => !intended && (dialog.open || closedByPlatform) && Boolean(options.dirty?.());
   onLeave(trackEdits(edits));
   const unsaved = () => hasUnsaved([edits]);
@@ -411,7 +414,7 @@ export function sheet(dialog: HTMLDialogElement, options: { dirty?: () => boolea
     if (!dialog.open || dialog.classList.contains("is-closing")) return;
     if (!force && unsaved()) { void discardOk().then((discard) => { if (discard) close(true); }); return; }
     intended = true;
-    if (reducedMotion()) return dialog.close();
+    if (reducedMotion()) return closeDialog();
     dialog.classList.add("is-closing");
     // Only the dialog's own exit animation ends the close; child animations bubble here too.
     const finish = (event?: AnimationEvent) => {
@@ -419,7 +422,7 @@ export function sheet(dialog: HTMLDialogElement, options: { dirty?: () => boolea
       dialog.removeEventListener("animationend", finish);
       window.clearTimeout(fallback);
       dialog.classList.remove("is-closing");
-      dialog.close();
+      closeDialog();
     };
     const fallback = window.setTimeout(finish, 400);
     dialog.addEventListener("animationend", finish);
@@ -432,10 +435,9 @@ export function sheet(dialog: HTMLDialogElement, options: { dirty?: () => boolea
   dialog.addEventListener("click", (event) => {
     if (event.target === dialog || (event.target as HTMLElement).closest("[data-close]")) close();
   });
-  // Set when leaving the page closed the sheet. Its close then tidies the sheet but leaves the address alone, because the router has
-  // already moved it to the next page (an item's "All activity for this item" link must keep its ?item=).
-  let leaving = false;
   dialog.addEventListener("close", () => {
+    // The event from a managed close can arrive after another sheet has opened.
+    if (!cleanupPending || dialog.open) return;
     // The platform closed a sheet that holds edits (Android's back without a cancellable event): it comes back, untouched, and asks.
     closedByPlatform = !intended && !leaving;
     const reopen = closedByPlatform && unsaved();
@@ -447,19 +449,30 @@ export function sheet(dialog: HTMLDialogElement, options: { dirty?: () => boolea
       raiseQuestion();
       return;
     }
+    finishClose();
+  });
+  // Clear the old content and run its callback before the caller or a user opens another record.
+  function closeDialog(): void {
+    if (!dialog.open) return;
+    dialog.close();
+    finishClose();
+  }
+  function finishClose(): void {
+    cleanupPending = false;
     intended = false;
     // Closed, the sheet holds nothing: the tab stops warning, and edits made after a Discard ask again next time it opens.
     warnOnUnload();
-    addressHandedOn = leaving;
+    const previousAddressGuard = addressHandedOn;
+    addressHandedOn ||= leaving;
     leaving = false;
     // onClose runs first so a caller can take back content it lent to the sheet.
-    try { options.onClose?.(); } finally { addressHandedOn = false; }
+    try { options.onClose?.(); } finally { addressHandedOn = previousAddressGuard; }
     dialog.innerHTML = "";
     detach();
     document.removeEventListener("scroll", detach);
     if (opener?.isConnected) opener.focus({ preventScroll: true });
     opener = null;
-  });
+  }
   /*
    * Phones: a sheet comes up from the bottom with a handle, so it goes down the same way. Dragging its header moves the sheet with the
    * finger; let go far or fast enough and it closes as Close does (unsaved changes still ask first), otherwise it settles back.
@@ -497,7 +510,7 @@ export function sheet(dialog: HTMLDialogElement, options: { dirty?: () => boolea
       window.setTimeout(() => dialog.removeEventListener("click", swallow, { capture: true }), 0);
       const fast = distance > 40 && distance / Math.max(1, ended.timeStamp - startAt) > 0.6;
       const away = ended.type === "pointerup" && (distance > Math.min(160, dialog.offsetHeight / 4) || fast);
-      const down = () => settle("translateY(100%)", () => { if (dialog.open) { intended = true; dialog.close(); } dialog.style.transform = ""; });
+      const down = () => settle("translateY(100%)", () => { if (dialog.open) { intended = true; closeDialog(); } dialog.style.transform = ""; });
       // Unsaved edits: the sheet settles back first, then asks; Discard closes it as Close does.
       if (away && !unsaved()) down();
       else settle("", away ? () => { void discardOk().then((discard) => { if (discard) close(true); }); } : undefined);
@@ -506,16 +519,20 @@ export function sheet(dialog: HTMLDialogElement, options: { dirty?: () => boolea
     dialog.addEventListener("pointerup", end);
     dialog.addEventListener("pointercancel", end);
   });
-  onLeave(() => { if (dialog.open) { leaving = true; dialog.close(); } });
+  onLeave(() => { if (dialog.open) { leaving = true; closeDialog(); } });
   return {
     open: (origin) => {
       // Opening another record while the panel is up moves the notch to it; the panel itself stays.
       if (dialog.open) { if (origin) anchor(origin); return; }
+      intended = false;
+      leaving = false;
+      cleanupPending = true;
       opener = document.activeElement as HTMLElement | null;
       dialog.showModal();
       // The sheet takes focus itself rather than its close button, so no ring sits on the X before anyone uses the keyboard; Tab reaches it next.
       if (document.activeElement instanceof HTMLElement && document.activeElement.matches("[data-close]")) { dialog.tabIndex = -1; dialog.focus({ preventScroll: true }); }
       anchor(origin);
+      warnOnUnload();
     },
     close,
     discardOk,

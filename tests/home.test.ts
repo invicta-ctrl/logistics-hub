@@ -14,10 +14,13 @@ let two: string;
 const call = (path: string, init: RequestInit = {}) => worker.fetch(new Request(`${origin}${path}`, init), env);
 const as = (cookie: string, path: string, method = "GET", body?: unknown) =>
   call(path, { method, headers: { origin, cookie, "content-type": "application/json" }, body: body === undefined ? undefined : JSON.stringify(body) });
-const json = async <T = Record<string, any>>(response: Response | Promise<Response>) => (await (await response).json()) as T;
+const json = async <T = Record<string, unknown>>(response: Response | Promise<Response>) => (await (await response).json()) as T;
 
 type Card = { id: string; title: string; window: string; rule: string; rows: Array<{ name: string; href: string; evidence: string }>; advisory?: true };
 type Insights = { revision: number; asOf: string; cards: Card[]; completeness: { rows: Array<{ name: string; have: number; of: number; gap: number; href: string }> } };
+type AttentionGroup = { reason: string; total: number; byUrgency: { NOW: number; SOON: number; LATER: number } };
+type AttentionInbox = { groups: AttentionGroup[] };
+type AttentionSummary = AttentionInbox & { needsAction: number; bySource: Record<string, number> };
 type Resumable = { catalogue: { id: string; place: string | null; saved: number } | null; checks: Array<{ id: string; place: string | null; status: string; expected: number }> };
 const insights = () => json<Insights>(as(one, "/api/staff/home/insights"));
 const card = async (id: string) => (await insights()).cards.find((entry) => entry.id === id);
@@ -109,12 +112,12 @@ describe("what needs attention", () => {
   it("is the one set of numbers: the groups the bell carries are the inbox's groups, and the bell counts exactly what is Today or This week", async () => {
     const id = await item("Parity chalk", 0, { reorderThreshold: 4 });
     sqlite.prepare("UPDATE items SET item_type = 'NEEDS_REVIEW' WHERE id <> ?").run(id);
-    const [summary, inbox] = await Promise.all([json<any>(as(one, "/api/staff/attention/summary")), json<any>(as(one, "/api/staff/attention"))]);
+    const [summary, inbox] = await Promise.all([json<AttentionSummary>(as(one, "/api/staff/attention/summary")), json<AttentionInbox>(as(one, "/api/staff/attention"))]);
     expect(summary.groups).toEqual(inbox.groups);
-    const live = summary.groups.reduce((sum: number, group: any) => sum + group.byUrgency.NOW + group.byUrgency.SOON, 0);
+    const live = summary.groups.reduce((sum, group) => sum + group.byUrgency.NOW + group.byUrgency.SOON, 0);
     expect(summary.needsAction).toBe(live);
-    expect(Object.values(summary.bySource).reduce((sum: number, count) => sum + (count as number), 0)).toBe(live);
-    expect(summary.groups.find((group: any) => group.reason === "STOCK_OUT")!.total).toBeGreaterThan(0);
+    expect(Object.values(summary.bySource).reduce((sum, count) => sum + count, 0)).toBe(live);
+    expect(summary.groups.find((group) => group.reason === "STOCK_OUT")!.total).toBeGreaterThan(0);
   });
 });
 
@@ -221,7 +224,7 @@ describe("insights", () => {
   it("names the items whose use keeps being changed, and does not count the first sort out of not sure", async () => {
     const id = await item("Wavering marker", 5, { itemType: "NEEDS_REVIEW" });
     const edit = async (fields: Record<string, unknown>) => {
-      const current = await json<{ item: Record<string, any> }>(as(one, `/api/staff/items/${id}`));
+      const current = await json<{ item: { updatedAt: string } }>(as(one, `/api/staff/items/${id}`));
       const response = await as(one, `/api/staff/items/${id}`, "PATCH", { ...base, name: "Wavering marker", locationId: shelf, ...fields, updatedAt: current.item.updatedAt });
       expect(response.status, JSON.stringify(await response.clone().json())).toBe(200);
     };
@@ -246,8 +249,8 @@ describe("insights", () => {
     const after = await insights();
     expect(after.completeness.rows[0]).toMatchObject({ gap: before.completeness.rows[0]!.gap + 1, of: before.completeness.rows[0]!.of + 2, href: "/staff/attention?reason=CLASSIFY" });
     expect(after.completeness.rows[1]).toMatchObject({ gap: placed.gap + 1, href: "/staff/attention?reason=NO_PLACE" });
-    const inbox = await json<any>(as(one, "/api/staff/attention"));
-    const total = (reason: string) => inbox.groups.find((group: any) => group.reason === reason).total;
+    const inbox = await json<AttentionInbox>(as(one, "/api/staff/attention"));
+    const total = (reason: string) => inbox.groups.find((group) => group.reason === reason)!.total;
     expect(after.completeness.rows[0]!.gap).toBe(total("CLASSIFY"));
     expect(after.completeness.rows[1]!.gap).toBe(total("NO_PLACE"));
   });

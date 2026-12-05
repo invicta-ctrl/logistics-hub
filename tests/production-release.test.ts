@@ -1,11 +1,11 @@
-// @ts-nocheck: exercises a plain .mjs tool against a fake Cloudflare.
 import { spawnSync } from "node:child_process";
 import { createHash, createPublicKey, generateKeyPairSync } from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
+// @ts-expect-error: The release script is a JavaScript tool without declarations.
 import * as ops from "../scripts/ops/production-release.mjs";
 
 /*
@@ -504,7 +504,10 @@ describe("secrets and the wrangler sandbox", () => {
       expect(seen.env.HOME).toBe(path.join(work, ".home"));
       expect(seen.env.CLOUDFLARE_API_BASE_URL).toBeUndefined();
     } finally {
-      for (const [name, value] of Object.entries(before)) value === undefined ? delete process.env[name] : (process.env[name] = value);
+      for (const [name, value] of Object.entries(before)) {
+        if (value === undefined) delete process.env[name];
+        else process.env[name] = value;
+      }
     }
   });
 
@@ -522,8 +525,10 @@ describe("secrets and the wrangler sandbox", () => {
       expect(stderr).toContain("account=***");
       expect(stdout + stderr).not.toMatch(/dummy-\d{4}/);
     } finally {
-      before[0] === undefined ? delete process.env.CLOUDFLARE_API_TOKEN : (process.env.CLOUDFLARE_API_TOKEN = before[0]);
-      before[1] === undefined ? delete process.env.CLOUDFLARE_ACCOUNT_ID : (process.env.CLOUDFLARE_ACCOUNT_ID = before[1]);
+      if (before[0] === undefined) delete process.env.CLOUDFLARE_API_TOKEN;
+      else process.env.CLOUDFLARE_API_TOKEN = before[0];
+      if (before[1] === undefined) delete process.env.CLOUDFLARE_ACCOUNT_ID;
+      else process.env.CLOUDFLARE_ACCOUNT_ID = before[1];
     }
   });
 
@@ -630,8 +635,12 @@ describe("the manifest and the workflow", () => {
         const start = text.indexOf("\n  role-qualification:");
         const ordinary = text.slice(0, start), qualification = text.slice(start);
         expect(ordinary).not.toMatch(/production-release|migrations apply|CLOUDFLARE_API_TOKEN|environment:\s*production/);
-        expect([...text.matchAll(/^  ([\w-]+):\n    (?:if|runs-on):/gm)].map((match) => match[1])).toEqual(["checks", "worker-e2e", "role-qualification"]);
-        expect(ordinary.match(/if: github.event_name != 'workflow_dispatch'/g)).toHaveLength(2);
+        expect([...text.matchAll(/^  ([\w-]+):\n    (?:if|runs-on):/gm)].map((match) => match[1])).toEqual(["readiness", "regression", "checks", "worker-e2e", "role-qualification"]);
+        expect(ordinary.match(/if: github.event_name != 'workflow_dispatch'/g)).toHaveLength(3);
+        expect(ordinary).toContain("if: ${{ always() && github.event_name != 'workflow_dispatch' }}");
+        const readiness = fs.readFileSync(".github/workflows/quality.yml", "utf8");
+        expect(readiness).toContain("permissions:\n  contents: read");
+        expect(readiness).not.toMatch(/secrets\.|environment:\s*production|wrangler deploy|migrations apply/);
         expect(qualification).toContain("if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'");
         expect(qualification).toContain("environment: production");
         expect(qualification).toContain("persist-credentials: false");

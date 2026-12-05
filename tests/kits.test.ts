@@ -3,6 +3,7 @@ import worker, { type Env } from "../src/worker";
 import { hashPassword } from "../src/session";
 import { officeDay } from "../src/loans";
 import { readComponent, readKit, type ComponentFacts } from "../src/kit-policy";
+import type { kitDetail } from "../src/kits";
 import { memoryR2, migratedD1 } from "./d1-sqlite";
 
 /* V1.8 Kits and Kit Templates: components of mixed behaviour, state derived from the items' own records, templates, and a check that never touches stock. */
@@ -16,7 +17,7 @@ let other: string;
 const call = (path: string, init: RequestInit = {}) => worker.fetch(new Request(`${origin}${path}`, init), env);
 const as = (who: string, path: string, method = "GET", body?: unknown) =>
   call(path, { method, headers: { origin, cookie: who, "content-type": "application/json" }, body: body === undefined ? undefined : JSON.stringify(body) });
-const json = async <T = Record<string, any>>(response: Response | Promise<Response>) => (await (await response).json()) as T;
+const json = async <T = Record<string, unknown>>(response: Response | Promise<Response>) => (await (await response).json()) as T;
 
 beforeEach(async () => {
   const database = migratedD1();
@@ -42,7 +43,7 @@ async function item(name: string, quantity: number, fields: Record<string, unkno
 }
 const onHand = (id: string) => (sqlite.prepare("SELECT on_hand FROM inventory_balances WHERE id = ?").get(id) as { on_hand: number }).on_hand;
 const movements = () => (sqlite.prepare("SELECT COUNT(*) AS n FROM inventory_movements").get() as { n: number }).n;
-const stateOf = async (id: string) => json(as(cookie, `/api/staff/kits/${id}`));
+const stateOf = (id: string) => json<Awaited<ReturnType<typeof kitDetail>>>(as(cookie, `/api/staff/kits/${id}`));
 let counter = 0;
 const checkId = () => `KC-00000000-0000-4000-8000-${String(++counter).padStart(12, "0")}`;
 
@@ -120,7 +121,7 @@ describe("kits", () => {
     const { id, thread, needles } = await sewing();
     const detail = await stateOf(id);
     const edit = { name: "Sewing Kit A", description: "Updated", locationId: null, active: true, updatedAt: detail.kit.updatedAt, components: [{ itemId: thread, required: 6 }, { itemId: needles, required: 1 }] };
-    expect((await json(as(cookie, `/api/staff/kits/${id}`, "PATCH", edit))).changed).toBeGreaterThan(0);
+    expect((await json<{ changed: number }>(as(cookie, `/api/staff/kits/${id}`, "PATCH", edit))).changed).toBeGreaterThan(0);
     const next = await stateOf(id);
     expect(next.components.map((entry: { itemId: string; required: number }) => [entry.itemId, entry.required])).toEqual([[thread, 6], [needles, 1]]);
     // The version the editor loaded is stale now: nothing is overwritten.
@@ -206,7 +207,7 @@ describe("checking a kit", () => {
     // A later check that finds it fine clears it.
     await as(other, `/api/staff/kits/${id}/checks`, "POST", { id: checkId(), observations: [{ itemId: scissors, outcome: "OK" }, { itemId: needles, outcome: "OK" }] });
     const cleared = await stateOf(id);
-    expect(cleared.components.find((entry: { itemId: string }) => entry.itemId === scissors).state).toBe("OK");
+    expect(cleared.components.find((entry) => entry.itemId === scissors)?.state).toBe("OK");
     expect(cleared.checks).toHaveLength(2);
     expect(sqlite.prepare("SELECT action FROM audit_log WHERE entity_type = 'KIT' AND action = 'KIT_CHECKED'").all()).toHaveLength(2);
   });

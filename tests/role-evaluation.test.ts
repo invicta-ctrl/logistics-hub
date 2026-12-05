@@ -210,21 +210,31 @@ describe("bounded fresh provider evaluation", () => {
     }
   });
 
-  it("refuses altered or symlinked photo manifests before downloads, browser preparation or inference", () => {
+  it.for(["altered", "symlinked"] as const)("refuses a %s photo manifest before downloads, browser preparation or inference", (kind, { skip }) => {
     const dir = mkdtempSync(join(tmpdir(), "photo-fixture-"));
-    const changedPath = join(dir, "changed.json"), linkPath = join(dir, "linked.json"), preload = join(dir, "egress.mjs");
-    const changed = JSON.parse(readFileSync("tests/fixtures/v116-photo-heldout.json", "utf8"));
-    changed.photos[0].id = "DO_NOT_SEND_PRIVATE_TEST_DATA";
-    writeFileSync(changedPath, JSON.stringify(changed));
-    symlinkSync(join(process.cwd(), "tests/fixtures/v116-photo-heldout.json"), linkPath);
-    writeFileSync(preload, `globalThis.fetch = async () => { console.log('UNAUTHORIZED_EGRESS'); throw new Error(); };`);
+    const source = join(process.cwd(), "tests/fixtures/v116-photo-heldout.json");
+    const fixture = join(dir, "manifest.json");
+    const preload = join(dir, "egress.mjs");
     try {
-      for (const path of [changedPath, linkPath]) {
-        const refused = run(["--photos", path, "--dry"], preload);
-        expect(refused.status).not.toBe(0);
-        expect(refused.stderr).toMatch(/Unreviewed photo manifest|Invalid bounded photo manifest/);
-        expect(refused.stdout).not.toMatch(/UNAUTHORIZED_EGRESS|DO_NOT_SEND_PRIVATE_TEST_DATA|photo preparation/);
+      if (kind === "altered") {
+        const changed = JSON.parse(readFileSync(source, "utf8"));
+        changed.photos[0].id = "DO_NOT_SEND_PRIVATE_TEST_DATA";
+        writeFileSync(fixture, JSON.stringify(changed));
+      } else {
+        try {
+          symlinkSync(source, fixture);
+        } catch (error) {
+          if (process.platform === "win32" && (error as NodeJS.ErrnoException).code === "EPERM") {
+            skip("Windows account cannot create a file symlink");
+          }
+          throw error;
+        }
       }
+      writeFileSync(preload, `globalThis.fetch = async () => { console.log('UNAUTHORIZED_EGRESS'); throw new Error(); };`);
+      const refused = run(["--photos", fixture, "--dry"], preload);
+      expect(refused.status).not.toBe(0);
+      expect(refused.stderr).toMatch(/Unreviewed photo manifest|Invalid bounded photo manifest/);
+      expect(refused.stdout).not.toMatch(/UNAUTHORIZED_EGRESS|DO_NOT_SEND_PRIVATE_TEST_DATA|photo preparation/);
     } finally { rmSync(dir, { recursive: true, force: true }); }
   });
 

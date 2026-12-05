@@ -15,7 +15,7 @@ let two: string;
 const call = (path: string, init: RequestInit = {}) => worker.fetch(new Request(`${origin}${path}`, init), env);
 const as = (cookie: string, path: string, method = "GET", body?: unknown) =>
   call(path, { method, headers: { origin, cookie, "content-type": "application/json" }, body: body === undefined ? undefined : JSON.stringify(body) });
-const json = async <T = Record<string, any>>(response: Response | Promise<Response>) => (await (await response).json()) as T;
+const json = async <T = Record<string, unknown>>(response: Response | Promise<Response>) => (await (await response).json()) as T;
 
 type Entry = { key: string; reason: string; source: string; urgency: "NOW" | "SOON" | "LATER"; title: string; why: string; since: string | null; href: string; action: string; review?: { loanId: string } };
 type Inbox = { today: string; groups: Array<{ reason: string; source: string; label: string; total: number; byUrgency: { NOW: number; SOON: number; LATER: number } }>; entries: Entry[] };
@@ -352,15 +352,15 @@ describe("catalog completeness", () => {
 });
 
 describe("Self-Service", () => {
-  const phone = (id: string, review: string | null) => sqlite.prepare(`INSERT INTO self_service_events(id, device_id, seq, event_type, item_id, quantity, person_name, device_time, sent_at, occurred_at, received_at, applied, review)
+  const phone = () => sqlite.prepare(`INSERT INTO self_service_events(id, device_id, seq, event_type, item_id, quantity, person_name, device_time, sent_at, occurred_at, received_at, applied, review)
     VALUES(?, 'dev-1', ?, 'TAKE', ?, 1, 'Pat', '2026-10-06T00:00:00.000Z', '2026-10-06T00:00:00.000Z', '2026-10-06T00:00:00.000Z', ?, 0, ?)`);
 
   it("lists a held phone record, escalates it after a day, and clears when staff decide", async () => {
     const id = await item("Phone water", 5);
     const fresh = new Date().toISOString();
-    phone("fresh", "ERROR").run(uuid(), 1, id, fresh, "ERROR");
+    phone().run(uuid(), 1, id, fresh, "ERROR");
     const held = uuid();
-    phone("old", "USC_ONLY").run(held, 2, id, new Date(Date.now() - 2 * 86_400_000).toISOString(), "USC_ONLY");
+    phone().run(held, 2, id, new Date(Date.now() - 2 * 86_400_000).toISOString(), "USC_ONLY");
     const entries = await entriesFor("PHONE_RECORD", "Phone take of A-Phone water");
     expect(entries.map((entry) => entry.urgency).sort()).toEqual(["NOW", "SOON"]);
     expect(entries.every((entry) => entry.href === "/staff/self-service" && entry.source === "Self-Service")).toBe(true);
@@ -371,7 +371,7 @@ describe("Self-Service", () => {
 
   it("counts the same records the staff shell badge counts", async () => {
     const id = await item("Badge item", 5);
-    phone("a", "ERROR").run(uuid(), 3, id, new Date().toISOString(), "ERROR");
+    phone().run(uuid(), 3, id, new Date().toISOString(), "ERROR");
     sqlite.prepare(`INSERT INTO location_reports(id, item_id, kind, source, client_tag, created_at, reporter_name) VALUES(?, ?, 'CANT_FIND', 'SELF_SERVICE', 'tag', ?, 'Pat')`).run(uuid(), id, new Date().toISOString());
     const session = await json<{ selfServiceReviews: number }>(as(one, "/api/staff/session"));
     const entries = (await inbox()).entries.filter((entry) => entry.source === "Self-Service" && entry.title.includes("Badge Item"));
