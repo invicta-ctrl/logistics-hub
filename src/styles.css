@@ -442,17 +442,27 @@ input[type=checkbox], input[type=radio] { width: 1rem; height: 1rem; margin: 0; 
 .hero__available .icon { --icon-size: var(--icon-sm); }
 
 /* Services strip overlaps the band edge, then the page returns to the neutral base. */
-.hero__services { position: relative; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin-top: -2rem; border: 1px solid var(--line); border-radius: var(--radius-xl); background: var(--surface); box-shadow: var(--shadow-md); color: var(--text); }
-.hero__services a { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-content: center; align-items: center; gap: var(--space-1) var(--space-3); padding: var(--space-5); color: inherit; text-decoration: none; transition: background-color var(--dur-2); }
-.hero__services a + a { border-left: 1px solid var(--line); }
-.hero__services a:first-child { border-radius: var(--radius-xl) 0 0 var(--radius-xl); }
-.hero__services a:last-child { border-radius: 0 var(--radius-xl) var(--radius-xl) 0; }
+.hero__service-wrap { container-type: inline-size; }
+.hero__services { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); gap: 1px; margin-top: -2rem; overflow: clip; border: 1px solid var(--line); border-radius: var(--radius-xl); background: var(--line); box-shadow: var(--shadow-md); color: var(--text); }
+.hero__services a { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-content: center; align-items: center; gap: var(--space-1) var(--space-3); min-width: 0; padding: var(--space-4); background: var(--surface); color: inherit; text-decoration: none; transition: background-color var(--dur-2); }
 .hero__service-icon { display: grid; grid-column: 1; grid-row: 1 / span 2; width: 2.5rem; height: 2.5rem; place-items: center; border-radius: var(--radius); background: var(--brand-tint); color: var(--brand); }
 .hero__services strong { grid-column: 2; grid-row: 1; font-size: var(--text-md); font-weight: 600; line-height: 1.25; }
 .hero__services p { grid-column: 2; grid-row: 2; color: var(--text-2); font-size: var(--text-sm); line-height: 1.4; }
 .hero__services a > .icon { --icon-size: var(--icon-sm); grid-column: 3; grid-row: 1 / span 2; color: var(--brand); transition: transform var(--dur-2) var(--ease-settle); }
+.hero__services a :is(strong, p) { overflow-wrap: anywhere; }
+.hero__services a:focus-visible { outline-offset: -3px; }
 .hero__services a:hover { background: var(--subtle); }
 .hero__services a:hover > .icon { transform: translateX(2px); }
+/* Measure room against the text size so the cards also stack at browser zoom. */
+@container (min-width: 52rem) {
+  .hero__services { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .hero__services a { padding: var(--space-5); }
+}
+@container (max-width: 17rem) {
+  .hero__services a { grid-template-columns: minmax(0, 1fr); }
+  .hero__services a :is(strong, p) { grid-column: 1; }
+  .hero__service-icon, .hero__services a > .icon { display: none; }
+}
 
 /* Landing water (LH-UI-88 S1; Earl, 2026-11-06, put the landing page in this slice). These rules are scoped to the home page's own
    elements: .water-layer and .landing-grain exist nowhere else. The water is decoration behind the hero; the still image is the
@@ -1418,11 +1428,6 @@ dialog.sheet:focus-visible { outline: 2px solid var(--brand); outline-offset: -2
 }
 @media (max-width: 760px) {
   .how { grid-template: "title" "steps" "campus" / minmax(0, 1fr); gap: var(--space-5); }
-  .hero__services { grid-template-columns: minmax(0, 1fr); }
-  .hero__services a + a { border-top: 1px solid var(--line); border-left: 0; }
-  .hero__services a:first-child { border-radius: var(--radius-xl) var(--radius-xl) 0 0; }
-  .hero__services a:last-child { border-radius: 0 0 var(--radius-xl) var(--radius-xl); }
-  .hero__services a { padding: var(--space-4); }
 }
 
 @container (max-width: 44rem) {

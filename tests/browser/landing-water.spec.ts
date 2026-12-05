@@ -50,6 +50,23 @@ test("the landing page has its water layer, grain and campus photograph, and not
   }
 });
 
+test("service links keep their text readable with 200% text on a phone and tablet", async ({ page }) => {
+  for (const width of [320, 768]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto("/");
+    await page.evaluate(() => { document.documentElement.style.fontSize = "200%"; });
+    await page.evaluate(() => document.fonts.ready);
+    const copy = page.locator(".hero__services a :is(strong, p)");
+    await expect(copy).toHaveCount(6);
+    expect(await copy.evaluateAll((nodes) => nodes.every((node) => {
+      const track = node.getBoundingClientRect();
+      const range = document.createRange();
+      range.selectNodeContents(node);
+      return track.width > 0 && [...range.getClientRects()].every((line) => line.left >= track.left - 1 && line.right <= track.right + 1);
+    })), `${width}px at 200% text`).toBe(true);
+  }
+});
+
 test("the water and grain belong to the landing page alone", async ({ page }) => {
   await page.goto("/lending");
   await expect(page.locator(".site-header")).toBeVisible();

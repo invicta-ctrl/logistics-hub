@@ -125,7 +125,7 @@ export function landing(): void {
       </div>
     </section>
 
-    <div class="container">
+    <div class="container hero__service-wrap">
       <aside class="hero__services" aria-label="Logistics services">
         <a href="/lending" data-route><span class="hero__service-icon">${icon("swap")}</span><strong>Lending Hub</strong><p>See what’s available to borrow.</p>${icon("next")}</a>
         <a href="/self-service" data-route><span class="hero__service-icon">${icon("phone")}</span><strong>Self-Service</strong><p>Record a take, borrow or return at the office.</p>${icon("next")}</a>
