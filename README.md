@@ -16,6 +16,7 @@ Read `AGENTS.md`, `governance.json`, `docs/CURRENT.md`, and `SKILLS.md` before c
 - Staff logins are explicit accounts in `staff_accounts`, with PBKDF2 hashes and signed, revocable D1 sessions. They are never inferred from the staff directory.
 - Authorization is enforced by the Worker. Every `/api/staff/*` route and every `/staff/*` page needs a live session. Writes must also come from the same origin.
 
+- Opening Self-Service or the staff Catalog prepares its offline shell. A fresh visit to the homepage or Lending Hub skips this background download.
 - Phones never write quantities: each self-service action is an immutable event with its own id, applied once through the same ledger and lending statements staff use. The service worker precaches each build's app shell and never caches `/api/*`.
 
 Source: `src/worker.ts` (routing and auth), `src/inventory.ts` (data), `src/catalog-policy.ts` (listing and self-service rules), `src/self-service.ts` (self-service sync), `src/public.ts`, `src/staff-shell.ts` (staff sign-in and shell), `src/staff.ts` (Items), `src/self-service-app.ts`, `src/offline-*.ts`, `src/sw.ts` and `src/ui.ts` (browser).

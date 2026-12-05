@@ -26,3 +26,7 @@ Managed sheet closes finish content cleanup and focus restoration as soon as the
 The existing institutional landing was manually inspected at 390, 768 and 1440 x 900 in Windows Chromium; navigation, heading, search and primary actions remain visible without top-fold clipping. These exact screenshots match the previously reviewed captures. Linux Chromium references for the same viewports were captured and independently checked on 2026-12-05. The approval recorded in the license inventory applies to the existing artwork. New Figma design approval remains mandatory for modernization.
 
 The comparison uses the reviewed screenshots at the same dimensions and allows 64 differing pixels per image. GitHub's Linux runner reported 48, 51 and 59 pixels at the three widths. The readiness artifact includes the actual render and diff when the limit is exceeded.
+
+## Mobile lending and staff workspace refresh
+
+The existing institutional colors, marks, campus photo and typography carry through the refreshed landing and Lending Hub. The primary search is visible in the first phone viewport, and borrowing guidance uses recognizable icons. Staff Home puts the shared attention queue beside individual follow-ups on wide screens and in one reading order on phones. Use the recorded Linux baselines and verify enlarged text and keyboard navigation across the changed routes.
