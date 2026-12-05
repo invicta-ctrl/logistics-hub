@@ -635,8 +635,12 @@ describe("the manifest and the workflow", () => {
         const start = text.indexOf("\n  role-qualification:");
         const ordinary = text.slice(0, start), qualification = text.slice(start);
         expect(ordinary).not.toMatch(/production-release|migrations apply|CLOUDFLARE_API_TOKEN|environment:\s*production/);
-        expect([...text.matchAll(/^  ([\w-]+):\n    (?:if|runs-on):/gm)].map((match) => match[1])).toEqual(["checks", "worker-e2e", "role-qualification"]);
-        expect(ordinary.match(/if: github.event_name != 'workflow_dispatch'/g)).toHaveLength(2);
+        expect([...text.matchAll(/^  ([\w-]+):\n    (?:if|runs-on):/gm)].map((match) => match[1])).toEqual(["readiness", "regression", "checks", "worker-e2e", "role-qualification"]);
+        expect(ordinary.match(/if: github.event_name != 'workflow_dispatch'/g)).toHaveLength(3);
+        expect(ordinary).toContain("if: ${{ always() && github.event_name != 'workflow_dispatch' }}");
+        const readiness = fs.readFileSync(".github/workflows/quality.yml", "utf8");
+        expect(readiness).toContain("permissions:\n  contents: read");
+        expect(readiness).not.toMatch(/secrets\.|environment:\s*production|wrangler deploy|migrations apply/);
         expect(qualification).toContain("if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'");
         expect(qualification).toContain("environment: production");
         expect(qualification).toContain("persist-credentials: false");

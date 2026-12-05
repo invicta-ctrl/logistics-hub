@@ -46,3 +46,5 @@ Release status: Qualification pending. Main is at `70bfc7d4`. No version increme
 
 - Reviewed unchanged: README.md — prerequisites and commands remain accurate with readiness checked through the protected CI job.
 - Reviewed unchanged: TECHNICAL-OVERVIEW.md — the new CI dependency uses the same locked Node version, package tooling, deployment trigger and Worker architecture.
+
+- Reviewed unchanged: README.md — the qualification regression now checks the expanded CI job graph and keeps the existing commands and user-facing behavior.
