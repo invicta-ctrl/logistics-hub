@@ -15,7 +15,7 @@ test("landing shows the institutional identity and current Logistics services", 
   let catalogRequests = 0;
   page.on("request", (request) => { if (request.url().includes("/api/public/catalog")) catalogRequests += 1; });
   await page.goto("/");
-  await expect(page.getByRole("heading", { name: "Borrow equipment from the USC Department of Logistics" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Borrow equipment on campus" })).toBeVisible();
   // V1.16.10 (Earl, 2026-11-04, replacing LH-IP02-S02's header crest): "Department of Logistics" is led by the department's own mark;
   // the crest stays beside it in the footer, proportions kept.
   await expect(page.locator(".site-header__brand .mark")).toBeVisible();

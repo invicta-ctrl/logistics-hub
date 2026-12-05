@@ -59,7 +59,7 @@ test("the water and grain belong to the landing page alone", async ({ page }) =>
 test("with reduced motion the water never starts: no WebGL, no pointer tracking, the still image only", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/");
-  await expect(page.getByRole("heading", { name: "Borrow equipment from the USC Department of Logistics" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Borrow equipment on campus" })).toBeVisible();
   await page.waitForTimeout(800);
   expect(await spy(page)).toEqual({ contexts: 0, pointer: 0 });
   expect(await page.locator(".water-layer canvas").evaluate((canvas) => canvas.classList.contains("ready"))).toBe(false);
@@ -106,7 +106,7 @@ test("the water pauses while the hero is scrolled away and starts again when it 
 test("a browser that can only draw WebGL in software is refused: no drawing, no pointer tracking, the still image stays", async ({ page }) => {
   await page.addInitScript(() => { (window as unknown as { softwareOnly: boolean }).softwareOnly = true; });
   await page.goto("/");
-  await expect(page.getByRole("heading", { name: "Borrow equipment from the USC Department of Logistics" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Borrow equipment on campus" })).toBeVisible();
   await page.waitForTimeout(800);
   expect((await spy(page)).contexts).toBe(1);
   expect(await page.locator(".water-layer canvas").evaluate((canvas) => canvas.classList.contains("ready"))).toBe(false);
@@ -117,7 +117,7 @@ test("a browser that can only draw WebGL in software is refused: no drawing, no 
 test("with forced colours the hidden water does no work, and it stops when forced colours are switched on", async ({ page }) => {
   await page.emulateMedia({ forcedColors: "active" });
   await page.goto("/");
-  await expect(page.getByRole("heading", { name: "Borrow equipment from the USC Department of Logistics" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Borrow equipment on campus" })).toBeVisible();
   await page.waitForTimeout(800);
   expect(await spy(page)).toEqual({ contexts: 0, pointer: 0 });
   expect(await page.locator(".water-layer").evaluate((layer) => getComputedStyle(layer).display)).toBe("none");
@@ -143,7 +143,7 @@ test("if WebGL is unavailable the page is complete and the still image stays", a
     } as typeof HTMLCanvasElement.prototype.getContext;
   });
   await page.goto("/");
-  await expect(page.getByRole("heading", { name: "Borrow equipment from the USC Department of Logistics" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Borrow equipment on campus" })).toBeVisible();
   await page.waitForTimeout(800);
   expect(await page.locator(".water-layer canvas").evaluate((canvas) => canvas.classList.contains("ready"))).toBe(false);
   expect((await spy(page)).pointer).toBe(0);
