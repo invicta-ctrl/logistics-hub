@@ -6,7 +6,9 @@ import { DatabaseSync } from "node:sqlite";
 import { beforeEach, describe, expect, it } from "vitest";
 import worker, { type Env } from "../src/worker";
 import { hashPassword } from "../src/session";
-import { MAX_SCAN_BODY } from "../src/staff-directory";
+import { MAX_SCAN_BODY, type createLinkedAccount, type directory, type personActivity, type personDetail, type personUsage } from "../src/staff-directory";
+import type { accountAccess } from "../src/accounts";
+import type { ActivityEvent } from "../src/activity";
 import { memoryR2, migratedD1 } from "./d1-sqlite";
 // @ts-expect-error: a plain .mjs tool without types.
 import * as ops from "../scripts/ops/production-release.mjs";
@@ -58,7 +60,11 @@ async function call(role: keyof typeof cookies | null, path: string, method = "G
   } else if (body !== undefined) { headers["content-type"] = "application/json"; payload = JSON.stringify(body); }
   return worker.fetch(new Request(`${origin}${path}`, { method, headers, body: payload }), env);
 }
-const json = async (response: Response) => await response.json() as Record<string, any>;
+const json = async <T = Record<string, unknown>>(response: Response) => await response.json() as T;
+type PersonDetail = Awaited<ReturnType<typeof personDetail>>;
+type PersonWithCard = PersonDetail & { card: NonNullable<PersonDetail["card"]> & { mediaId: string } };
+type LinkedAccount = Omit<Awaited<ReturnType<typeof createLinkedAccount>>, "generatedPassword"> & { generatedPassword: string };
+type ManagedAccess = Omit<Awaited<ReturnType<typeof accountAccess>>, "events"> & { events: Array<{ action: string }> };
 
 function pairForm(identity: string, department: string, options: { officer?: boolean; front?: Uint8Array; back?: Uint8Array } = {}) {
   const form = new FormData();
@@ -100,7 +106,7 @@ describe("who may use the Staff Directory", () => {
     const person = imported.id as string;
     expect((await call("ADMIN", `/api/staff/admin/directory/${person}`)).status).toBe(200);
     expect((await call("ADMIN", `/api/staff/admin/directory/${person}/id/front`)).status).toBe(200);
-    const { card } = await json(await call("ADMIN", `/api/staff/admin/directory/${person}`));
+    const { card } = await json<PersonWithCard>(await call("ADMIN", `/api/staff/admin/directory/${person}`));
     const replace = pairForm("Reyes", "DEM");
     replace.set("expected", card.mediaId);
     expect((await call("ADMIN", `/api/staff/admin/directory/${person}/id`, "PUT", replace)).status).toBe(403);
@@ -117,7 +123,7 @@ describe("importing official ID scans", () => {
     expect(status).toBe("imported");
     expect([...ids.objects.keys()].sort()).toEqual([expect.stringMatching(/^ids\/[0-9a-f-]{36}\/back$/), expect.stringMatching(/^ids\/[0-9a-f-]{36}\/front$/)]);
     expect(catalog.objects.size + evidence.objects.size).toBe(0);
-    const detail = await json(await call("OWNER", `/api/staff/admin/directory/${id}`));
+    const detail = await json<PersonDetail>(await call("OWNER", `/api/staff/admin/directory/${id}`));
     expect(detail.person).toMatchObject({ name: "Garcia", department: "DoL", officer: true, active: true, hasId: true, sourceKey: "garcia|DoL", account: null });
     expect(detail.card).toMatchObject({ front: { width: 1000, height: 630 }, back: { width: 1000, height: 640 }, sourceFront: "[DoL] Official ID/Garcia_Front_DoL.png" });
     expect(detail.history.map((entry: { action: string }) => entry.action)).toEqual(["STAFF_ID_IMPORTED"]);
@@ -165,11 +171,11 @@ describe("importing official ID scans", () => {
 
   it("gives scans to the entry that already holds the import's key and has none, keeping the profile people typed", async () => {
     const { id } = await json(await call("OWNER", "/api/staff/admin/directory/import", "POST", pairForm("Mendoza", "DCES")));
-    const { person, card } = await json(await call("OWNER", `/api/staff/admin/directory/${id}`));
+    const { person, card } = await json<PersonWithCard>(await call("OWNER", `/api/staff/admin/directory/${id}`));
     expect((await call("ADMIN", `/api/staff/admin/directory/${id}`, "PATCH", { name: "Maria Luz Mendoza", position: "Executive Staff", studentId: "20555511", updatedAt: person.updatedAt })).status).toBe(200);
     expect((await call("OWNER", `/api/staff/admin/directory/${id}/id?expected=${card.mediaId}`, "DELETE")).status).toBe(200);
     expect(await json(await call("OWNER", "/api/staff/admin/directory/import", "POST", pairForm("MENDOZA", "dces")))).toEqual({ id, status: "imported" });
-    const detail = await json(await call("OWNER", `/api/staff/admin/directory/${id}`));
+    const detail = await json<PersonWithCard>(await call("OWNER", `/api/staff/admin/directory/${id}`));
     expect(detail.person).toMatchObject({ name: "Maria Luz Mendoza", department: "DCES", position: "Executive Staff", studentId: "20555511", hasId: true, sourceKey: "mendoza|DCES" });
     expect(detail.card.mediaId).not.toBe(card.mediaId);
     expect([...ids.objects.keys()].every((key) => key.startsWith(`ids/${detail.card.mediaId}/`))).toBe(true);
@@ -197,7 +203,7 @@ describe("the wall's thumbnail and the profile picture", () => {
     }
     // The wall shows every card at once; only opening the scans is recorded.
     expect(sqlite.prepare("SELECT count(*) AS n FROM audit_log WHERE action = 'STAFF_ID_VIEWED'").get()).toEqual({ n: 0 });
-    const { card } = await json(await call("OWNER", `/api/staff/admin/directory/${id}`));
+    const { card } = await json<PersonWithCard>(await call("OWNER", `/api/staff/admin/directory/${id}`));
     expect((await call("OWNER", `/api/staff/admin/directory/${id}/id?expected=${card.mediaId}`, "DELETE")).status).toBe(200);
     expect(ids.objects.size).toBe(0);
   });
@@ -206,7 +212,7 @@ describe("the wall's thumbnail and the profile picture", () => {
     const { id } = await json(await call("OWNER", "/api/staff/admin/directory/import", "POST", pairForm("Garcia", "DoL")));
     expect(keys()).toEqual(["back", "front"]);
     expect((await call("ADMIN", "/api/staff/admin/directory/derived")).status).toBe(403);
-    const { card } = await json(await call("OWNER", `/api/staff/admin/directory/${id}`));
+    const { card } = await json<PersonWithCard>(await call("OWNER", `/api/staff/admin/directory/${id}`));
     expect(await json(await call("OWNER", "/api/staff/admin/directory/derived"))).toEqual({ missing: [{ id, mediaId: card.mediaId }] });
     expect((await call("OWNER", `/api/staff/admin/directory/${id}/id/thumb`)).status).toBe(404);
     const derived = (expected: string, form = withPictures(new FormData(), false)) => { form.set("expected", expected); return form; };
@@ -219,7 +225,7 @@ describe("the wall's thumbnail and the profile picture", () => {
     expect((await call("OWNER", `/api/staff/admin/directory/${id}/id/derived`, "PUT", derived(card.mediaId))).status).toBe(200);
     expect(keys()).toEqual(["back", "front", "thumb"]);
     expect(await json(await call("OWNER", "/api/staff/admin/directory/derived"))).toEqual({ missing: [] });
-    expect((await json(await call("OWNER", `/api/staff/admin/directory/${id}`))).history.map((entry: { action: string }) => entry.action)).toContain("STAFF_ID_DERIVED");
+    expect((await json<PersonDetail>(await call("OWNER", `/api/staff/admin/directory/${id}`))).history.map((entry: { action: string }) => entry.action)).toContain("STAFF_ID_DERIVED");
   });
 
   it("lets the owner open every card once to make them, beyond the usual allowance, and still records each opening", async () => {
@@ -233,7 +239,7 @@ describe("the wall's thumbnail and the profile picture", () => {
 describe("viewing, replacing and removing scans", () => {
   async function imported(identity = "Ramos", department = "DBR") {
     const { id } = await json(await call("OWNER", "/api/staff/admin/directory/import", "POST", pairForm(identity, department)));
-    const { card } = await json(await call("OWNER", `/api/staff/admin/directory/${id}`));
+    const { card } = await json<PersonWithCard>(await call("OWNER", `/api/staff/admin/directory/${id}`));
     return { id: id as string, mediaId: card.mediaId as string };
   }
 
@@ -284,12 +290,12 @@ describe("profiles and account links", () => {
   it("edits only from the loaded version, keeps student IDs unique, and logs field names but never values", async () => {
     const id = await addPerson({ name: "Ana Santos", department: "DoL", position: "Materials committee", studentId: "20111122" });
     await addPerson({ name: "Ben Lim", department: "DoF" });
-    const { person } = await json(await call("ADMIN", `/api/staff/admin/directory/${id}`));
+    const { person } = await json<PersonDetail>(await call("ADMIN", `/api/staff/admin/directory/${id}`));
     expect(person).toMatchObject({ name: "Ana Santos", department: "DoL", position: "Materials committee", studentId: "20111122", officer: false });
     const saved = await call("ADMIN", `/api/staff/admin/directory/${id}`, "PATCH", { name: "Ana Marie Santos", officer: true, studentId: "20999900", updatedAt: person.updatedAt });
     expect(saved.status).toBe(200);
     expect((await call("ADMIN", `/api/staff/admin/directory/${id}`, "PATCH", { position: "Director", updatedAt: person.updatedAt })).status).toBe(409);
-    const other = (await json(await call("ADMIN", "/api/staff/admin/directory"))).people.find((entry: { name: string }) => entry.name === "Ben Lim");
+    const other = (await json<Awaited<ReturnType<typeof directory>>>(await call("ADMIN", "/api/staff/admin/directory"))).people.find((entry) => entry.name === "Ben Lim")!;
     expect((await call("ADMIN", `/api/staff/admin/directory/${other.id}`, "PATCH", { studentId: "20999900", updatedAt: other.updatedAt })).status).toBe(409);
     expect((await call("ADMIN", "/api/staff/admin/directory", "POST", { name: "No Department" })).status).toBe(400);
     const log = sqlite.prepare("SELECT details_json AS details FROM audit_log WHERE action = 'STAFF_PROFILE_UPDATED'").get() as { details: string };
@@ -301,7 +307,7 @@ describe("profiles and account links", () => {
     const ana = await addPerson({ name: "Ana Santos", department: "DoL" });
     const ben = await addPerson({ name: "Ben Lim", department: "DoF" });
     expect((await call("ADMIN", `/api/staff/admin/directory/${ana}/account`, "PUT", { accountId: "ACC-owner" })).status).toBe(403);
-    expect((await json(await call("ADMIN", "/api/staff/admin/directory/accounts"))).accounts.map((row: { id: string }) => row.id).sort()).toEqual(["ACC-admin", "ACC-staff"]);
+    expect((await json<{ accounts: Array<{ id: string }> }>(await call("ADMIN", "/api/staff/admin/directory/accounts"))).accounts.map((row) => row.id).sort()).toEqual(["ACC-admin", "ACC-staff"]);
     expect((await call("ADMIN", `/api/staff/admin/directory/${ana}/account`, "PUT", { accountId: "ACC-staff" })).status).toBe(200);
     expect((await call("ADMIN", `/api/staff/admin/directory/${ben}/account`, "PUT", { accountId: "ACC-staff" })).status).toBe(409);
     expect((await call("OWNER", `/api/staff/admin/directory/${ana}/account`, "PUT", { accountId: "ACC-admin" })).status).toBe(409);
@@ -310,7 +316,7 @@ describe("profiles and account links", () => {
     expect((await call("OWNER", `/api/staff/admin/directory/${ben}/account`, "PUT", { accountId: "ACC-owner" })).status).toBe(200);
     expect((await call("ADMIN", `/api/staff/admin/directory/${ben}/account`, "DELETE")).status).toBe(403);
     // Ben is now the owner's verified identity: an administrator may not rename or deactivate him either.
-    const linked = (await json(await call("OWNER", `/api/staff/admin/directory/${ben}`))).person;
+    const linked = (await json<PersonDetail>(await call("OWNER", `/api/staff/admin/directory/${ben}`))).person;
     expect((await call("ADMIN", `/api/staff/admin/directory/${ben}`, "PATCH", { name: "Someone Else", updatedAt: linked.updatedAt })).status).toBe(403);
     expect((await call("OWNER", `/api/staff/admin/directory/${ben}`, "PATCH", { position: "Treasurer", updatedAt: linked.updatedAt })).status).toBe(200);
     expect((await call("ADMIN", `/api/staff/admin/directory/${ana}/account`, "DELETE")).status).toBe(200);
@@ -332,13 +338,13 @@ describe("making a sign-in from a profile, and watching how it is used", () => {
     expect((await call("STAFF", `/api/staff/admin/directory/${ana}/account/new`, "POST", { username: "ana.santos" })).status).toBe(403);
     const made = await call("ADMIN", `/api/staff/admin/directory/${ana}/account/new`, "POST", { username: "ana.santos" });
     expect(made.status).toBe(201);
-    const { accountId, username, generatedPassword } = await json(made);
+    const { accountId, username, generatedPassword } = await json<LinkedAccount>(made);
     expect(username).toBe("ana.santos");
     expect(generatedPassword).toMatch(/^[A-Za-z0-9]{5}(-[A-Za-z0-9]{5}){3}$/);
     const account = sqlite.prepare("SELECT display_name AS name, role, must_change_password AS mustChange, password_hash AS hash FROM staff_accounts WHERE id = ?").get(accountId) as Record<string, unknown>;
     expect(account).toMatchObject({ name: "Ána Marie Santos", role: "STAFF", mustChange: 1 });
     expect(String(account.hash)).not.toContain(generatedPassword);
-    const { person } = await json(await call("ADMIN", `/api/staff/admin/directory/${ana}`));
+    const { person } = await json<PersonDetail>(await call("ADMIN", `/api/staff/admin/directory/${ana}`));
     expect(person.account).toMatchObject({ id: accountId, username: "ana.santos", role: "STAFF", active: true, lastLoginAt: null });
     // A second sign-in for the same person is refused, and the next suggestion avoids the taken name.
     expect((await call("ADMIN", `/api/staff/admin/directory/${ana}/account/new`, "POST", { username: "ana.santos2" })).status).toBe(409);
@@ -354,7 +360,7 @@ describe("making a sign-in from a profile, and watching how it is used", () => {
 
   it("shows sign-ins, failed attempts and changes to whoever manages the account, and only the summary to others", async () => {
     const ana = await addPerson({ name: "Ana Santos", department: "DoL" });
-    const { generatedPassword } = await json(await call("OWNER", `/api/staff/admin/directory/${ana}/account/new`, "POST", { username: "ana.santos", role: "ADMIN" }));
+    const { generatedPassword } = await json<LinkedAccount>(await call("OWNER", `/api/staff/admin/directory/${ana}/account/new`, "POST", { username: "ana.santos", role: "ADMIN" }));
     expect((await login("ana.santos", generatedPassword, "ip-1")).status).toBe(200);
     expect((await login("ana.santos", generatedPassword, "ip-2")).status).toBe(200);
     const accountId = (sqlite.prepare("SELECT id FROM staff_accounts WHERE username = 'ana.santos'").get() as { id: string }).id;
@@ -362,7 +368,7 @@ describe("making a sign-in from a profile, and watching how it is used", () => {
     expect((await login("ana.santos", generatedPassword, "ip-3")).status).toBe(200);
     expect((await login("ana.santos", "wrong password!!", "ip-4")).status).toBe(401);
     expect((await login("ana.santos", "wrong password!!", "ip-5")).status).toBe(401);
-    const owner = await json(await call("OWNER", `/api/staff/admin/directory/${ana}/access`));
+    const owner = await json<ManagedAccess>(await call("OWNER", `/api/staff/admin/directory/${ana}/access`));
     expect(owner).toMatchObject({ self: false, manageable: true, account: { username: "ana.santos", role: "ADMIN", active: true, openSessions: 1, failedAttempts: 2, mustChangePassword: true } });
     expect(owner.account.lastLoginAt).toEqual(expect.any(String));
     expect(owner.signIns.map((entry: { state: string }) => entry.state).sort()).toEqual(["ENDED", "ENDED", "OPEN"]);
@@ -422,9 +428,9 @@ describe("roles by department (Earl, 2026-10-03)", () => {
     expect((await make("ADMIN", "OWNER", "would.own")).status).toBe(403);
     expect((await make("ADMIN", "ADMIN", "would.admin")).status).toBe(403);
     expect((await make("ADMIN", "Logistics", "bad.choice")).status).toBe(400);
-    const dem = await json(await make("ADMIN", "DEM", "dem.staff"));
+    const dem = await json<{ id: string }>(await make("ADMIN", "DEM", "dem.staff"));
     expect(sqlite.prepare("SELECT value FROM system_settings WHERE key = ?").get(`account_access:${dem.id}`)).toEqual({ value: "DEM" });
-    const listed = (await json(await call("OWNER", "/api/staff/admin/accounts"))).accounts;
+    const listed = (await json<{ accounts: Array<{ username: string; access: string }> }>(await call("OWNER", "/api/staff/admin/accounts"))).accounts;
     expect(Object.fromEntries(listed.map((row: { username: string; access: string }) => [row.username, row.access]))).toMatchObject({ "dem.staff": "DEM", staff: "DoL", admin: "ADMIN", owner: "OWNER" });
     // An owner moves them to DoL Staff, then makes them the owner: the department is forgotten, the role is OWNER.
     expect(await json(await call("OWNER", `/api/staff/admin/accounts/${dem.id}`, "PATCH", { access: "DoL" }))).toMatchObject({ changed: 1, sessionsRevoked: true });
@@ -435,7 +441,7 @@ describe("roles by department (Earl, 2026-10-03)", () => {
     const changes = sqlite.prepare("SELECT details_json AS details FROM audit_log WHERE action = 'ACCOUNT_UPDATED' AND entity_id = ? ORDER BY rowid").all(dem.id).map((row) => JSON.parse(String(row.details)).access);
     expect(changes).toEqual([{ from: "DEM", to: "DoL" }, { from: "DoL", to: "OWNER" }]);
     // V1.16.10: an administrator may make someone the DoL Director, a staff group like DoL Staff; it is recorded and audited the same way.
-    const director = await json(await make("ADMIN", "DOL_DIRECTOR", "the.director"));
+    const director = await json<{ id: string }>(await make("ADMIN", "DOL_DIRECTOR", "the.director"));
     expect(sqlite.prepare("SELECT role FROM staff_accounts WHERE id = ?").get(director.id)).toEqual({ role: "STAFF" });
     expect(sqlite.prepare("SELECT value FROM system_settings WHERE key = ?").get(`account_access:${director.id}`)).toEqual({ value: "DOL_DIRECTOR" });
     expect(await json(await call("ADMIN", `/api/staff/admin/accounts/${director.id}`, "PATCH", { access: "DoL" }))).toMatchObject({ changed: 1, sessionsRevoked: true });
@@ -449,7 +455,7 @@ describe("roles by department (Earl, 2026-10-03)", () => {
     const ana = await addPerson({ name: "Ana Santos", department: "DEM" });
     const made = await json(await call("ADMIN", `/api/staff/admin/directory/${ana}/account/new`, "POST", { username: "ana.santos", access: "DEM" }));
     expect(sqlite.prepare("SELECT value FROM system_settings WHERE key = ?").get(`account_access:${made.accountId}`)).toEqual({ value: "DEM" });
-    expect((await json(await call("ADMIN", `/api/staff/admin/directory/${ana}`))).person.account).toMatchObject({ username: "ana.santos", access: "DEM" });
+    expect((await json<PersonDetail>(await call("ADMIN", `/api/staff/admin/directory/${ana}`))).person.account).toMatchObject({ username: "ana.santos", access: "DEM" });
     expect((await json(await call("ADMIN", `/api/staff/admin/directory/${ana}/access`))).account).toMatchObject({ access: "DEM" });
   });
 });
@@ -507,7 +513,7 @@ describe("usage, loans and activity come from the existing records", () => {
     // Office days: the takes on the 12th (Manila) are inside 12–12 and outside 13–13; the use on the 14th is inside 14–20.
     expect((await json(await call("ADMIN", `/api/staff/admin/directory/${ana}/usage?from=2026-09-12&to=2026-09-12`))).usage).toHaveLength(2);
     expect((await json(await call("ADMIN", `/api/staff/admin/directory/${ana}/usage?from=2026-09-13&to=2026-09-13`))).usage).toHaveLength(0);
-    expect((await json(await call("ADMIN", `/api/staff/admin/directory/${ana}/usage?from=2026-09-14&to=2026-09-20`))).usage.map((row: { kind: string }) => row.kind)).toEqual(["USE"]);
+    expect((await json<Awaited<ReturnType<typeof personUsage>>>(await call("ADMIN", `/api/staff/admin/directory/${ana}/usage?from=2026-09-14&to=2026-09-20`))).usage.map((row) => row.kind)).toEqual(["USE"]);
     expect((await call("ADMIN", `/api/staff/admin/directory/${ana}/usage?from=2026-09-20&to=2026-09-13`)).status).toBe(400);
   });
 
@@ -516,12 +522,12 @@ describe("usage, loans and activity come from the existing records", () => {
     expect(await json(await call("ADMIN", `/api/staff/admin/directory/${ana}/activity`))).toEqual({ linked: false, events: [], nextCursor: null });
     await call("ADMIN", `/api/staff/admin/directory/${ana}/account`, "PUT", { accountId: "ACC-staff" });
     loan("Someone", "20000001");
-    const mine = await json(await call("ADMIN", `/api/staff/admin/directory/${ana}/activity`));
+    const mine = await json<Awaited<ReturnType<typeof personActivity>>>(await call("ADMIN", `/api/staff/admin/directory/${ana}/activity`));
     expect(mine.linked).toBe(true);
-    expect(mine.events.every((event: { actorId: string }) => event.actorId === "ACC-staff")).toBe(true);
+    expect(mine.events.every((event) => event.actorId === "ACC-staff")).toBe(true);
     expect(mine.events.length).toBeGreaterThan(0);
     expect((await call("ADMIN", `/api/staff/admin/directory/${ana}/activity?cursor=bad`)).status).toBe(400);
-    const admin = await json(await call("ADMIN", "/api/staff/activity?source=DIRECTORY"));
+    const admin = await json<{ events: ActivityEvent[] }>(await call("ADMIN", "/api/staff/activity?source=DIRECTORY"));
     expect(admin.events.map((event: { summary: string }) => event.summary)).toEqual(["admin name linked Ana Santos (DoL) to the sign-in staff.", "admin name added Ana Santos (DoL) to the Staff Directory."]);
     expect((await call("STAFF", "/api/staff/activity?source=DIRECTORY")).status).toBe(200);
     expect((await json(await call("STAFF", "/api/staff/activity?source=DIRECTORY"))).events).toEqual([]);

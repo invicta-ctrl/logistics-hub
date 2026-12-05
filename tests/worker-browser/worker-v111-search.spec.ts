@@ -33,6 +33,8 @@ const field = (page: Page) => page.getByRole("combobox", { name: "Search the Hub
 
 test("search opens an item, and a link made on its record is found from the other item", async ({ page }) => {
   await signIn(page);
+  // Reopen search inside its warm-cache window even on slower CI runners.
+  await page.clock.setFixedTime(new Date());
   const directoryCalls: string[] = [];
   page.on("request", (request) => { if (request.url().includes("/api/staff/admin/directory")) directoryCalls.push(request.url()); });
 
@@ -67,7 +69,8 @@ test("search opens an item, and a link made on its record is found from the othe
   await expect(sheet).toBeHidden();
   await page.keyboard.press("Control+k");
   await field(page).fill(otherName);
-  await expect(page.getByRole("option", { name: new RegExp(`^Bond Paper - A4, item, Used with ${otherName.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`) })).toBeVisible();
+  const relatedPaper = page.getByRole("option", { name: new RegExp(`^Bond Paper - A4, item, Used with ${otherName.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`) });
+  await expect(relatedPaper).toBeVisible();
   expect(directoryCalls).toEqual([]);
 
   // Remove it again from the other end.
@@ -77,8 +80,25 @@ test("search opens an item, and a link made on its record is found from the othe
   const other = page.getByRole("dialog", { name: otherName });
   await other.getByRole("tab", { name: /^(Edit details|Review & edit)$/ }).click();
   await other.locator("#item-advanced > summary").click();
-  await other.getByRole("button", { name: "Remove the link: Used with Bond Paper - A4" }).click();
-  await expect(other.locator(".item-links__row")).toHaveCount(0);
+  let releaseRemoval!: () => void;
+  const holdRemoval = new Promise<void>((resolve) => { releaseRemoval = resolve; });
+  await page.route("**/api/staff/items/*/links/*", async (route) => {
+    if (route.request().method() === "DELETE") await holdRemoval;
+    await route.continue();
+  });
+  try {
+    await other.getByRole("button", { name: "Remove the link: Used with Bond Paper - A4" }).click();
+    // Leave the record while the write is pending and keep search open when it completes.
+    await page.keyboard.press("Escape");
+    await expect(other).toBeHidden();
+    await page.keyboard.press("Control+k");
+    await field(page).fill(otherName);
+    await expect(relatedPaper).toBeVisible();
+    releaseRemoval();
+    await expect(relatedPaper).toHaveCount(0);
+  } finally {
+    releaseRemoval();
+  }
 });
 
 test("an administrator finds people by name; a staff account is refused by the Worker", async ({ page, browser, baseURL }) => {

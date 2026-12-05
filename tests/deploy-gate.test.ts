@@ -1,4 +1,3 @@
-// @ts-nocheck: exercises a plain .mjs tool against a fake wrangler.
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
@@ -140,9 +139,24 @@ describe("V116-QH03: exact-source security qualification before provider access"
 
   it("keeps manual qualification's skipped jobs away from required regression-check names", () => {
     const workflow = fs.readFileSync(".github/workflows/ci.yml", "utf8");
-    for (const job of ["checks", "worker-e2e"]) {
-      const section = workflow.slice(workflow.indexOf(`\n  ${job}:`));
-      expect(section).toContain(`if: github.event_name != 'workflow_dispatch'\n    name: \${{ github.event_name == 'workflow_dispatch' && 'qualification-no-${job}' || '${job}' }}`);
+    expect(workflow).toContain("if: ${{ always() && github.event_name != 'workflow_dispatch' }}\n    name: ${{ github.event_name == 'workflow_dispatch' && 'qualification-no-checks' || 'checks' }}");
+    expect(workflow).toContain("if: github.event_name != 'workflow_dispatch'\n    name: ${{ github.event_name == 'workflow_dispatch' && 'qualification-no-worker-e2e' || 'worker-e2e' }}");
+  });
+
+  it.skipIf(process.platform === "win32")("requires actual readiness and regression success in the protected checks job", () => {
+    const workflow = fs.readFileSync(".github/workflows/ci.yml", "utf8");
+    expect(workflow).toContain("uses: ./.github/workflows/quality.yml");
+    const job = workflow.slice(workflow.indexOf("\n  checks:"), workflow.indexOf("\n  worker-e2e:"));
+    expect(job).toContain("needs: [regression, readiness]");
+    expect(job).toContain("REGRESSION: ${{ needs.regression.result }}");
+    expect(job).toContain("READINESS: ${{ needs.readiness.result }}");
+    const gate = job.match(/run: \|\n((?: {10}[^\n]*\n)+)/)?.[1];
+    expect(gate).toBeDefined();
+    for (const regression of ["success", "failure", "cancelled", "skipped"]) {
+      for (const readiness of ["success", "failure", "cancelled", "skipped"]) {
+        const run = spawnSync("bash", ["-e", "-c", gate!], { env: { REGRESSION: regression, READINESS: readiness } });
+        expect(run.status, `${regression}/${readiness}`).toBe(regression === "success" && readiness === "success" ? 0 : 1);
+      }
     }
   });
 

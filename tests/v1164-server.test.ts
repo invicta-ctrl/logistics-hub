@@ -23,7 +23,7 @@ let one: string;
 const call = (path: string, init: RequestInit = {}) => worker.fetch(new Request(`${origin}${path}`, init), env);
 const as = (cookie: string, path: string, method = "GET", body?: unknown, headers: Record<string, string> = {}) =>
   call(path, { method, headers: { origin, cookie, "content-type": "application/json", ...headers }, body: body === undefined ? undefined : JSON.stringify(body) });
-const json = async <T = Record<string, any>>(response: Response | Promise<Response>) => (await (await response).json()) as T;
+const json = async <T = Record<string, unknown>>(response: Response | Promise<Response>) => (await (await response).json()) as T;
 
 beforeEach(async () => {
   const database = migratedD1();
@@ -74,7 +74,7 @@ describe("one item's balance (§4.8.2)", () => {
     for (const row of rows) expect([row.id, row.onHand, row.migrated]).toEqual([row.id, row.viewOnHand, row.viewMigrated]);
     const single = sqlite.prepare(`SELECT b.on_hand AS onHand, b.migrated_on_hand AS migrated FROM items i LEFT JOIN ${balanceOf("?1")} b ON b.id = i.id WHERE i.id = ?1`);
     for (const row of rows) expect(single.get(row.id) as object).toEqual({ onHand: row.viewOnHand, migrated: row.viewMigrated });
-    expect((await json(as(one, `/api/staff/items/${id}`))).item.onHand).toBe(5);
+    expect((await json<{ item: { onHand: number } }>(as(one, `/api/staff/items/${id}`))).item.onHand).toBe(5);
   });
 
   it("never sums the whole ledger to answer about one item: detail, a movement, a loan, a kit (EXPLAIN guard)", async () => {
@@ -437,6 +437,6 @@ describe("who may open the regrouped pages (§7 criterion 8, R1)", () => {
       const response = await as(cookie, `/api/staff/items/${id}/movements`, "POST", { key: key(), kind: "OUT", quantity: 1, reason: "USED" });
       expect([401, 403]).toContain(response.status);
     }
-    expect((await json(as(one, `/api/staff/items/${id}`))).item.onHand).toBe(4);
+    expect((await json<{ item: { onHand: number } }>(as(one, `/api/staff/items/${id}`))).item.onHand).toBe(4);
   });
 });

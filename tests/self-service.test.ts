@@ -494,7 +494,7 @@ describe("Borrow and Return", () => {
 
   it("lets staff confirm a return against an open loan, closing it when the return happened", async () => {
     const scissors = await loanable("Scissors", 5);
-    const [a, b] = [phone(), phone()];
+    const a = phone();
     const borrow = a.borrow(scissors, 60, { person: { name: "Maria Santos", studentId: "21-0000-001" } });
     await a.sync([borrow]);
     const unmatched = a.giveBack(scissors, borrow.id, 15);
@@ -591,7 +591,7 @@ describe("business time and counts", () => {
 describe("staff review", () => {
   async function unmatchedReturn() {
     const scissors = await loanable("Scissors", 5);
-    const [a, b] = [phone(), phone()];
+    const a = phone();
     const [first, second] = [a.borrow(scissors, 60), a.borrow(scissors, 59)];
     await a.sync([first, second]);
     const unmatched = a.giveBack(scissors, first.id, 15);
@@ -726,7 +726,7 @@ describe("self-service security", () => {
   });
 
   it("limits how many records one network can leave for staff in a day", async () => {
-    const scissors = await loanable("Scissors", 5);
+    await loanable("Scissors", 5);
     const drill = await loanable("Drill", 5, { lendingAudience: "NOT_AVAILABLE_FOR_LENDING" });
     for (let round = 0; round < 15; round += 1) {
       const a = phone();
