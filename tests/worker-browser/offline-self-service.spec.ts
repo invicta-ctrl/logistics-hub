@@ -149,6 +149,20 @@ test.describe.serial("offline self-service", () => {
     expect(Object.keys(body.items[0]!).sort()).toEqual(["action", "aliases", "area", "audience", "available", "category", "iconKey", "id", "location", "locationId", "name", "photo", "unit"]);
   });
 
+  test("a first visit downloads the offline app only after opening Self-Service", async ({ page }) => {
+    await page.goto("/");
+    await page.waitForLoadState("networkidle");
+    await page.getByRole("link", { name: "Browse the Lending Hub" }).click();
+    await expect(page.getByRole("heading", { name: "Lending Hub", exact: true })).toBeVisible();
+    await page.waitForLoadState("networkidle");
+    expect(await page.evaluate(async () => Boolean(await navigator.serviceWorker.getRegistration()))).toBe(false);
+
+    await page.getByRole("link", { name: "Department of Logistics HAU University Student Council home" }).click();
+    await page.getByRole("link", { name: /At the office/ }).click();
+    await expect(page.getByText("Ready for offline use", { exact: true })).toBeVisible({ timeout: 30_000 });
+    expect(await page.evaluate(() => Boolean(navigator.serviceWorker.controller))).toBe(true);
+  });
+
   test("public pages load fresh from the network, while Self-Service opens from the phone's cache", async ({ browser }) => {
     const { context, page } = await phone(browser);
     const fromNetwork: string[] = [];
