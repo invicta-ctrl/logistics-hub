@@ -848,13 +848,19 @@ test("phones: Items rows keep picture, name, quantity and status; an item sheet 
   await expect(sheet.getByText("Background removed", { exact: true })).toHaveCount(0);
   await page.waitForTimeout(500);
   await page.screenshot({ path: "test-results/browser/phone-item-sheet.png" });
-  await sheet.getByRole("button", { name: "Close" }).first().click();
+  // Reopen as soon as the dialog leaves the top layer. The browser dispatches the old close event asynchronously.
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await sheet.getByRole("button", { name: "Close" }).first().evaluate((button) => {
+    (button as HTMLButtonElement).click();
+    document.querySelector<HTMLButtonElement>("tr[data-key=ITM-0463] .row-link")!.click();
+  });
+  await page.emulateMedia({ reducedMotion: "no-preference" });
 
   // An item without a photo: its icon opens one menu (add a photo, or choose the icon); there is no separate Take photo.
-  await page.locator("tr[data-key=ITM-0463] .row-link").click();
   const calcSheet = page.getByRole("dialog", { name: "8-Digit Calculator" });
   const tile = calcSheet.getByRole("button", { name: /^Add photo or choose an icon/ });
   await expect(tile).toBeVisible();
+  await expect(page).toHaveURL(/\?item=ITM-0463$/);
   await expect(calcSheet.getByRole("button", { name: "Take photo" })).toHaveCount(0);
   await page.waitForTimeout(400);
   await page.screenshot({ path: "test-results/browser/phone-item-empty.png" });

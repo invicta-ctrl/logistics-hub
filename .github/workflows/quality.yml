@@ -58,5 +58,7 @@ jobs:
           path: |
             quality/release-report.json
             quality/runs/
+            ${{ steps.governance.outputs.app_dir }}/test-results/browser/governance-visual-*/*-actual.png
+            ${{ steps.governance.outputs.app_dir }}/test-results/browser/governance-visual-*/*-diff.png
           if-no-files-found: warn
           retention-days: 14

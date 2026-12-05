@@ -436,6 +436,8 @@ export function sheet(dialog: HTMLDialogElement, options: { dirty?: () => boolea
   // already moved it to the next page (an item's "All activity for this item" link must keep its ?item=).
   let leaving = false;
   dialog.addEventListener("close", () => {
+    // Native close events arrive later than the dialog leaves the top layer. A newly opened sheet owns its content now.
+    if (dialog.open) return;
     // The platform closed a sheet that holds edits (Android's back without a cancellable event): it comes back, untouched, and asks.
     closedByPlatform = !intended && !leaving;
     const reopen = closedByPlatform && unsaved();
@@ -511,11 +513,16 @@ export function sheet(dialog: HTMLDialogElement, options: { dirty?: () => boolea
     open: (origin) => {
       // Opening another record while the panel is up moves the notch to it; the panel itself stays.
       if (dialog.open) { if (origin) anchor(origin); return; }
+      // Each fresh opening guards its own edits and starts with its own anchor.
+      intended = false;
+      leaving = false;
+      document.removeEventListener("scroll", detach);
       opener = document.activeElement as HTMLElement | null;
       dialog.showModal();
       // The sheet takes focus itself rather than its close button, so no ring sits on the X before anyone uses the keyboard; Tab reaches it next.
       if (document.activeElement instanceof HTMLElement && document.activeElement.matches("[data-close]")) { dialog.tabIndex = -1; dialog.focus({ preventScroll: true }); }
       anchor(origin);
+      warnOnUnload();
     },
     close,
     discardOk,
