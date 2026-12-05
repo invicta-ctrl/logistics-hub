@@ -74,3 +74,7 @@ Before each independent merge/release, Codex, Claude and Forge MUST check and st
 - exact next step if any evidence is unknown, unavailable or blocked.
 
 **Definition of done:** no version/subversion may be marked COMPLETE or RELEASED merely because code, a PR or a branch exists. Release numbers reflect verified independently delivered revisions, not messages, guesses, number of commits, or requests. Agents follow this contract automatically; the owner never has to remind them to create `Vx.xx.xx` after a released version is revised.
+
+## 7. Automated metadata consistency — mandatory (LH-RELEASE-METADATA)
+
+Protected readiness runs the focused tests and `scripts/check-release-metadata.mjs --ci`. The canonical `product-release.json` version, source commit and 2–5 notes must match the latest explicit product heading in CHANGELOG.md and its canonical release record. The source commit must remain reachable in the integrated Git history and match the runtime paths; a changed runtime in the CI event range requires a new version. Preserve source reachability during integration rather than discarding the qualified source. The owner-authorized correction of the stale V1.16.15 label to the already deployed V1.16.18 is not a new product feature revision. Earlier revision evidence remains intact. A new metadata-only build has its own build fingerprint and must be verified after deployment before marking the metadata correction complete. No separate runtime registry or public metadata endpoint is introduced.

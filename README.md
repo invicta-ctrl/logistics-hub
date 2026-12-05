@@ -45,7 +45,7 @@ If Playwright's bundled browser is missing, set `PLAYWRIGHT_CHROMIUM_PATH` to a 
 
 ## Deploying
 
-Merging is not deploying. A merge to `main` is `MERGED_DEPLOYMENT_UNVERIFIED` until the live artifact is checked against a build of that commit (then `DEPLOYED_OWNER_CHECK_PENDING`, and `RELEASED_VERIFIED` once Earl has checked it). The current truth for each release is in `docs/CURRENT.md` and its record under `docs/road-to-v2/releases/`.
+Release metadata is checked in protected readiness against the canonical release record, changelog and runtime source; see [Product Version Governance](docs/PRODUCT_VERSION_GOVERNANCE.md). Merging is not deploying. A merge to `main` is `MERGED_DEPLOYMENT_UNVERIFIED` until the live artifact is checked against a build of that commit (then `DEPLOYED_OWNER_CHECK_PENDING`, and `RELEASED_VERIFIED` once Earl has checked it). The current truth for each release is in `docs/CURRENT.md` and its record under `docs/road-to-v2/releases/`.
 
 - **How production is deployed today.** Cloudflare Workers Builds deploys each push to `main` by itself. The GitHub `Deploy` workflow runs after a green CI as a dry run (`DEPLOY_FROM_CI=dry-run`) and uploads nothing. A merge-button commit has no combined CodeQL check, so the gate refuses it by design: a red `Deploy` run on such a commit is expected, not a production failure. `docs/DEPLOYMENT.md` and `docs/road-to-v2/v1.17-ci-only-deploy-task.md` explain the gate and the switch to CI-only deploys (Earl's decision, not started).
 - **Migrations and release-scoped production preparation** go only through the Cloud Operations lane (`.github/workflows/production-ops.yml`, `ops/releases/<release>.json`), never from a PC.
