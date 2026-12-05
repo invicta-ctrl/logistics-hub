@@ -624,16 +624,25 @@ input[type=checkbox], input[type=radio] { width: 1rem; height: 1rem; margin: 0; 
 /* ==========================================================================
    Staff sign-in over the HAU campus photograph from the legacy login page
    ========================================================================== */
-.auth { position: relative; isolation: isolate; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--space-6); padding: clamp(1.5rem, 6vh, 4rem) var(--gutter); background: var(--brand-dark); color: var(--on-dark); }
-.auth::before { position: absolute; inset: 0; z-index: -2; background: url("/brand/hau-campus-dusk.webp") 50% 45% / cover no-repeat; content: ""; }
-.auth::after { position: absolute; inset: 0; z-index: -1; background: var(--photo-veil); content: ""; }
-.auth__panel { width: min(100%, 24rem); padding: clamp(1.5rem, 4vw, 2rem); border-radius: var(--radius-lg); background: var(--surface); color: var(--text); box-shadow: var(--shadow-md); }
-.auth__brand { display: block; width: fit-content; margin-bottom: var(--space-5); border-radius: var(--radius); }
-.auth__brand .mark { height: 3rem; }
-.auth h1 { margin-bottom: var(--space-5); font-family: var(--serif); font-size: var(--text-2xl); font-weight: 500; }
+.auth { position: relative; isolation: isolate; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 28rem); align-content: center; gap: var(--space-4); min-height: 100dvh; padding: clamp(1.5rem, 6vh, 4rem) clamp(var(--gutter), 8vw, 8rem); background: var(--brand-dark); color: var(--on-dark); }
+.auth::before { position: absolute; inset: 0 18% 0 0; z-index: -2; background: url("/brand/hau-campus-dusk.webp") 46% 50% / cover no-repeat; content: ""; }
+.auth::after { position: absolute; inset: 0; z-index: -1; background: linear-gradient(90deg, transparent, var(--brand-dark) 84%), linear-gradient(0deg, var(--photo-veil), transparent 72%); content: ""; }
+.auth__panel, .auth__back { grid-column: -2; }
+.auth__panel { min-width: 0; padding: clamp(1.25rem, 4vw, 2.5rem); border-radius: var(--radius-xl); background: var(--surface); color: var(--text); box-shadow: var(--shadow-md); }
+.auth__brand { display: flex; width: fit-content; max-width: 100%; align-items: center; gap: var(--space-3); margin-bottom: var(--space-6); border-radius: var(--radius); color: var(--brand); font-size: var(--text-base); font-weight: 600; line-height: 1.25; text-decoration: none; overflow-wrap: anywhere; }
+.auth__brand .mark { height: 3rem; flex: none; }
+.auth__affiliation { display: block; margin-top: .25rem; color: var(--text-3); font-size: var(--text-sm); font-weight: 400; }
+.auth h1 { margin-bottom: var(--space-5); font-family: var(--serif); font-size: clamp(2rem, 5vw, 2.75rem); font-weight: 500; letter-spacing: -.03em; line-height: 1.1; }
 .auth__foot { margin-top: var(--space-6); padding-top: var(--space-5); border-top: 1px solid var(--line); color: var(--text-3); font-size: var(--text-sm); }
-.auth__back { font-size: var(--text-sm); }
+.auth__back { justify-self: center; font-size: var(--text-sm); }
+.auth__back .text-link { display: inline-flex; min-height: var(--target); align-items: center; gap: var(--space-2); }
+.auth__back .icon { --icon-size: var(--icon-sm); }
 .auth__back .text-link:focus-visible { outline-color: var(--gold-action); }
+@media (max-width: 760px) {
+  .auth { grid-template-columns: minmax(0, 26rem); justify-content: center; padding-inline: var(--gutter); }
+  .auth::before { inset: 0; }
+  .auth::after { background: var(--photo-veil); }
+}
 
 /* ==========================================================================
    Staff workspace

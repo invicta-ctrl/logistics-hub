@@ -183,15 +183,23 @@ async function homePage(): Promise<void> {
         <p id="home-lede" class="ws-head__lede" aria-live="polite">${ledeMarkup(session.displayName, null)}</p>
       </header>
       <section class="home-group" aria-labelledby="home-attn-title">
-        <div class="home-group__head"><h2 id="home-attn-title">Needs attention</h2><p class="live-status" id="live-status">Connecting…</p></div>
+        <div class="home-group__head">
+          <h2 id="home-attn-title">Needs attention</h2>
+          <div class="home-group__tools">
+            <p class="live-status" id="live-status">Connecting…</p>
+            <a class="button button--secondary button--sm" href="/staff/attention" data-route>Open team queue ${icon("next")}</a>
+          </div>
+        </div>
         <div id="home-attn" aria-busy="true">${SKELETON}</div>
       </section>
-      <section class="home-group" id="home-later" aria-labelledby="home-later-title" hidden>
-        <div class="home-group__head"><h2 id="home-later-title">When there is time</h2></div>
-        <ul class="home-laters" id="home-later-list" aria-labelledby="home-later-title"></ul>
-      </section>
-      ${NEXT_ACTIONS}
-      ${INSIGHTS}
+      <div class="home-context">
+        <section class="home-group" id="home-later" aria-labelledby="home-later-title" hidden>
+          <div class="home-group__head"><h2 id="home-later-title">When there is time</h2></div>
+          <ul class="home-laters" id="home-later-list" aria-labelledby="home-later-title"></ul>
+        </section>
+        ${NEXT_ACTIONS}
+        ${INSIGHTS}
+      </div>
     </div>`);
 
   const lede = document.querySelector<HTMLElement>("#home-lede")!;

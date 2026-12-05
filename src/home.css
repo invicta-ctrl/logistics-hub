@@ -1,7 +1,25 @@
-/* Home and Attention (LH-IP02-S01; V1.16.4 §4.1). Tokens only, so light and dark follow the rest of the staff workspace.
-   Home is four groups, each under a ruled heading, with rules between rows. Attention is a heading, the queue, and a context column
-   that sits beside the queue on wide screens and below it otherwise. */
-.home { display: grid; max-width: 60rem; gap: var(--space-10); padding-top: var(--space-6); }
+/* Home puts urgent work first, with the other groups beside it on wide screens. */
+.home { display: grid; max-width: 78rem; align-items: start; gap: var(--space-6); padding-top: var(--space-6); }
+.home > .ws-head { grid-column: 1 / -1; padding: var(--space-5); border: 1px solid var(--line); border-radius: var(--radius-xl); background: var(--subtle); }
+.home .ws-head__title { justify-content: space-between; }
+.home .ws-head__title h1 { font: 600 clamp(2rem, 4vw, 2.75rem)/1.1 var(--sans); letter-spacing: -.04em; }
+.home .ws-head__title time { color: var(--text-2); }
+.home .ws-head__lede { font-size: var(--text-md); }
+.home-context { display: grid; min-width: 0; gap: var(--space-4); }
+.home > .home-group, .home-context > .home-group { gap: var(--space-3); padding: var(--space-4); border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--surface); }
+.home .home-group__head { padding-block: var(--space-1) var(--space-3); border-color: var(--line); }
+.home .home-group__head h2, .home .home-disclosure h2 { font-size: var(--text-lg); line-height: 1.3; }
+.home-group__tools { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); min-width: 0; }
+.home-group__tools .button { min-height: var(--target); white-space: normal; }
+.home .home-reason__head { padding-block: var(--space-2); border-radius: var(--radius); background: var(--subtle); }
+.home .home-row__title { font-weight: 600; }
+.home .home-disclosure > summary { padding-bottom: 0; border-bottom: 0; }
+.home .home-disclosure[open] > summary { padding-bottom: var(--space-2); border-bottom: 1px solid var(--line); }
+@media (min-width: 1181px) {
+  .home { grid-template-columns: minmax(0, 1fr) minmax(min(35%, 16rem), .43fr); }
+  .home-context .home-laters { display: grid; }
+  .home-context .home-later { width: 100%; justify-content: space-between; white-space: normal; overflow-wrap: anywhere; }
+}
 .home-group { display: grid; gap: var(--space-4); min-width: 0; }
 .home-group__head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--space-2) var(--space-4); padding-bottom: var(--space-2); border-bottom: 1px solid var(--line-strong); }
 .home-group__head h2, .home-disclosure h2 { margin: 0; font-size: 1.5rem; font-weight: 600; letter-spacing: -.015em; line-height: 2rem; }
@@ -29,6 +47,8 @@
   .home-laters { flex-wrap: nowrap; margin-inline: calc(-1 * var(--gutter)); padding: 0 var(--gutter) var(--space-1); overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; }
   .home-laters::-webkit-scrollbar { display: none; }
   .home-later { flex: none; }
+  .home .home-laters { margin-inline: calc(-1 * var(--space-2)); padding-inline: var(--space-2); }
+  .home .ws-head__title { display: grid; }
 }
 /* Insights: closed until asked for. The summary is the group's heading row. */
 .home-disclosure > summary { display: flex; min-height: var(--target); align-items: center; justify-content: space-between; gap: var(--space-3); padding-bottom: var(--space-2); border-bottom: 1px solid var(--line-strong); cursor: pointer; list-style: none; }
