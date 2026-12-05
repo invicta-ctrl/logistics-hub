@@ -30,6 +30,10 @@ jobs:
         run: node scripts/check-docs.mjs --ci
       - name: Test foundation gate behavior
         run: node --test scripts/foundations.test.mjs
+      - name: Test and enforce product release metadata
+        run: |
+          node --test scripts/release-metadata.test.mjs
+          node scripts/check-release-metadata.mjs --ci
       - name: Install locked dependencies and Chromium
         working-directory: ${{ steps.governance.outputs.app_dir }}
         shell: bash

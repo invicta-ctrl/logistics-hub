@@ -1,18 +1,19 @@
 # Current checkpoint — Logistics Hub
 Status: active
 
-Accepted specification: docs/specs/LH-MOBILE-EXPERIENCE.md
-Idle reason: The approved product refresh is being qualified for PR #98.
-Target root/repo, branch and baseline SHA: invicta-ctrl/logistics-hub, branch `slice/lh-mobile-landing`, PR #98. PR #97 merged at `4cb36979fc2edfd88a51ab3a36907de1857c12db`. Its live verification is linked from [PR #97](https://github.com/invicta-ctrl/logistics-hub/pull/97).
-Working tree / active writers / owned paths: Owner-authorized Codex in the isolated Cloud checkout. Product paths are the landing, Lending Hub, staff Home and sign-in, offline startup, targeted tests, and linked quality evidence.
-PLAN.md / accepted scope and grilling evidence: Reuse the current architecture and branding. The audit isolated public startup, catalog query cost, and mobile reading order. Earl approved the mobile-first and icon-led direction and integration order.
-Local preview command, URL, owned process and verified state (or reason unavailable/inapplicable): A private Cloud preview on port 3000 serves the Vite build through Wrangler with isolated local D1 demo state. Staff sign-in uses a preview account. Hosted tests start their own servers.
-Current objective and exclusions: Verify and integrate the refreshed app in PR #98 after the governance adoption. Preserve public assets, route and permission behavior, and inventory ledger integrity.
-Visual baseline if applicable: The project retains the current maroon-and-gold identity and LH-UI-88 design references. Linux snapshots cover the refreshed landing at 390, 768 and 1440 px. The Windows snapshots still show the previous landing.
-Acceptance and verification: Local pinned build, Linux visual suite with snapshots fixed, 320 to 1440 px viewport checks, 29 browser accessibility and 15 real Worker axe checks, targeted browser and Worker journey evidence, and ledger parity measurements. Readiness and protected checks must pass for the rebased candidate.
-Results / evidence / unrun checks: Cold public loads deferred 26 offline-shell requests in Chromium. At 500 and 5,000 fixture items the public catalog kept its result and used the existing movement index. Main-only deployment trigger and rollback reference must be checked before integration. See the PR for exact checks and review receipts.
-Next exact action and stop condition: Verify the candidate's required checks and independent review, check rollback identity, integrate through GitHub, and verify the live asset identity before closing and pruning branch refs.
-Release status: V1.16.18 revision candidate, pending qualification and deployment. The current displayed release metadata stays in place pending product verification. See [V1.16.18 release record](road-to-v2/releases/v1.16.18.md).
+Accepted specification: docs/specs/LH-RELEASE-METADATA.md
+Idle reason: Not idle; owner-directed metadata reconciliation and consistency gate.
+Target root/repo, branch and baseline SHA: invicta-ctrl/logistics-hub; slice/lh-release-metadata; baseline main `83b4aea7f13107e296e568407bdcfe17b1aec969` (PR #98).
+Working tree / active writers / owned paths: Earl confirmed writer availability and authorized ChatGPT to use GitHub directly on December 6. Local workspace inspection and local tests are waived for this task; no local work is modified. Own only product metadata, release documents, quality workflow and focused validator/tests.
+PLAN.md / accepted scope and grilling evidence: Routine metadata repair and mandatory CI gate under the owner's explicit December 6 instructions; accepted scope in linked specification. No product feature, architecture, data, permission or infrastructure change.
+Local preview command, URL, owned process and verified state (or reason unavailable/inapplicable): GitHub-only correction; local preview unavailable and not required by owner. Hosted CI uses its isolated fixtures. Administration phone screenshot establishes stale metadata on the verified PR #98 build.
+Current objective and exclusions: Restore V1.16.18 and its own What's New notes, reconcile V1.16.16–18 records and add protected metadata validation. Preserve existing app behavior and protected checks.
+Visual baseline if applicable: No layout changes. Verify Administration > System on phone and desktop after rollout.
+Acceptance and verification: Focused validator tests and mandatory check in the existing protected readiness workflow. Existing regression, Worker E2E and CodeQL gates remain. Require exact candidate and deployed build identity before recording completed rollout.
+Results / evidence / unrun checks: PR #97 and #98 merge/deploy receipts and owner's screenshot verified as recorded; new candidate hosted checks and post-deploy Administration verification pending. No local test claims. GitHub-only access; no personal plugin health assertion.
+Next exact action and stop condition: Qualify exact PR head through GitHub, integrate with owner authorization, verify Cloudflare build and Administration version/notes, then reconcile this checkpoint with observed results. Do not begin V3 or change migrations.
+Release status: V1.16.18 product DEPLOYED_OWNER_CHECK_PENDING; metadata repair pending integration and live check. See [V1.16.18](road-to-v2/releases/v1.16.18.md).
 
-- Reviewed unchanged: TECHNICAL-OVERVIEW.md — changes reuse the existing Vite, TypeScript, Worker, D1, R2 and PWA stack.
-- Reviewed unchanged: QUALITY.md — this change uses the existing GitHub readiness, privacy, visual and workflow checks.
+- Reviewed unchanged: TECHNICAL-OVERVIEW.md — metadata and CI assertions reuse the existing Worker, D1, R2, TypeScript and Vite stack without dependency changes.
+- Reviewed unchanged: ARCHITECTURE.md — product identity remains in product-release.json and the private build record; no runtime data or authorization changes.
+- Reviewed unchanged: DESIGN.md — existing Administration version panel is preserved; only its release information changes.

@@ -1,0 +1,17 @@
+# LH-RELEASE-METADATA — Release metadata reconciliation
+Status: accepted
+Owner and approval reference: Earl, December 6, 2026: update version, reconcile records, add mandatory release metadata consistency and What's New; push to main; writer is free and no Astral Bridge needed.
+Baseline commit and target: invicta-ctrl/logistics-hub main `83b4aea7f13107e296e568407bdcfe17b1aec969`; isolated GitHub slice targeting main through existing protected CI.
+Owner PLAN.md reference (or accepted continuation): Existing LH-MOBILE-EXPERIENCE and Product Version & Revision Governance.
+Requirements grilling and planning evidence, resolved decisions and remaining blockers: Owner screenshot shows matching PR #98 build with stale V1.16.15 metadata; restore V1.16.18, preserve previous release records, no new product feature or revision allocation for this label correction. Owner permits GitHub-only work; hosted qualification remains mandatory.
+Objective and user problem: Administration must identify the qualified product and its own shipped changes; protected readiness must refuse inconsistent or stale metadata.
+Scope and exclusions: product-release.json, release records, changelog, current checkpoint, release policy, focused metadata validator and tests, existing quality workflow. No app architecture, business logic, migration, role, dependency, Cloudflare settings or visual redesign change.
+Authority / dependencies / writer paths: Owner-authorized ChatGPT; repository AGENTS.md and existing protected CI. No other product files or local checkout mutation.
+Behavior, edge cases and invariants: Fail closed on missing/malformed metadata, missing canonical record, mismatched notes or source, stale runtime source, or unchanged version on a runtime-affecting CI range. Validate source against runtime paths and maintain its reachability through integration; no new registry or public build record. Historical version records preserved; metadata correction may catch up to already deployed, documented revisions.
+Visual baseline if applicable: Existing Administration panel unchanged; post-deploy phone and desktop verification.
+Acceptance criteria (observable): V1.16.18 and exact five notes appear after corrected build deploys; current record and changelog match; positive/negative validator tests run inside protected readiness; previous regression/security gates retained. No fabricated deployment or owner acceptance.
+Local preview command/route and isolated resources (or justified non-applicability): GitHub-only metadata and gate; owner waived local workspace inspection; no local preview available. Hosted fixtures and live Administration check required.
+Verification (commands, regression, negative tests, visual evidence, runtime): node --test scripts/release-metadata.test.mjs; node scripts/check-release-metadata.mjs --ci; existing protected readiness/regression, Worker E2E and CodeQL; verify live source fingerprint and version/notes after main deploy. Record unrun checks.
+Release/data impact and rollback: Corrects identity of existing V1.16.18 product; no D1/R2 or permission change. Rollback to preceding verified PR #98 artifact, which retains stale label; reconcile evidence if used.
+Stop: Stop after protected integration and deployed metadata check, or report the precise remaining gate.
+Results: Source diagnosis and prior PR receipts established; new candidate qualification pending.
