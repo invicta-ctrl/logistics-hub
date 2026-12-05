@@ -15,3 +15,7 @@ Version migrations; exact target, backup, restore rehearsal, rollback/reversal, 
 ## Repository-specific details
 Current application: root TypeScript/Vite, Cloudflare Worker, D1 DB and R2 evidence binding; see verified repository docs/DATA_ARCHITECTURE.md and docs/DEPLOYMENT.md. Target: React/React Router/Tailwind and qualified shared UI, with Workers, D1 and R2 preserved. Verify current route/API/schema/permission/PWA contracts before migrating. Stock quantity is movement-derived, ledger and audit append-only, stock nonnegative; prevent duplicate or stale writes. Maintain private evidence access and recoverable owner/account controls. Exact production release trigger, provider account and rollback evidence are pending verification; do not enable new deployment paths.
 Document actual entrypoints, data owner/schema, integrations, roles, critical journeys, bindings, release trigger, rollback and observability. Explicitly explain inapplicable items. For a component library, specify package/export boundary, peer dependencies, version/distribution contract, fixture runtime and consumer compatibility instead of a production database.
+
+## Public catalog and offline startup
+
+The public catalog reads the existing posted movement ledger by index for each eligible item. Its reviewed-item rules and response shape stay the same. The app registers the service worker upon entering Self-Service or the staff Catalog. The worker uses its existing offline caches, and live API requests go to the Worker.

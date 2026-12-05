@@ -554,7 +554,7 @@ export function staffLogin(): void {
   const ended = new URLSearchParams(window.location.search).has("expired");
   mount(app, html`<main id="main-content" class="auth">
     <section class="auth__panel" aria-labelledby="signin-title">
-      <a class="auth__brand" href="/" data-route aria-label="Department of Logistics home">${MARK}</a>
+      <a class="auth__brand" href="/" data-route aria-labelledby="staff-auth-brand-name">${MARK}<span id="staff-auth-brand-name">Department of Logistics <span class="auth__affiliation">Holy Angel University Student Council</span></span></a>
       <h1 id="signin-title">Staff sign in</h1>
       <form id="staff-login" class="form" novalidate>
         <div class="form-alert" id="login-alert" role="alert" hidden></div>
@@ -574,7 +574,7 @@ export function staffLogin(): void {
       </form>
       <p class="auth__foot">Accounts are issued by the Department of Logistics. Forgot your password? Ask an administrator to reset it.</p>
     </section>
-    <p class="auth__back"><a class="text-link text-link--light" href="/" data-route>Back to the public site</a></p>
+    <p class="auth__back"><a class="text-link text-link--light" href="/" data-route>${icon("back")} Back to the public site</a></p>
   </main>`);
   const form = document.querySelector<HTMLFormElement>("#staff-login")!;
   const alert = form.querySelector<HTMLDivElement>("#login-alert")!;

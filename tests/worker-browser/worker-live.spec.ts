@@ -62,7 +62,7 @@ test("failed staff bundle reloads once when the server is reachable", async ({ b
       return route.abort("failed");
     });
     await page.goto("/");
-    await expect(page.getByRole("heading", { name: "Borrow equipment from the USC Department of Logistics" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Borrow equipment on campus" })).toBeVisible();
     await page.getByRole("contentinfo").getByRole("link", { name: "Staff sign in" }).click();
     await expect(page.getByRole("textbox", { name: "Username" })).toBeVisible();
     expect(failed).toBe(true);

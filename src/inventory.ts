@@ -89,13 +89,18 @@ export function distinct(values: Array<string | null>): string[] {
   return [...new Set(values.filter((value): value is string => Boolean(value)))].sort((a, b) => a.localeCompare(b));
 }
 
+type PublicCatalogRow = Pick<ItemRow, "id" | "name" | "aliases" | "category" | "unit" | "itemType" | "status" | "needsReview" | "lendingAudience" | "onHand" | "visualType" | "iconKey"> & { photoId: string | null };
+
 export async function publicCatalog(db: D1Database) {
   // The WHERE clause and isListedForLending() both enforce the listing policy:
   // unlisted rows never leave D1, and the DTO is filtered again in code.
+  // Read the ledger through its item index for each listed record. The balance view would total the whole inventory first.
   const audiences = [...PUBLIC_LENDING_AUDIENCES];
-  const { results } = await db.prepare(`SELECT ${ITEM_COLUMNS}, p.media_id AS photoId FROM items i LEFT JOIN inventory_balances b ON b.id = i.id LEFT JOIN item_media p ON p.item_id = i.id
+  const { results } = await db.prepare(`SELECT i.id, i.name, i.aliases, i.category, i.unit, i.item_type AS itemType, i.status, i.needs_review AS needsReview,
+    i.lending_audience AS lendingAudience, ${onHandOf("i.id")} AS onHand, i.visual_type AS visualType, i.icon_key AS iconKey, p.media_id AS photoId
+    FROM items i LEFT JOIN item_media p ON p.item_id = i.id
     WHERE i.status = 'ACTIVE' AND i.needs_review = 0 AND i.item_type IN (${[...LISTABLE_ITEM_TYPES].map(() => "?").join(",")}) AND i.lending_audience IN (${audiences.map(() => "?").join(",")})
-    ORDER BY i.name COLLATE NOCASE`).bind(...LISTABLE_ITEM_TYPES, ...audiences).all<ItemRow & { photoId: string | null }>();
+    ORDER BY i.name COLLATE NOCASE`).bind(...LISTABLE_ITEM_TYPES, ...audiences).all<PublicCatalogRow>();
   const items = results.filter(isListedForLending).map((row) => ({
     id: row.id,
     name: formatItemName(row.name),

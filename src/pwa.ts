@@ -14,6 +14,7 @@ export type Readiness = { shell: boolean; catalog: boolean; storage: boolean; pe
 const events = new EventTarget();
 let installPrompt: InstallPrompt | null = null;
 let registration: ServiceWorkerRegistration | null = null;
+let registering = false;
 let updateReady = false;
 let reloading = false;
 let lastCheck = 0;
@@ -82,9 +83,8 @@ function watch(worker: ServiceWorker | null): void {
 }
 
 /**
- * Registers the service worker (production builds only; the dev server has no /sw.js). A new
- * version is applied when the person comes back to the app on a screen with nothing unsaved;
- * otherwise the app offers "Update" and waits.
+ * Watches for installation and updates. A new version is applied when the person comes back
+ * to an idle screen; otherwise the app offers "Update" and waits.
  */
 export function startPwa(): void {
   window.addEventListener("beforeinstallprompt", (event) => {
@@ -97,19 +97,28 @@ export function startPwa(): void {
   navigator.serviceWorker.addEventListener("controllerchange", () => {
     if (reloading) window.location.reload();
   });
-  window.addEventListener("load", () => {
-    navigator.serviceWorker.register("/sw.js", { scope: "/" }).then((found) => {
-      registration = found;
-      lastCheck = Date.now();
-      watch(found.waiting ?? found.installing);
-      found.addEventListener("updatefound", () => watch(found.installing));
-    }).catch((error: unknown) => console.warn("service_worker_unavailable", error));
-  });
   document.addEventListener("visibilitychange", () => {
     if (document.visibilityState !== "visible") return;
     if (updateReady && idle()) applyUpdate();
     else checkForUpdate();
   });
+}
+
+/** Only Self-Service and the Catalog need to download the offline shell on first use. */
+export function prepareOfflineApp(): void {
+  if (registration || registering || !("serviceWorker" in navigator) || !import.meta.env.PROD) return;
+  registering = true;
+  const register = () => {
+    void navigator.serviceWorker.register("/sw.js", { scope: "/" }).then((found) => {
+      registration = found;
+      lastCheck = Date.now();
+      watch(found.waiting ?? found.installing);
+      found.addEventListener("updatefound", () => watch(found.installing));
+    }).catch((error: unknown) => console.warn("service_worker_unavailable", error))
+      .finally(() => { registering = false; });
+  };
+  if (document.readyState === "complete") register();
+  else window.addEventListener("load", register, { once: true });
 }
 
 /** Where Background Sync exists (Chromium), the browser sends saved actions even after the app closes. */

@@ -5,7 +5,7 @@ import "@fontsource/newsreader/latin-400.css";
 import "@fontsource/newsreader/latin-500.css";
 import "./styles.css";
 import { landing, lending, notFound, offlinePage } from "./public";
-import { isStandalone, startPwa } from "./pwa";
+import { isStandalone, prepareOfflineApp, startPwa } from "./pwa";
 import { startTheme, syncTheme } from "./theme";
 import { MARK, app, handOverQuery, html, leave, mount, navigate, newerBuild, shown, toast } from "./ui";
 import { holdMove } from "./unsaved";
@@ -117,6 +117,7 @@ async function render(): Promise<void> {
     return;
   }
   sessionStorage.removeItem("reloaded-for-page");
+  if (path === "/self-service" || catalogRoute(path)) prepareOfflineApp();
   // Opened or refreshed on a staff page: the bar and the page's shape show at once, while its code and the session load, instead of
   // a blank screen (V1.15 perceived performance). The page replaces it whole; in-app moves keep the page they leave until then.
   // A newer release is running (the session answer says so): this move loads the page afresh instead, so the tab picks it up.

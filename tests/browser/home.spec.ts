@@ -70,6 +70,7 @@ test.describe("Home", () => {
     await page.goto("/staff/home");
     await expect(page.getByRole("heading", { level: 1, name: "Home" })).toBeVisible();
     await expect(page.locator(".home-reason").first()).toBeVisible();
+    await expect(page.getByRole("link", { name: "Open team queue" })).toHaveAttribute("href", "/staff/attention");
     await expect(page.locator("main h2")).toHaveText(["Needs attention", "When there is time", "Next actions", "Insights"]);
     // 3 overdue + 1 return + (2 + 4) out + 5 low + 2 kits: the routine ones (6 out, 12 to classify, 3 without a place) are not counted.
     await expect(page.locator(".app-bell")).toContainText("17 things need attention");

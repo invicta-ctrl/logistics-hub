@@ -15,7 +15,7 @@ test("landing shows the institutional identity and current Logistics services", 
   let catalogRequests = 0;
   page.on("request", (request) => { if (request.url().includes("/api/public/catalog")) catalogRequests += 1; });
   await page.goto("/");
-  await expect(page.getByRole("heading", { name: "Borrow equipment from the USC Department of Logistics" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Borrow equipment on campus" })).toBeVisible();
   // V1.16.10 (Earl, 2026-11-04, replacing LH-IP02-S02's header crest): "Department of Logistics" is led by the department's own mark;
   // the crest stays beside it in the footer, proportions kept.
   await expect(page.locator(".site-header__brand .mark")).toBeVisible();
@@ -499,6 +499,32 @@ test("public routes fit every required viewport class", async ({ page }) => {
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), `${route} at ${viewport.width}`).toBeTruthy();
     }
   }
+});
+
+test("the Lending Hub keeps item names and availability readable at 200% text", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 550 });
+  await page.goto("/lending");
+  await page.evaluate(() => { document.documentElement.style.fontSize = "200%"; });
+  await expect(page.getByRole("search", { name: "Filter the Lending Hub" })).toHaveCSS("position", "static");
+  const item = page.locator(".catalogue__row--open").filter({ hasText: "Folding Table" });
+  await expect(item).toBeVisible();
+  await page.evaluate(() => document.fonts.ready);
+  const name = (await item.locator(".catalogue__main").boundingBox())!;
+  const badge = (await item.locator(".avail").boundingBox())!;
+  expect(name.width).toBeGreaterThan(120);
+  expect(badge.y).toBeGreaterThanOrEqual(name.y + name.height);
+  await item.getByRole("button", { name: "Folding Table" }).click();
+  await expect(page.getByRole("dialog", { name: "Folding Table" })).toBeVisible();
+});
+
+test("staff sign-in gives its institutional name room at 200% text", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 700 });
+  await page.goto("/staff");
+  await page.evaluate(() => { document.documentElement.style.fontSize = "200%"; });
+  await expect(page.getByRole("heading", { name: "Staff sign in" })).toBeVisible();
+  const name = (await page.locator(".auth__brand > span").boundingBox())!;
+  expect(name.width).toBeGreaterThan(140);
+  expect(name.height).toBeLessThan(240);
 });
 
 test("the Lending Hub search shows its whole placeholder on phones", async ({ page }) => {

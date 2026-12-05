@@ -102,20 +102,20 @@ function rollCounts(container: Element, before: Map<string, number>, changed: Se
 export function landing(): void {
   document.title = "Department of Logistics · HAU University Student Council";
   page(html`<main id="main-content">
-    <div class="landing-grain" aria-hidden="true"></div>
     <section class="hero" aria-labelledby="hero-title">
       <div class="water-layer" aria-hidden="true"><canvas></canvas></div>
+      <div class="landing-grain" aria-hidden="true"></div>
       <div class="container hero__inner">
-        <p class="hero__eyebrow">University Student Council · Holy Angel University</p>
-        <h1 id="hero-title">Borrow equipment from the USC Department of Logistics</h1>
-        <p class="hero__lede">Find what you need, see how many are in the office now, and choose an item to see how to borrow it.</p>
+        <p class="hero__eyebrow"><span>University Student Council</span><span class="hero__eyebrow-divider" aria-hidden="true">·</span><span>Holy Angel University</span></p>
+        <h1 id="hero-title">Borrow equipment on campus</h1>
+        <p class="hero__lede">Find equipment, check what’s available, and see how to borrow it from the Logistics office.</p>
         <form class="hero__find" action="/lending" method="get" role="search" aria-labelledby="find-title">
           <h2 id="find-title" class="visually-hidden">Find equipment</h2>
           <div class="hero__field">
             ${icon("search")}
             <label class="visually-hidden" for="find-q">Equipment name</label>
-            <input id="find-q" name="q" type="search" placeholder="Projector, table, cord…" autocomplete="off" enterkeyhint="search" data-search />
-            <button type="submit" aria-label="Search the Lending Hub">${icon("arrow")}</button>
+            <input id="find-q" name="q" type="search" placeholder="Find equipment" autocomplete="off" enterkeyhint="search" data-search />
+            <button type="submit" aria-label="Search the Lending Hub">Search ${icon("arrow")}</button>
           </div>
           <div class="hero__actions">
             <a class="button hero__primary" href="/lending" data-route>Browse the Lending Hub ${icon("arrow")}</a>
@@ -125,20 +125,25 @@ export function landing(): void {
       </div>
     </section>
 
-    <div class="container"><aside class="hero__services" aria-label="Logistics services"><a href="/lending" data-route>${icon("swap")}<strong>Lending Hub</strong><span>Browse equipment and current availability.</span></a><a href="/self-service" data-route>${icon("phone")}<strong>Self-Service</strong><span>Record an item you take, use or return, when the service is open.</span></a><a href="/staff" data-route>${icon("user")}<strong>Staff sign-in</strong><span>Manage stock, lending and item records.</span></a></aside></div>
+    <div class="container hero__service-wrap">
+      <aside class="hero__services" aria-label="Logistics services">
+        <a href="/lending" data-route><span class="hero__service-icon">${icon("swap")}</span><strong>Lending Hub</strong><p>See what’s available to borrow.</p>${icon("next")}</a>
+        <a href="/self-service" data-route><span class="hero__service-icon">${icon("phone")}</span><strong>Self-Service</strong><p>Record a take, borrow or return at the office.</p>${icon("next")}</a>
+        <a href="/staff" data-route><span class="hero__service-icon">${icon("user")}</span><strong>Staff sign-in</strong><p>Manage inventory and loans.</p>${icon("next")}</a>
+      </aside>
+    </div>
 
     <section class="section" aria-labelledby="steps-title">
       <div class="container how">
         <h2 id="steps-title" class="section__title">How borrowing works</h2>
-        <ol class="steps">
-          <li><span class="steps__n">1</span><div><h3>Find it here</h3><p>Search the Lending Hub and choose an item to see how many are on the shelf and how to borrow it.</p></div></li>
-          <li><span class="steps__n">2</span><div><h3>Visit the Department</h3><p>Come to the Logistics office. While Self-Service is open, you can record it yourself on your phone there; online requests are not open yet.</p></div></li>
-          <li><span class="steps__n">3</span><div><h3>Borrow and return</h3><p>The loan and its return date are recorded with you, so the next person sees accurate availability.</p></div></li>
-        </ol>
+        <ul class="steps" role="list">
+          <li><span class="steps__icon">${icon("search")}</span><div><h3>Find what you need</h3><p>Open an item in the Lending Hub to check how many are available and how to borrow it.</p></div></li>
+          <li><span class="steps__icon">${icon("pin")}</span><div><h3>Visit the Logistics office</h3><p>Borrow in person. When Self-Service is open, you can record it on your phone at the office. Online requests are currently closed.</p></div></li>
+          <li><span class="steps__icon">${icon("giveBack")}</span><div><h3>Return it by the due date</h3><p>Confirm the return date when you borrow. Bring the equipment back to the Logistics office.</p></div></li>
+        </ul>
+        <figure class="campus"><img src="/brand/hau-campus-dusk.webp" alt="Front of Holy Angel University at dusk" width="1500" height="1000" loading="lazy" decoding="async" /><figcaption>Holy Angel University, Angeles City</figcaption></figure>
       </div>
     </section>
-
-    <figure class="campus"><img src="/brand/hau-campus-dusk.webp" alt="Holy Angel University campus at dusk" width="1500" height="1000" loading="lazy" decoding="async" /><figcaption>Holy Angel University, Angeles City</figcaption></figure>
   </main>`, "home");
 
   // The water is decoration: it loads after the page is complete, and the still image shows until (and unless) it runs. It stops on
@@ -169,7 +174,7 @@ export function lending(): void {
         <div class="page-intro__row">
           <div>
             <h1>Lending Hub</h1>
-            <p class="page-intro__lede">What you can borrow or take, and how many are in the office now. Choose an item to see how to borrow it.</p>
+            <p class="page-intro__lede">Check what’s available at the Logistics office. Open an item for borrowing instructions.</p>
           </div>
           <p class="live-status" id="live-status">Connecting…</p>
         </div>
@@ -178,7 +183,7 @@ export function lending(): void {
     <search class="filterbar" aria-label="Filter the Lending Hub">
       <div class="container filterbar__inner">
         <div class="filterbar__row">
-          <label class="search-field">${icon("search")}<span class="visually-hidden">Search the Lending Hub</span><input id="lending-search" type="search" autocomplete="off" spellcheck="false" placeholder="Search equipment" data-search /><kbd aria-hidden="true">/</kbd><button class="search-field__clear" type="button" id="clear-search" aria-label="Clear search" hidden>${icon("close")}</button></label>
+          <div class="search-field">${icon("search")}<label class="visually-hidden" for="lending-search">Search the Lending Hub</label><input id="lending-search" type="search" autocomplete="off" spellcheck="false" placeholder="Find items" data-search /><kbd aria-hidden="true">/</kbd><button class="search-field__clear" type="button" id="clear-search" aria-label="Clear search" hidden>${icon("close")}</button></div>
           <label class="switch"><input id="lending-available" type="checkbox" role="switch" /><span class="switch__track" aria-hidden="true"></span><span>Available now</span></label>
           <div class="sort-toggle" role="group" aria-label="Sort">
             <button type="button" data-sort="name" aria-pressed="true">A–Z</button><button type="button" data-sort="available" aria-pressed="false">Availability</button>
