@@ -511,22 +511,23 @@ input[type=checkbox], input[type=radio] { width: 1rem; height: 1rem; margin: 0; 
 .site-footer__links a:hover { color: var(--brand); text-decoration: underline; }
 .site-footer__base { padding-block: var(--space-4) var(--space-8); border-top: 1px solid var(--line); color: var(--text-3); font-size: .8125rem; }
 
-/* Page intro (Lending Hub) continues the masthead */
-.page-intro { background: var(--brand-dark); color: var(--on-dark); }
-.page-intro .container { padding-block: var(--space-6) var(--space-10); }
+/* Lending Hub masthead and the controls that stay with the list. */
+.page-intro { background: linear-gradient(110deg, var(--brand-dark), var(--brand-deep)); color: var(--on-dark); }
+.page-intro .container { padding-block: var(--space-5) var(--space-8); }
 .breadcrumb ol { display: flex; flex-wrap: wrap; gap: var(--space-2); color: var(--on-dark-2); font-size: var(--text-sm); }
 .breadcrumb li + li::before { margin-right: var(--space-2); color: var(--on-dark-line); content: "/"; }
 .breadcrumb a { text-decoration: none; }
 .breadcrumb a:hover { color: var(--gold-action); text-decoration: underline; }
 .breadcrumb a:focus-visible { outline-color: var(--gold-action); }
-.page-intro__row { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: var(--space-4) var(--space-8); margin-top: var(--space-4); }
-.page-intro h1 { font-family: var(--serif); font-size: var(--text-2xl); font-weight: 400; letter-spacing: -.015em; }
-.page-intro__lede { max-width: 42rem; margin-top: var(--space-2); color: var(--on-dark-2); }
-.page-intro .live-status { color: var(--on-dark-2); }
+.page-intro__row { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: var(--space-3) var(--space-8); margin-top: var(--space-3); }
+.page-intro h1 { font-family: var(--serif); font-size: clamp(2rem, 5vw, 3.5rem); font-weight: 500; letter-spacing: -.03em; line-height: 1.05; }
+.page-intro__lede { max-width: 56ch; margin-top: var(--space-2); color: var(--on-dark-2); text-wrap: pretty; }
+.page-intro .live-status { min-width: 0; padding: var(--space-1) var(--space-3); border: 1px solid var(--on-dark-line); border-radius: var(--radius-pill); color: var(--on-dark-2); }
 .page-intro .live-status[data-state="updated"] { color: var(--ok-on-dark); }
 .filterbar { display: block; position: sticky; top: 0; z-index: 20; border-bottom: 1px solid var(--line); background: var(--bg); }
 .filterbar__inner { display: grid; gap: var(--space-3); padding-block: var(--space-4); }
 .filterbar__row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3) var(--space-5); }
+.filterbar .search-field input { min-height: var(--target); }
 /* On a phone the search takes its own row; beside the switch it cut its placeholder short. */
 @media (max-width: 760px) { .filterbar__row .search-field { flex-basis: 100%; } }
 .sort-toggle { display: inline-flex; padding: .1875rem; border: 1px solid var(--line); border-radius: var(--radius); background: var(--subtle); }
@@ -545,16 +546,21 @@ input[type=checkbox], input[type=radio] { width: 1rem; height: 1rem; margin: 0; 
 .chip[aria-pressed="true"] .chip__count { background: var(--brand-hover); color: var(--on-brand); }
 .result-count { margin-bottom: var(--space-4); color: var(--text-3); font-size: var(--text-sm); }
 #lending-count { min-height: 1.25rem; }
-.lending-layout { padding-block: var(--space-8) var(--space-16); }
+.lending-layout { padding-block: var(--space-6) var(--space-16); }
 .lending-note { margin-top: var(--space-8); color: var(--text-2); font-size: var(--text-base); }
 
 /* Catalogue list */
-.catalogue-group + .catalogue-group { margin-top: var(--space-10); }
-.catalogue-group__title { display: flex; align-items: baseline; gap: var(--space-2); padding: 0 var(--space-3) var(--space-3); color: var(--text-2); font-size: var(--text-sm); font-weight: 600; }
-.catalogue-group__title span { color: var(--text-3); font-weight: 400; }
-.catalogue { border-top: 1px solid var(--line); }
-.catalogue__row { position: relative; display: flex; align-items: center; justify-content: space-between; gap: var(--space-6); min-height: 3.75rem; padding: var(--space-4) var(--space-3); border-bottom: 1px solid var(--line); transition: background-color var(--dur-2); }
-.catalogue__row:hover { background: var(--surface); }
+.catalogue-group + .catalogue-group { margin-top: var(--space-8); }
+.catalogue-group__title { display: flex; align-items: baseline; gap: var(--space-2); padding: 0 var(--space-3) var(--space-2); color: var(--text); font-size: var(--text-md); font-weight: 600; }
+.catalogue-group__title span:not(.skeleton) { padding-inline: var(--space-2); border-radius: var(--radius-pill); background: var(--subtle); color: var(--text-2); font-size: var(--text-sm); }
+.catalogue { border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--surface); }
+.catalogue__row { position: relative; display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); min-height: 4rem; padding: var(--space-3); transition: background-color var(--dur-2); }
+.catalogue__row + .catalogue__row { border-top: 1px solid var(--line); }
+.catalogue__row:first-child { border-radius: var(--radius-lg) var(--radius-lg) 0 0; }
+.catalogue__row:last-child { border-radius: 0 0 var(--radius-lg) var(--radius-lg); }
+.catalogue__row:only-child { border-radius: inherit; }
+.catalogue__row:hover { background: var(--hover); }
+.lending-layout .fold__toggle { padding-inline: var(--space-3); }
 .catalogue__main { min-width: 0; }
 /* A public item thumbnail sits in the row's left margin; a list with any photo reserves that margin for every row. */
 .item-thumb { position: absolute; top: 50%; inset-inline-start: var(--space-3); width: 3rem; height: 3rem; margin-top: -1.5rem; border-radius: var(--radius); background: var(--subtle); }
@@ -564,7 +570,7 @@ input[type=checkbox], input[type=radio] { width: 1rem; height: 1rem; margin: 0; 
   .item-thumb { inset-inline-start: var(--space-2); width: 2.5rem; height: 2.5rem; margin-top: -1.25rem; }
   .catalogue--photos .catalogue__row { padding-inline-start: calc(var(--space-2) + 2.5rem + var(--space-3)); }
 }
-.catalogue__name { font-size: var(--text-md); font-weight: 500; overflow-wrap: anywhere; transition: color var(--dur-2); }
+.catalogue__name { font-size: var(--text-md); font-weight: 600; overflow-wrap: anywhere; transition: color var(--dur-2); }
 .catalogue__meta { margin-top: .125rem; color: var(--text-3); font-size: var(--text-sm); }
 .catalogue__row.is-changed { animation: highlight 2.4s var(--ease); }
 @keyframes highlight { 0%, 20% { background: var(--highlight); } }
@@ -578,7 +584,7 @@ input[type=checkbox], input[type=radio] { width: 1rem; height: 1rem; margin: 0; 
 .catalogue__row--open:has(.catalogue__open:focus-visible) { outline: 2px solid var(--gold); outline-offset: -2px; background: var(--surface); }
 .catalogue__row--open:hover .catalogue__name { color: var(--brand); }
 .catalogue__row--open:active { background: var(--subtle); }
-.catalogue__chevron { display: grid; flex: none; place-items: center; margin-inline-start: calc(-1 * var(--space-3)); color: var(--text-3); transition: transform var(--dur-2) var(--ease), color var(--dur-2); }
+.catalogue__chevron { display: grid; flex: none; place-items: center; color: var(--text-3); transition: transform var(--dur-2) var(--ease), color var(--dur-2); }
 .catalogue__chevron .icon { --icon-size: 1rem; }
 .catalogue__row--open:hover .catalogue__chevron { color: var(--brand); transform: translateX(2px); }
 
@@ -609,6 +615,11 @@ input[type=checkbox], input[type=radio] { width: 1rem; height: 1rem; margin: 0; 
 .avail--low .avail__label { color: var(--warn); font-weight: 500; }
 .avail--out::before { background: var(--bad-dot); }
 .avail--out .avail__label { color: var(--bad); font-weight: 500; }
+.catalogue .avail { max-width: 48%; flex-wrap: wrap; justify-content: center; gap: .25rem; padding: var(--space-1) var(--space-2); border-radius: var(--radius); background: var(--ok-tint); color: var(--ok); text-align: center; overflow-wrap: anywhere; }
+.catalogue .avail--low { background: var(--warn-tint); color: var(--warn); }
+.catalogue .avail--out { background: var(--bad-tint); color: var(--bad); }
+.catalogue .avail__label { color: inherit; }
+.catalogue .avail::before { background: currentColor; }
 
 /* ==========================================================================
    Staff sign-in over the HAU campus photograph from the legacy login page
@@ -1566,7 +1577,7 @@ dialog.sheet:focus-visible { outline: 2px solid var(--brand); outline-offset: -2
   .hero__field { gap: var(--space-2); }
   .hero__field .icon { display: none; }
   .site-footer__links { gap: var(--space-3) var(--space-6); }
-  .avail__word { display: none; }
+  .catalogue .avail__word { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .sort-toggle { flex: 1; }
   .sort-toggle button { flex: 1; }
   .form-actions { flex-wrap: wrap; }

@@ -174,7 +174,7 @@ export function lending(): void {
         <div class="page-intro__row">
           <div>
             <h1>Lending Hub</h1>
-            <p class="page-intro__lede">What you can borrow or take, and how many are in the office now. Choose an item to see how to borrow it.</p>
+            <p class="page-intro__lede">Check what’s available at the Logistics office. Open an item for borrowing instructions.</p>
           </div>
           <p class="live-status" id="live-status">Connecting…</p>
         </div>

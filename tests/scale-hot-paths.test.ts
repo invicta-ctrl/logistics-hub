@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { attention, attentionSummary } from "../src/attention";
 import { insights } from "../src/home";
 import { catalogueSnapshot } from "../src/catalogue";
-import { staffInventory } from "../src/inventory";
+import { publicCatalog, staffInventory } from "../src/inventory";
 import { kitList } from "../src/kits";
 import { loansOverview } from "../src/loans";
 import { locationList } from "../src/locations";
@@ -77,6 +77,7 @@ describe("hot reads at growing scale", () => {
     describe(`${tier} (${items.toLocaleString()} items)`, () => {
       const database = seedHub(items);
       const reads: Array<[string, (db: D1Database) => Promise<unknown>]> = [
+        ["publicCatalog", publicCatalog],
         ["staffInventory", staffInventory],
         ["searchIndex", searchIndex],
         ["catalogueSnapshot", catalogueSnapshot],
@@ -104,6 +105,9 @@ describe("hot reads at growing scale", () => {
           for (const { sql, args } of log) {
             let plan: Array<{ detail: string }>;
             try { plan = sqlite.prepare(`EXPLAIN QUERY PLAN ${sql}`).all(...(args as never[])) as Array<{ detail: string }>; } catch { continue; }
+            if (name === "publicCatalog") {
+              expect(plan.map(({ detail }) => detail).join("\n")).not.toMatch(/\b(?:MATERIALIZE|CO-ROUTINE) (?:b|inventory_balances)\b/);
+            }
             for (const { detail } of plan) {
               const target = /^SCAN (?:TABLE )?(\w+)/.exec(detail)?.[1];
               const scan = target && (aliases(sql).get(target) ?? target);
