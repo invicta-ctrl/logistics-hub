@@ -1,12 +1,12 @@
-# The local gates every slice already runs, repeated on GitHub so a red change is visible before it
-# reaches main. While Workers Builds deploys every push to main, this check does not block a deploy by itself;
-# deploy.yml, once Earl switches it on, deploys only a commit whose run of this workflow passed.
+# The protected "checks" job requires both the existing regression suite and release readiness
+# before a source can reach main. Workers Builds deploys the result of that protected integration.
 name: CI
 
 on:
   push:
     branches: [main, "road-to-v2/**", "slice/**", "ops/**"]
   pull_request:
+  merge_group:
   workflow_dispatch:
     inputs:
       expected_sha:
@@ -27,9 +27,13 @@ concurrency:
   cancel-in-progress: ${{ github.event_name != 'workflow_dispatch' }}
 
 jobs:
-  checks:
+  readiness:
     if: github.event_name != 'workflow_dispatch'
-    name: ${{ github.event_name == 'workflow_dispatch' && 'qualification-no-checks' || 'checks' }}
+    uses: ./.github/workflows/quality.yml
+
+  regression:
+    if: github.event_name != 'workflow_dispatch'
+    name: Regression suite
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -60,6 +64,23 @@ jobs:
           name: browser-traces
           path: test-results/browser/
           retention-days: 7
+
+  checks:
+    if: ${{ always() && github.event_name != 'workflow_dispatch' }}
+    name: ${{ github.event_name == 'workflow_dispatch' && 'qualification-no-checks' || 'checks' }}
+    needs: [regression, readiness]
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Require successful regression and release readiness
+        env:
+          REGRESSION: ${{ needs.regression.result }}
+          READINESS: ${{ needs.readiness.result }}
+        run: |
+          printf 'Regression: %s\nRelease readiness: %s\n' "$REGRESSION" "$READINESS"
+          if [ "$REGRESSION" != "success" ] || [ "$READINESS" != "success" ]; then
+            exit 1
+          fi
 
   worker-e2e:
     if: github.event_name != 'workflow_dispatch'

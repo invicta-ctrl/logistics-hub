@@ -33,3 +33,9 @@ Owner requests autonomous blocker remediation and push, without repeat approvals
 
 ## Owner follow-up — focused lint/license/visual repair, 2026-11-26
 Owner requests actual remediation of the three remaining gate categories. Baseline a8cff86a954e29aa4a568da03fa606f015ce7399. Scope exact dev-tool licensing evidence and local technical screenshot comparison baseline for existing approved design, legacy fixture lint repair through permitted tooling only; no brand change, new design approval, rights assumption, lint suppression, guard bypass or production mutation. Linux screenshots require actual platform capture and independent review. Full readiness remains mandatory. Results in CURRENT and evidence.
+
+## Owner follow-up — GitHub enforcement, 2026-12-05
+
+Earl affirmed ownership and approved public website use and public GitHub redistribution of the existing public brand files and their listed app-icon derivatives. The project records the exact files and approved scope in the asset inventory.
+
+Earl requires GitHub to enforce readiness before PR #97 and PR #98 merge. Publish readiness within CI and require its explicit success in the already protected `checks` context, alongside the existing regression result. Keep the separate Worker E2E and CodeQL requirements and the independent review. A failure, cancellation or skipped dependency blocks `checks`. Before merging, verify this behavior on the exact candidate and confirm the existing main-only deployment trigger and rollback target. Record the resulting deployment identity after integration.

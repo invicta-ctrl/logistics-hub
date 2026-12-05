@@ -1,9 +1,9 @@
 name: Kawing quality
 on:
-  pull_request:
+  workflow_call:
+  # CI calls readiness on pull requests, merge groups, and its own push branches.
   push:
-    branches: ['**']
-  merge_group:
+    branches-ignore: [main, "road-to-v2/**", "slice/**", "ops/**"]
   workflow_dispatch:
 permissions:
   contents: read

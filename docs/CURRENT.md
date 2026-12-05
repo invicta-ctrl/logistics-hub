@@ -1,7 +1,7 @@
 # Current checkpoint — Logistics Hub
 Status: active
 
-Earl authorized finishing and merging PR #97 before integrating the separate landing work in PR #98. The PR #97 scope is governance and the reviewed search, lint, and qualification fixes. The public assets remain byte-identical.
+Earl authorized finishing and merging PR #97 before integrating the separate landing work in PR #98. The PR #97 scope is governance, release enforcement and the reviewed search, lint, and qualification fixes. The public assets remain byte-identical.
 
 Accepted specification: docs/specs/LH-GOV-001.md
 Idle reason: Qualification and integration are in progress.
@@ -12,9 +12,9 @@ Local preview command, URL, owned process and verified state (or reason unavaila
 Current objective and exclusions: Pass full readiness and protected GitHub checks for PR #97, then merge without carrying earlier provider-reference revisions into main.
 Visual baseline if applicable: Existing landing appearance only, with new 390, 768, and 1440 px screenshots captured on Linux using the locked Playwright Chromium. Windows screenshots remain in place. The Linux comparison was independently inspected.
 Acceptance and verification: Node 22.23.4. On the starting head, both hosted CI jobs and combined CodeQL passed. The hosted readiness job stopped at the blocked checkpoint. Earl attested ownership and authorized this repository's use and distribution of all 13 previously unverified assets. The pinned license check passed for 254 dependencies and 18 public assets. The strict Linux visual suite passed all seven checks, foundation tests passed 26 of 26, and the local privacy scan passed.
-Results / evidence / unrun checks: Read-only provider configuration confirms one Workers Builds trigger for `main`, the staging branch stays outside that trigger, and the live rollback deployment was identified. The trigger builds and deploys the exact main source using the existing commands. The existing GitHub protection requires CodeQL and both CI jobs. The added readiness workflow is evaluated separately. Full readiness, fresh protected checks and independent review must complete on this candidate before merge. A fresh Claude Desktop session still needs its separate runtime smoke before the adapter is used. See [adoption evidence](evidence/LH-GOV-001.md).
+Results / evidence / unrun checks: Read-only provider configuration confirms one Workers Builds trigger for `main`, the staging branch stays outside that trigger, and the live rollback deployment was identified. The trigger builds and deploys the exact main source using the existing commands. The existing GitHub protection requires CodeQL and both CI jobs. Earl required GitHub enforcement. The CI workflow now makes the required checks context depend on the regression suite and release readiness for the same source. It succeeds only if both succeeded. Full readiness, fresh protected checks and independent review must complete on this candidate before merge. A fresh Claude Desktop session still needs its separate runtime smoke before the adapter is used. See [adoption evidence](evidence/LH-GOV-001.md).
 Next exact action and stop condition: Run the full quality workflow and review the Linux snapshots on the final PR head. Confirm the required checks and live rollback target. Squash merge PR #97 only when the candidate qualifies, then verify the served build. Refresh PR #98 from the new main before its integration.
-Release status: Qualification pending. Main is at `70bfc7d4`. No version increment, production mutation, or deployment from this stage.
+Release status: Qualification pending. Main is at `70bfc7d4`. No version increment or deployment from this checkpoint. The existing product metadata remains the last recorded identity. Reconcile the shipped Inventory baseline and the release identity of the adopted UI repairs after exact-source deployment verification.
 
 - Reviewed unchanged: README.md — the approval and Linux screenshots require no changes to setup, supported routes, or development commands.
 - Reviewed unchanged: DESIGN.md — the Linux snapshots document the existing design with no changes to token values or branding.
@@ -43,3 +43,6 @@ Release status: Qualification pending. Main is at `70bfc7d4`. No version increme
 
 - Reviewed unchanged: README.md — the refreshed qualification metadata records the existing deployment trigger, and setup and development commands are unchanged.
 - Reviewed unchanged: TECHNICAL-OVERVIEW.md — the verified trigger is the documented Workers Builds path, and the Worker, storage bindings and application stack remain the same.
+
+- Reviewed unchanged: README.md — prerequisites and commands remain accurate with readiness checked through the protected CI job.
+- Reviewed unchanged: TECHNICAL-OVERVIEW.md — the new CI dependency uses the same locked Node version, package tooling, deployment trigger and Worker architecture.
