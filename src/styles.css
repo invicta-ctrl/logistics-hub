@@ -546,7 +546,7 @@ input[type=checkbox], input[type=radio] { width: 1rem; height: 1rem; margin: 0; 
 .chip[aria-pressed="true"] .chip__count { background: var(--brand-hover); color: var(--on-brand); }
 .result-count { margin-bottom: var(--space-4); color: var(--text-3); font-size: var(--text-sm); }
 #lending-count { min-height: 1.25rem; }
-.lending-layout { padding-block: var(--space-6) var(--space-16); }
+.lending-layout { container-type: inline-size; padding-block: var(--space-6) var(--space-16); }
 .lending-note { margin-top: var(--space-8); color: var(--text-2); font-size: var(--text-base); }
 
 /* Catalogue list */
@@ -620,6 +620,15 @@ input[type=checkbox], input[type=radio] { width: 1rem; height: 1rem; margin: 0; 
 .catalogue .avail--out { background: var(--bad-tint); color: var(--bad); }
 .catalogue .avail__label { color: inherit; }
 .catalogue .avail::before { background: currentColor; }
+@container (width < 17rem) {
+  .catalogue__row--open { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-1); }
+  .catalogue--photos .catalogue__row--open { padding-inline-start: var(--space-3); }
+  .catalogue__row--open > :is(.item-thumb, .catalogue__chevron) { display: none; }
+  .catalogue .avail { justify-self: start; max-width: 100%; }
+}
+@media (max-height: 450px) {
+  .filterbar, .lending-layout .fold__title { position: static; }
+}
 
 /* ==========================================================================
    Staff sign-in over the HAU campus photograph from the legacy login page

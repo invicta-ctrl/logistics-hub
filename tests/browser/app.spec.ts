@@ -489,6 +489,21 @@ test("public routes fit every required viewport class", async ({ page }) => {
   }
 });
 
+test("the Lending Hub keeps item names and availability readable at 200% text", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 800 });
+  await page.goto("/lending");
+  await page.evaluate(() => { document.documentElement.style.fontSize = "200%"; });
+  const item = page.locator(".catalogue__row--open").filter({ hasText: "Folding Table" });
+  await expect(item).toBeVisible();
+  await page.evaluate(() => document.fonts.ready);
+  const name = (await item.locator(".catalogue__main").boundingBox())!;
+  const badge = (await item.locator(".avail").boundingBox())!;
+  expect(name.width).toBeGreaterThan(120);
+  expect(badge.y).toBeGreaterThanOrEqual(name.y + name.height);
+  await item.getByRole("button", { name: "Folding Table" }).click();
+  await expect(page.getByRole("dialog", { name: "Folding Table" })).toBeVisible();
+});
+
 test("the Lending Hub search shows its whole placeholder on phones", async ({ page }) => {
   for (const width of [320, 375, 390]) {
     await page.setViewportSize({ width, height: 800 });
