@@ -183,7 +183,7 @@ export function lending(): void {
     <search class="filterbar" aria-label="Filter the Lending Hub">
       <div class="container filterbar__inner">
         <div class="filterbar__row">
-          <label class="search-field">${icon("search")}<span class="visually-hidden">Search the Lending Hub</span><input id="lending-search" type="search" autocomplete="off" spellcheck="false" placeholder="Search equipment" data-search /><kbd aria-hidden="true">/</kbd><button class="search-field__clear" type="button" id="clear-search" aria-label="Clear search" hidden>${icon("close")}</button></label>
+          <div class="search-field">${icon("search")}<label class="visually-hidden" for="lending-search">Search the Lending Hub</label><input id="lending-search" type="search" autocomplete="off" spellcheck="false" placeholder="Find items" data-search /><kbd aria-hidden="true">/</kbd><button class="search-field__clear" type="button" id="clear-search" aria-label="Clear search" hidden>${icon("close")}</button></div>
           <label class="switch"><input id="lending-available" type="checkbox" role="switch" /><span class="switch__track" aria-hidden="true"></span><span>Available now</span></label>
           <div class="sort-toggle" role="group" aria-label="Sort">
             <button type="button" data-sort="name" aria-pressed="true">A–Z</button><button type="button" data-sort="available" aria-pressed="false">Availability</button>

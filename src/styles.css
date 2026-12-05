@@ -525,7 +525,7 @@ input[type=checkbox], input[type=radio] { width: 1rem; height: 1rem; margin: 0; 
 .page-intro .live-status { min-width: 0; padding: var(--space-1) var(--space-3); border: 1px solid var(--on-dark-line); border-radius: var(--radius-pill); color: var(--on-dark-2); }
 .page-intro .live-status[data-state="updated"] { color: var(--ok-on-dark); }
 .filterbar { display: block; position: sticky; top: 0; z-index: 20; border-bottom: 1px solid var(--line); background: var(--bg); }
-.filterbar__inner { display: grid; gap: var(--space-3); padding-block: var(--space-4); }
+.filterbar__inner { container-type: inline-size; display: grid; gap: var(--space-3); padding-block: var(--space-4); }
 .filterbar__row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3) var(--space-5); }
 .filterbar .search-field input { min-height: var(--target); }
 /* On a phone the search takes its own row; beside the switch it cut its placeholder short. */
@@ -571,7 +571,7 @@ input[type=checkbox], input[type=radio] { width: 1rem; height: 1rem; margin: 0; 
   .catalogue--photos .catalogue__row { padding-inline-start: calc(var(--space-2) + 2.5rem + var(--space-3)); }
 }
 .catalogue__name { font-size: var(--text-md); font-weight: 600; overflow-wrap: anywhere; transition: color var(--dur-2); }
-.catalogue__meta { margin-top: .125rem; color: var(--text-3); font-size: var(--text-sm); }
+.catalogue__meta { margin-top: .125rem; color: var(--text-3); font-size: var(--text-sm); overflow-wrap: anywhere; }
 .catalogue__row.is-changed { animation: highlight 2.4s var(--ease); }
 @keyframes highlight { 0%, 20% { background: var(--highlight); } }
 /* A Lending Hub row is pressable (V1.16.8, LH-LEND-01): the item's name is the one button, and its target covers the row. A chevron
@@ -621,12 +621,14 @@ input[type=checkbox], input[type=radio] { width: 1rem; height: 1rem; margin: 0; 
 .catalogue .avail__label { color: inherit; }
 .catalogue .avail::before { background: currentColor; }
 @container (width < 17rem) {
+  .filterbar .search-field > :is(.icon, kbd) { display: none; }
+  .filterbar .search-field input { padding-inline-start: var(--space-3); }
   .catalogue__row--open { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-1); }
   .catalogue--photos .catalogue__row--open { padding-inline-start: var(--space-3); }
   .catalogue__row--open > :is(.item-thumb, .catalogue__chevron) { display: none; }
   .catalogue .avail { justify-self: start; max-width: 100%; }
 }
-@media (max-height: 450px) {
+@media (max-height: 600px) {
   .filterbar, .lending-layout .fold__title { position: static; }
 }
 
@@ -637,7 +639,7 @@ input[type=checkbox], input[type=radio] { width: 1rem; height: 1rem; margin: 0; 
 .auth::before { position: absolute; inset: 0 18% 0 0; z-index: -2; background: url("/brand/hau-campus-dusk.webp") 46% 50% / cover no-repeat; content: ""; }
 .auth::after { position: absolute; inset: 0; z-index: -1; background: linear-gradient(90deg, transparent, var(--brand-dark) 84%), linear-gradient(0deg, var(--photo-veil), transparent 72%); content: ""; }
 .auth__panel, .auth__back { grid-column: -2; }
-.auth__panel { min-width: 0; padding: clamp(1.25rem, 4vw, 2.5rem); border-radius: var(--radius-xl); background: var(--surface); color: var(--text); box-shadow: var(--shadow-md); }
+.auth__panel { container-type: inline-size; min-width: 0; padding: clamp(1.25rem, 4vw, 2.5rem); border-radius: var(--radius-xl); background: var(--surface); color: var(--text); box-shadow: var(--shadow-md); }
 .auth__brand { display: flex; width: fit-content; max-width: 100%; align-items: center; gap: var(--space-3); margin-bottom: var(--space-6); border-radius: var(--radius); color: var(--brand); font-size: var(--text-base); font-weight: 600; line-height: 1.25; text-decoration: none; overflow-wrap: anywhere; }
 .auth__brand .mark { height: 3rem; flex: none; }
 .auth__affiliation { display: block; margin-top: .25rem; color: var(--text-3); font-size: var(--text-sm); font-weight: 400; }
@@ -647,6 +649,9 @@ input[type=checkbox], input[type=radio] { width: 1rem; height: 1rem; margin: 0; 
 .auth__back .text-link { display: inline-flex; min-height: var(--target); align-items: center; gap: var(--space-2); }
 .auth__back .icon { --icon-size: var(--icon-sm); }
 .auth__back .text-link:focus-visible { outline-color: var(--gold-action); }
+@container (width < 15rem) {
+  .auth__brand { display: grid; gap: var(--space-2); }
+}
 @media (max-width: 760px) {
   .auth { grid-template-columns: minmax(0, 26rem); justify-content: center; padding-inline: var(--gutter); }
   .auth::before { inset: 0; }

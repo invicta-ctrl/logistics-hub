@@ -490,9 +490,10 @@ test("public routes fit every required viewport class", async ({ page }) => {
 });
 
 test("the Lending Hub keeps item names and availability readable at 200% text", async ({ page }) => {
-  await page.setViewportSize({ width: 320, height: 800 });
+  await page.setViewportSize({ width: 320, height: 550 });
   await page.goto("/lending");
   await page.evaluate(() => { document.documentElement.style.fontSize = "200%"; });
+  await expect(page.getByRole("search", { name: "Filter the Lending Hub" })).toHaveCSS("position", "static");
   const item = page.locator(".catalogue__row--open").filter({ hasText: "Folding Table" });
   await expect(item).toBeVisible();
   await page.evaluate(() => document.fonts.ready);
@@ -502,6 +503,16 @@ test("the Lending Hub keeps item names and availability readable at 200% text", 
   expect(badge.y).toBeGreaterThanOrEqual(name.y + name.height);
   await item.getByRole("button", { name: "Folding Table" }).click();
   await expect(page.getByRole("dialog", { name: "Folding Table" })).toBeVisible();
+});
+
+test("staff sign-in gives its institutional name room at 200% text", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 700 });
+  await page.goto("/staff");
+  await page.evaluate(() => { document.documentElement.style.fontSize = "200%"; });
+  await expect(page.getByRole("heading", { name: "Staff sign in" })).toBeVisible();
+  const name = (await page.locator(".auth__brand > span").boundingBox())!;
+  expect(name.width).toBeGreaterThan(140);
+  expect(name.height).toBeLessThan(240);
 });
 
 test("the Lending Hub search shows its whole placeholder on phones", async ({ page }) => {
