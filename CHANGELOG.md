@@ -2,9 +2,32 @@
 
 A concise index of what changed in each product version/revision and accepted specification amendment. It complements, but does not replace, the authoritative accepted specifications, `docs/PRODUCT_VERSION_GOVERNANCE.md`, and detailed per-version release records. Entries here never independently prove a release was deployed.
 
+## V1.16.18 — Mobile lending and staff workspace
+
+[Release record](docs/road-to-v2/releases/v1.16.18.md) · [PR #98](https://github.com/invicta-ctrl/logistics-hub/pull/98) · DEPLOYED_OWNER_CHECK_PENDING; metadata reconciliation pending qualification.
+
+### What's new
+
+- Find equipment faster on phones with search-first browsing and icon-based borrowing guidance.
+- See clearer Lending Hub availability and more readable search filters and item names.
+- Staff Home separates shared team priorities from personal follow-ups and links to the team queue.
+- Sign-in and Self-Service improve accessible naming and header readability.
+- Public catalog reads are faster; offline preparation starts only when an installable app is opened.
+
+## V1.16.17 — Governance and application reliability
+
+[Release record](docs/road-to-v2/releases/v1.16.17.md) · [PR #97](https://github.com/invicta-ctrl/logistics-hub/pull/97) · DEPLOYED_OWNER_CHECK_PENDING; superseded by V1.16.18.
+
+### What's new
+
+- Staff Search refreshes after relevant changes.
+- Stock row menus stay inside the viewport.
+- Rapidly reopened Item and Lending sheets retain their details.
+- GitHub enforces governance, regression and release-readiness checks.
+
 ## Unreleased — documentation and governance
 
-- **V1.16.18 candidate · Mobile lending and staff workspace.** Equipment search moves to the first phone viewport, borrowing guidance uses icons, Lending shows plain availability, and staff Home links directly to the team queue. The sign-in and Self-Service contrast repairs passed axe. Offline setup starts inside the installable apps, and public catalog reads use the item ledger index. [Release record](docs/road-to-v2/releases/v1.16.18.md).
+- **2026-12-06 · LH-RELEASE-METADATA:** Reconcile PR #97 and #98 release records and restore V1.16.18 metadata with its own shipped notes; require metadata consistency in protected readiness. Removed the stale `V1.16.15` literal pin in `tests/admin-control.test.ts`, added `staff/catalogue.html` to release-metadata runtime inputs, and resolved new-branch push zero-SHA bases via `merge-base`. No new feature or data changes. Candidate CI and corrected live metadata remain pending.
 
 - **2026-12-05 · LH-GOV-001 hosted qualification repairs.** Item and Lending sheets finish their previous close before a new sheet opens, even when the browser delivers the close event later. The regression tests cover the new picture controls, heading and address. The reviewed landing snapshots allow up to 64 individual differing pixels per image after the hosted runner showed 48–59. Readiness keeps the actual and diff images available when a visual check fails. See the [adoption evidence](docs/evidence/LH-GOV-001.md).
 

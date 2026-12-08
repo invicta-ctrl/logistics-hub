@@ -29,3 +29,6 @@ PR #97 CodeQL alert 14 identified a pathname check/read race. The project-local 
 
 ### Optional emulator dependency review and visual comparison
 Wrangler/Miniflare's 14 Sharp/libvips optional platform packages are reviewed for local development and CI. The exact npm tarball inventories match the lockfile integrity values. Installed package notices must remain present, and changes to integrity, scope, version or optional status fail qualification. Six isolated positive and negative cases passed. Sources include the upstream package notices, [Sharp installation](https://sharp.pixelplumbing.com/install/) and [LGPL-3.0](https://www.gnu.org/licenses/lgpl-3.0.html).
+
+### Release metadata consistency
+Run `node --test scripts/release-metadata.test.mjs` and `node scripts/check-release-metadata.mjs` from the root. Hosted readiness uses `--ci` to also validate the event range. Missing or inconsistent records, notes, source, or unchanged version on a runtime change block protected readiness. Keep the source commit reachable across merge and branch cleanup. Verify the live Administration panel after deployment; this gate is pre-deployment evidence only.

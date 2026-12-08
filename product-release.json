@@ -1,10 +1,12 @@
 {
-  "version": "V1.16.15",
-  "sourceCommit": "8f9b67b6b6e6646d9b9372df2262362f692dbca3",
-  "record": "docs/road-to-v2/releases/v1.16.15.md",
+  "version": "V1.16.18",
+  "sourceCommit": "83b4aea7f13107e296e568407bdcfe17b1aec969",
+  "record": "docs/road-to-v2/releases/v1.16.18.md",
   "changes": [
-    "The public home page's \"How borrowing works\" is a left-aligned numbered list beside its title, so the centred heading is the only centred block.",
-    "On a 320 px phone the home page's two links stay on one line and the search hint shows whole.",
-    "The Lending Hub lists its categories by name, with Others last."
+    "Find equipment faster on phones with search-first browsing and icon-based borrowing guidance.",
+    "See clearer Lending Hub availability and more readable search filters and item names.",
+    "Staff Home separates shared team priorities from personal follow-ups and links to the team queue.",
+    "Sign-in and Self-Service improve accessible naming and header readability.",
+    "Public catalog reads are faster; offline preparation starts only when an installable app is opened."
   ]
 }
