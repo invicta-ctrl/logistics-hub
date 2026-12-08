@@ -37,6 +37,8 @@ A concise index of what changed in each product version/revision and accepted sp
 
 ## Unreleased — documentation and governance
 
+- **2026-12-08 · LH-ISSUES-RESOLUTION:** Complete qualification, reconciliation, and pre-synchronization contracts for Issues #88, #92, #99, #100, #101, and #102 (`docs/specs/LH-STUDENT-01.md`, `scripts/student-directory-contract.mjs`, `tests/student-directory-qualification.test.ts`, `docs/evidence/{LH-PERF-OBS-01,V2-RELEASE-QUALIFICATION,LH-UI-88-RECONCILIATION}.md`, `docs/road-to-v3/11_RELEASE_MAP_RECONCILIATION_AND_ACCEPTANCE.md`, and `docs/specs/proposed/LH-AI-ASSIST-CONTRACT.md`).
+
 - **2026-12-08 · LH-RESTORE-MANIFEST:** Extend `scripts/verify-restore.mjs` with R2 manifest verification (binding placement, byte size, `sha256`, completed retention marker metadata, checkpoint parity) and nonnegative posted stock checks, with regression and negative-control tests in `tests/verify-restore.test.ts` (Issue #99).
 
 - **2026-12-08 · LH-RECOVERY-AND-ACTIVITY:** Integrate Activity catalog descriptions, Inventory status priority separation, and retry/keyboard focus recovery across Lending Hub, Home Insights, Loans, Self-Service, and System Status (salvaged from `public-lending-recovery` onto post-PR #105 `main`, preserving PR #98 Staff Home).
