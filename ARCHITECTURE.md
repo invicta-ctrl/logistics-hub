@@ -19,3 +19,7 @@ Document actual entrypoints, data owner/schema, integrations, roles, critical jo
 ## Public catalog and offline startup
 
 The public catalog reads the existing posted movement ledger by index for each eligible item. Its reviewed-item rules and response shape stay the same. The app registers the service worker upon entering Self-Service or the staff Catalog. The worker uses its existing offline caches, and live API requests go to the Worker.
+
+## Synced student directory (LH-STUDENT-01)
+
+`migrations/0032_student_directory.sql` adds `student_directory` and `student_directory_sync_state`. `src/student-directory.ts` provides atomic generation-based sync from an optional read-only external source (`STUDENT_DIRECTORY_SOURCE_URL`), exact normalized-ID lookup for authenticated Hub staff (`GET /api/staff/student-directory/lookup` with `private, no-store`), Admin sync controls (`GET/POST /api/staff/admin/student-directory`), and graceful pre-migration fallback (`DIRECTORY_UNAVAILABLE` + `manualFallbackAllowed: true`) when `0032` has not yet been applied in production. Historical `loans` records are never mutated.

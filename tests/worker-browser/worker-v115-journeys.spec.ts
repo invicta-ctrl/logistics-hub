@@ -1,3 +1,4 @@
+import fs from "node:fs";
 import { expect, test, devices, type Browser, type BrowserContext, type Page } from "@playwright/test";
 import { attachPhoto, identify } from "../self-service-browser";
 
@@ -171,7 +172,8 @@ test.describe.serial("V2 journeys", () => {
     await expect(page.getByRole("heading", { name: "Right now" })).toBeVisible();
     await expect(page.locator("#system-summary")).toBeVisible();
     await expect(page.getByRole("heading", { name: "This version" })).toBeVisible();
-    await expect(page.getByText(/0031_retention_photo_cleanup/).first()).toBeVisible();
+    const latestMigration = fs.readdirSync("migrations").filter((name) => name.endsWith(".sql")).sort().at(-1)!;
+    await expect(page.getByText(latestMigration).first()).toBeVisible();
     await expect(page.getByRole("heading", { name: "Backups and restore" })).toBeVisible();
     // Staff accounts cannot open it: the Worker sends them back to their own pages.
     await staff.goto("/staff/admin");

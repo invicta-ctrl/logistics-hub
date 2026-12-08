@@ -14,6 +14,8 @@ type Status = {
   assist: { on: boolean; available: boolean; neuronsToday: number; band: "NORMAL" | "CONSERVE" | "RESERVE" | "CRITICAL" | "STOPPED"; stopAt: number };
   /** Picture cleanup on item photos (item-cutout.ts): the owner's switch (off until turned on) and this month's photos sent against the cap. */
   cleanup: { on: boolean; available: boolean; sentThisMonth: number; monthlyCap: number };
+  /** Synced student borrower directory (student-directory.ts). */
+  studentDirectory?: { configured: boolean; schemaReady: boolean; generation: number; activeCount: number; lastSyncedAt: string | null; lastStatus: string; lastErrorCode: string | null };
 };
 
 /** What the runbook (docs/DEPLOYMENT.md, Backups and restore) says protects what. The page adds nothing the runbook does not say. */
@@ -54,6 +56,34 @@ function cleanupRow(cleanup: Status["cleanup"], owner: boolean): Setting {
   return { key: "cleanup", name: "Picture cleanup", value, does, action: owner && cleanup.available ? changeButton("Picture cleanup", html`id="cleanup-toggle" data-on="${String(!cleanup.on)}"`) : undefined };
 }
 
+function studentDirectoryRow(directory: NonNullable<Status["studentDirectory"]>): Html {
+  const ready = directory.schemaReady && directory.generation > 0;
+  const tag = !directory.schemaReady
+    ? stateTag("warn", "Pending migration")
+    : !directory.configured && directory.generation === 0
+      ? stateTag("warn", "Not configured")
+      : directory.lastStatus === "FAILED"
+        ? stateTag("bad", "Sync failed")
+        : ready
+          ? stateTag("ok", "Ready", true)
+          : stateTag("warn", "Not synced yet");
+  const details = !directory.schemaReady
+    ? "Waiting for the student directory database migration. Lending still accepts manual entry."
+    : !directory.configured && directory.generation === 0
+      ? "Read-only spreadsheet source is not configured yet. Lending still accepts manual entry."
+      : ready
+        ? `${directory.activeCount.toLocaleString("en-PH")} active student records${directory.lastSyncedAt ? ` · synced ${formatDateTime(directory.lastSyncedAt)}` : ""}.`
+        : "No snapshot has been synced yet. Lending still accepts manual entry.";
+  const syncButton = directory.schemaReady && directory.configured
+    ? html`<button type="button" class="button button--secondary button--sm" id="student-directory-sync">Sync now</button>`
+    : undefined;
+  return settingsGroup(
+    "student-directory-title",
+    "Student directory",
+    settingRows([{ key: "student-directory", name: "Borrower lookup", value: tag, does: details, action: syncButton }])
+  );
+}
+
 function render(status: Status, owner: boolean): Html {
   const issues = problems(status);
   const level = status.database.migrations;
@@ -83,6 +113,7 @@ function render(status: Status, owner: boolean): Html {
       html`Checked ${formatDateTime(status.checkedAt)}. Each check waits at most two seconds.`)}
     ${settingsGroup("assist-title", "AI suggestions", settingRows([assistRow(status.assist, owner)]))}
     ${settingsGroup("cleanup-title", "Picture cleanup", settingRows([cleanupRow(status.cleanup, owner)]))}
+    ${status.studentDirectory ? studentDirectoryRow(status.studentDirectory) : ""}
     ${settingsGroup("version-title", "This version", html`
       <p class="product-version"><span>Product version</span><strong>${build?.product?.version ?? "Unknown"}</strong></p>
       <h3 class="section-title">What's new</h3>
@@ -144,6 +175,16 @@ export async function systemStatus(): Promise<void> {
       refresh.addEventListener("click", () => { void check(); });
       if (restoreFocus) refresh.focus();
       target.querySelectorAll("[data-check-again]").forEach((button) => button.addEventListener("click", () => { void check(); }));
+      target.querySelector<HTMLButtonElement>("#student-directory-sync")?.addEventListener("click", async (event) => {
+        const button = event.currentTarget as HTMLButtonElement;
+        button.disabled = true;
+        try {
+          await api("/api/staff/admin/student-directory/sync", { method: "POST", body: JSON.stringify({}) });
+          if (active) await check();
+        } catch {
+          button.disabled = false;
+        }
+      });
       for (const key of ["assist", "cleanup"] as const) {
         document.querySelector<HTMLButtonElement>(`#${key}-toggle`)?.addEventListener("click", async (event) => {
           const turnOn = (event.currentTarget as HTMLButtonElement).dataset.on === "true";

@@ -321,5 +321,5 @@ Run prepare when nobody is recording stock or lending (the data check compares t
 
 **Rollback.** The report's bookmark: `npx wrangler d1 time-travel restore DB --bookmark=<bookmark>` (it also discards anything recorded since), or load the decrypted backup into an empty database. An empty new bucket can simply be deleted.
 
-**Adding a release.** A new release needs its own `ops/releases/<release>.json` (resources, exact pending migrations with their SHA-256, the schema they add, the figures that must not change), reviewed like code. Nothing outside a manifest can run, and the command allowlist in `scripts/ops/production-release.mjs` refuses anything else.
+**Adding a release.** A new release needs its own `ops/releases/<release>.json` (resources, exact pending migrations with their SHA-256, the schema they add, the figures that must not change), reviewed like code. Nothing outside a manifest can run, and the command allowlist in `scripts/ops/production-release.mjs` refuses anything else. For `V1.16.21` (`LH-STUDENT-01`), `ops/releases/v1.16.21.json` pins additive `migrations/0032_student_directory.sql`; production D1 migration and private `STUDENT_DIRECTORY_SOURCE_URL` / `STUDENT_DIRECTORY_API_KEY` secrets remain gated on Cloud Operations (`production-ops.yml`).
 

@@ -202,6 +202,8 @@ export function bindLoanForm(form: HTMLFormElement, options: {
   let preparing: Promise<void> | null = null;
   let filledName = "";
   let knownSignature = "";
+  let directoryAbort: AbortController | null = null;
+  const studentIdHint = form.querySelector<HTMLElement>(`#${CSS.escape(studentId.id)}-hint`);
   const purpose = () => (new FormData(form).get("purpose") ?? "INDIVIDUAL") as "INDIVIDUAL" | "USC";
   const individual = form.querySelector<HTMLInputElement>("input[name=purpose][value=INDIVIDUAL]")!;
   const usc = form.querySelector<HTMLInputElement>("input[name=purpose][value=USC]")!;
@@ -256,7 +258,34 @@ export function bindLoanForm(form: HTMLFormElement, options: {
     if (event.target === studentId) {
       // A returning student: fill the name they used last time, unless staff typed one.
       const match = options.known().find((borrower) => borrower.studentId === studentId.value);
-      if (match && (!name.value || name.value === filledName)) { name.value = match.name; filledName = match.name; }
+      if (match && (!name.value || name.value === filledName)) {
+        name.value = match.name;
+        filledName = match.name;
+        if (studentIdHint) studentIdHint.textContent = "8 digits";
+      } else if (!match && /^\d{8}$/.test(studentId.value)) {
+        directoryAbort?.abort();
+        const controller = new AbortController();
+        directoryAbort = controller;
+        const requestedId = studentId.value;
+        void api<{ ok: boolean; errorCode: string | null; match: { studentId: string; fullName: string } | null }>(
+          `/api/staff/student-directory/lookup?id=${encodeURIComponent(requestedId)}`,
+          { signal: controller.signal }
+        )
+          .then((result) => {
+            if (controller.signal.aborted || studentId.value !== requestedId) return;
+            if (result.match && (!name.value || name.value === filledName)) {
+              name.value = result.match.fullName;
+              filledName = result.match.fullName;
+              if (studentIdHint) studentIdHint.textContent = "Matched in student directory";
+            } else if ((result.errorCode === "UNKNOWN_ID" || result.errorCode === "REVOKED_OR_INACTIVE") && studentIdHint) {
+              studentIdHint.textContent = "Not in directory — enter full name manually";
+            }
+          })
+          .catch(() => undefined);
+      } else {
+        directoryAbort?.abort();
+        if (studentIdHint && !/^\d{9,}$/.test(studentId.value)) studentIdHint.textContent = "8 digits";
+      }
     }
     update();
   });
