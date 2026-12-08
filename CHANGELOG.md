@@ -27,7 +27,7 @@ A concise index of what changed in each product version/revision and accepted sp
 
 ## Unreleased — documentation and governance
 
-- **2026-12-06 · LH-RELEASE-METADATA:** Reconcile PR #97 and #98 release records and restore V1.16.18 metadata with its own shipped notes; require metadata consistency in protected readiness. No new feature or data changes. Candidate CI and corrected live metadata remain pending.
+- **2026-12-06 · LH-RELEASE-METADATA:** Reconcile PR #97 and #98 release records and restore V1.16.18 metadata with its own shipped notes; require metadata consistency in protected readiness. Removed the stale `V1.16.15` literal pin in `tests/admin-control.test.ts`, added `staff/catalogue.html` to release-metadata runtime inputs, and resolved new-branch push zero-SHA bases via `merge-base`. No new feature or data changes. Candidate CI and corrected live metadata remain pending.
 
 - **2026-12-05 · LH-GOV-001 hosted qualification repairs.** Item and Lending sheets finish their previous close before a new sheet opens, even when the browser delivers the close event later. The regression tests cover the new picture controls, heading and address. The reviewed landing snapshots allow up to 64 individual differing pixels per image after the hosted runner showed 48–59. Readiness keeps the actual and diff images available when a visual check fails. See the [adoption evidence](docs/evidence/LH-GOV-001.md).
 

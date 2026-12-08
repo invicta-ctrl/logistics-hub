@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { validateMetadata } from './check-release-metadata.mjs';
+import { validateMetadata, resolveCiBase } from './check-release-metadata.mjs';
 const sha='a'.repeat(40);
 const fixture=()=>{
   const metadata={version:'V1.16.18',sourceCommit:sha,record:'docs/road-to-v2/releases/v1.16.18.md',changes:['First shipped improvement.','Second shipped improvement.']};
@@ -16,3 +16,10 @@ test('runtime source drift fails',()=>{const f=fixture();f.sourceChanges=['src/p
 test('runtime change cannot keep same version',()=>{const f=fixture();f.previous={...f.metadata};f.eventChanges=['public/icon.svg'];assert.throws(()=>validateMetadata(f),/newer/);});
 test('metadata catch-up and documentation changes pass',()=>{const f=fixture();f.previous={...f.metadata,version:'V1.16.15'};f.eventChanges=['CHANGELOG.md','product-release.json'];validateMetadata(f);});
 test('rewriting a published version fails',()=>{const f=fixture();f.previous={...f.metadata,sourceCommit:'b'.repeat(40)};assert.throws(()=>validateMetadata(f),/rewritten/);});
+test('catalogue HTML entry counts as runtime input',()=>{const drift=fixture();drift.sourceChanges=['staff/catalogue.html'];assert.throws(()=>validateMetadata(drift),/runtime/);const unbumped=fixture();unbumped.previous={...unbumped.metadata};unbumped.eventChanges=['staff/catalogue.html'];assert.throws(()=>validateMetadata(unbumped),/newer/);});
+test('resolveCiBase handles normal push, zero-SHA new-branch push, and missing base',()=>{
+  const base='b'.repeat(40), head='c'.repeat(40), zero='0'.repeat(40);
+  assert.equal(resolveCiBase({event:'push',payload:{before:base},head,gitExec:()=>{throw new Error('unexpected');}}),base);
+  assert.equal(resolveCiBase({event:'push',payload:{before:zero,repository:{default_branch:'main'}},head,gitExec:(args)=>args[0]==='merge-base'&&args[1]==='origin/main'?base:''}),base);
+  assert.equal(resolveCiBase({event:'push',payload:{before:zero,repository:{default_branch:'main'}},head,gitExec:()=>{throw new Error('missing');}}),null);
+});

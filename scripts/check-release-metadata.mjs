@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 
 const VERSION = /^V(0|[1-9]\d*)\.(0|[1-9]\d*)(?:\.(0|[1-9]\d*))?$/;
 const SHA = /^[a-f0-9]{40}$/;
-const runtime = ['src/', 'public/', 'migrations/', 'index.html', 'package.json', 'package-lock.json', 'vite.config.ts', 'wrangler.jsonc', 'tsconfig.json', 'tsconfig.worker.json', 'tsconfig.sw.json'];
+const runtime = ['src/', 'public/', 'migrations/', 'index.html', 'staff/catalogue.html', 'package.json', 'package-lock.json', 'vite.config.ts', 'wrangler.jsonc', 'tsconfig.json', 'tsconfig.worker.json', 'tsconfig.sw.json'];
 export const affectsRuntime = paths => paths.some(p => runtime.some(r => r.endsWith('/') ? p.startsWith(r) : p === r));
 const fail = message => { throw new Error(message); };
 const versionParts = v => v.slice(1).split('.').map(Number);
@@ -52,6 +52,26 @@ function git(args){
   return r.stdout.trim();
 }
 const diff=(a,b)=>git(['diff','--name-only','--no-renames',a,b,'--']).split('\n').filter(Boolean);
+export function resolveCiBase({ event, payload, head, gitExec = git }) {
+  if(event==='pull_request')return payload?.pull_request?.base?.sha??null;
+  if(event==='merge_group')return payload?.merge_group?.base_sha??null;
+  if(event==='push'){
+    const before=payload?.before??'';
+    if(SHA.test(before)&&!/^0+$/.test(before))return before;
+    if(/^0+$/.test(before)){
+      const defaultBranch=payload?.repository?.default_branch||'main';
+      for(const ref of ['origin/'+defaultBranch,defaultBranch]){
+        try{
+          const candidate=gitExec(['merge-base',ref,head]);
+          if(SHA.test(candidate)&&!/^0+$/.test(candidate))return candidate;
+        }catch{ /* try next ref */ }
+      }
+    }
+    return null;
+  }
+  if(event==='workflow_dispatch')return gitExec(['rev-parse','HEAD^']);
+  return null;
+}
 function main(){
   const metadata=JSON.parse(readFileSync('product-release.json','utf8'));
   if(!VERSION.test(metadata.version)||!SHA.test(metadata.sourceCommit)||metadata.record!=='docs/road-to-v2/releases/'+metadata.version.toLowerCase()+'.md')fail('Invalid release identity');
@@ -61,7 +81,7 @@ function main(){
   if(process.argv[2]==='--ci'){
     const ev=JSON.parse(readFileSync(process.env.GITHUB_EVENT_PATH,'utf8'));
     const event=process.env.GITHUB_EVENT_NAME;
-    const base=event==='pull_request'?ev.pull_request.base.sha:event==='merge_group'?ev.merge_group.base_sha:event==='push'?ev.before:event==='workflow_dispatch'?git(['rev-parse','HEAD^']):null;
+    const base=resolveCiBase({event,payload:ev,head});
     if(!SHA.test(base??'')||/^0+$/.test(base))fail('Missing CI comparison base');
     previous=JSON.parse(git(['show',base+':product-release.json']));
     eventChanges=diff(base,head);
