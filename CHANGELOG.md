@@ -37,6 +37,8 @@ A concise index of what changed in each product version/revision and accepted sp
 
 ## Unreleased — documentation and governance
 
+- **2026-12-09 · LH-AI-EVAL-HARNESS:** Add synthetic English/Taglish AI evaluation harness (`scripts/ai-eval-harness.mjs`) and adversarial prompt-injection, PII-isolation, cross-role denial, budget, breaker, and AI-off parity test suite (`tests/ai-assist-adversarial.test.ts`, Issue #102).
+
 - **2026-12-09 · LH-OPS-R2-MANIFEST:** Add `scripts/ops/r2-manifest.mjs` and `scripts/ops/production-release.mjs verify-backup` for deterministic R2 object manifest normalization, RSA-wrapped sealing, and in-memory encrypted D1+R2 backup bundle verification (`tests/ops-r2-manifest.test.ts`, Issue #99).
 
 - **2026-12-08 · LH-ISSUES-RESOLUTION:** Complete qualification, reconciliation, and pre-synchronization contracts for Issues #88, #92, #99, #100, #101, and #102 (`docs/specs/LH-STUDENT-01.md`, `scripts/student-directory-contract.mjs`, `tests/student-directory-qualification.test.ts`, `docs/evidence/{LH-PERF-OBS-01,V2-RELEASE-QUALIFICATION,LH-UI-88-RECONCILIATION}.md`, `docs/road-to-v3/11_RELEASE_MAP_RECONCILIATION_AND_ACCEPTANCE.md`, and `docs/specs/proposed/LH-AI-ASSIST-CONTRACT.md`).
