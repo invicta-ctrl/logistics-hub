@@ -6,3 +6,5 @@ Record exact commit, accepted specification, commands and pass/fail/unrun outcom
 - [LH-PERF-OBS-01.md](LH-PERF-OBS-01.md) — Issue #92 live 7-day Cloudflare telemetry and synthetic scale benchmarks.
 - [V2-RELEASE-QUALIFICATION.md](V2-RELEASE-QUALIFICATION.md) — Issue #99 V2 release qualification packet and isolated restore rehearsal.
 - [LH-UI-88-RECONCILIATION.md](LH-UI-88-RECONCILIATION.md) — Issue #88 visual refresh slice reconciliation and browser verification.
+- [RTV3-01-F1.md](RTV3-01-F1.md) — Issue #101 `RTV3-01-F1` Final V2 reconciliation packet (`0` open P0s).
+- [RTV3-01-F5-ROUTE-INVENTORY.md](RTV3-01-F5-ROUTE-INVENTORY.md) — Issue #101 `RTV3-01-F5` route inventory, `1×`/`10×`/`100×` scale profiles, and browser matrix.

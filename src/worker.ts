@@ -2,7 +2,7 @@ import { offerReview, reviewProposals, decideKnowledge } from "./ai-review";
 import { EXPORT_ROWS, activityCsv, activityEtag, activityPage, activityProbe, activityTag, exportName, parseActivityQuery, readActivityEtag } from "./activity";
 import { type Account, accessOf, changeOwnPassword, clearThrottle, createAccount, hubAccess, isAdmin, listAccounts, recoverOwner, recoveryStatus, resetPassword, revokeAccountSessions, revokeRecoveryKey, rotateRecoveryKey, securityActivity, sweepStale, throttled, updateAccount, updateSelf } from "./accounts";
 import { json, sizes } from "./http";
-import { costLine, measuredD1, measuredR2, serverTiming, startCost } from "./measure";
+import { classifyError, costLine, measuredD1, measuredR2, newRequestId, serverTiming, startCost } from "./measure";
 import { type AiRunner, MAX_PHOTO_BYTES, assistStatus, keepBoth, photoName, recheckCapturedPhoto, recheckWaiting, setAssist } from "./ambient-assist";
 import { attention, attentionSummary, reviewIdentity, reviewReturn, selfServiceToCheck } from "./attention";
 import { auditDetail, auditReview, auditState, finishAudit, itemFreshness, observe, resolveObservation, startAudit, updateAudit } from "./audits";
@@ -121,7 +121,7 @@ const PASSWORD_CHANGE_ALLOWED = new Set(["/api/staff/session", "/api/staff/me/pa
 const OWN_ACCOUNT_PATHS = new Set(["/api/staff/session", "/api/staff/me", "/api/staff/me/password", "/api/staff/me/sessions/revoke"]);
 let dummyHash: Promise<string> | undefined;
 
-function secureHeaders(response: Response, url: URL): Response {
+function secureHeaders(response: Response, url: URL, requestId?: string): Response {
   const headers = new Headers(response.headers);
   headers.set("X-Content-Type-Options", "nosniff");
   headers.set("Referrer-Policy", "strict-origin-when-cross-origin");
@@ -131,6 +131,7 @@ function secureHeaders(response: Response, url: URL): Response {
   headers.set("Content-Security-Policy", "default-src 'self'; style-src 'self'; font-src 'self'; script-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'");
   if (url.protocol === "https:") headers.set("Strict-Transport-Security", "max-age=31536000; includeSubDomains");
   if (url.pathname.startsWith("/staff") || url.pathname.startsWith("/api/")) headers.set("X-Robots-Tag", "noindex, nofollow");
+  if (requestId && url.pathname.startsWith("/api/")) headers.set("X-Request-Id", requestId);
   return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
 }
 
@@ -703,7 +704,7 @@ async function recovery(request: Request, env: Env, url: URL): Promise<Response>
   return json(await recoverOwner(env.DB, await request.json().catch(() => null)));
 }
 
-async function route(request: Request, env: Env, url: URL, ctx?: ExecutionContext): Promise<Response> {
+async function route(request: Request, env: Env, url: URL, ctx?: ExecutionContext, requestId?: string): Promise<Response> {
   const path = url.pathname;
   if (path === "/api/public/catalog") {
     // It says whether Self-Service is open (V1.16.8), so an item's sheet on the Lending Hub can offer to record it there.
@@ -735,7 +736,7 @@ async function route(request: Request, env: Env, url: URL, ctx?: ExecutionContex
   if (path === "/api/self-service/decisions") {
     return request.method === "GET" ? json(await reviewDecisions(env.DB, url.searchParams.get("ids"))) : json({ error: "Method not allowed." }, 405, { allow: "GET" });
   }
-  if (path.startsWith("/api/staff/")) return measuredStaffApi(request, env, url, ctx);
+  if (path.startsWith("/api/staff/")) return measuredStaffApi(request, env, url, ctx, requestId);
   if (path.startsWith("/api/")) return json({ error: "Not found." }, 404);
   // Items lived at /staff/inventory until V1.1; keep saved links and bookmarks working.
   // The build's record is for Administration's System page, read inside the Worker; the public has no use for it.
@@ -766,18 +767,21 @@ const routeOf = (path: string, status: number) => status === 401 ? "signed-out" 
  * carries `Server-Timing`, and every write and every read that sent a body logs one structured line. An expected refusal is answered
  * here, so it is measured and logged like any answer; anything else fails as before.
  */
-async function measuredStaffApi(request: Request, env: Env, url: URL, ctx?: ExecutionContext): Promise<Response> {
+async function measuredStaffApi(request: Request, env: Env, url: URL, ctx?: ExecutionContext, requestId?: string): Promise<Response> {
   const cost = startCost();
   const bucket = (binding: R2Bucket | undefined) => (binding ? measuredR2(binding, cost) : binding) as R2Bucket;
   const measured: Env = { ...env, DB: measuredD1(env.DB, cost), CATALOG_MEDIA: bucket(env.CATALOG_MEDIA), EVIDENCE: bucket(env.EVIDENCE), STAFF_IDS: bucket(env.STAFF_IDS) };
   let response: Response;
+  let caught: unknown = null;
   try {
     response = await staffApi(request, measured, url, ctx);
   } catch (error) {
     if (!(error instanceof InputError)) throw error;
+    caught = error;
     response = json({ error: error.message }, error.status);
   }
-  const line = costLine(routeOf(url.pathname, response.status), request.method, response.status, sizes.get(response) ?? null, cost);
+  const errorClass = response.status >= 400 ? classifyError(caught, response.status) : null;
+  const line = costLine(routeOf(url.pathname, response.status), request.method, response.status, sizes.get(response) ?? null, cost, { requestId, errorClass });
   if (line) console.log(line);
   const headers = new Headers(response.headers);
   headers.set("Server-Timing", serverTiming(cost));
@@ -801,12 +805,13 @@ function assetCaching(response: Response, path: string): Response {
 export default {
   async fetch(request: Request, env: Env, ctx?: ExecutionContext): Promise<Response> {
     const url = new URL(request.url);
+    const requestId = newRequestId();
     try {
-      return secureHeaders(await route(request, env, url, ctx), url);
+      return secureHeaders(await route(request, env, url, ctx, requestId), url, requestId);
     } catch (error) {
-      if (error instanceof InputError) return secureHeaders(json({ error: error.message }, error.status), url);
-      console.error("request_failed", { path: url.pathname, message: error instanceof Error ? error.message : "unknown" });
-      return secureHeaders(json({ error: "The service is temporarily unavailable." }, 500), url);
+      if (error instanceof InputError) return secureHeaders(json({ error: error.message }, error.status), url, requestId);
+      console.error("request_failed", { requestId, path: routeOf(url.pathname, 500), errorClass: classifyError(error) });
+      return secureHeaders(json({ error: "The service is temporarily unavailable.", requestId }, 500), url, requestId);
     }
   },
   async scheduled(_controller: ScheduledController, env: Env): Promise<void> {
