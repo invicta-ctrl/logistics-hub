@@ -2,6 +2,15 @@
 
 A concise index of what changed in each product version/revision and accepted specification amendment. It complements, but does not replace, the authoritative accepted specifications, `docs/PRODUCT_VERSION_GOVERNANCE.md`, and detailed per-version release records. Entries here never independently prove a release was deployed.
 
+## V1.16.20 — S3 and S5 visual polish
+
+[Release record](docs/road-to-v2/releases/v1.16.20.md) · V1.16.20 candidate; pending hosted CI qualification and main integration.
+
+### What's new
+
+- Kits, Locations, and Self-Service review align phone row and card stacking at 760 px with IBM Plex Sans staff stat figures.
+- Tinted warning and review cards in Kits, Self-Service review, and Administration System use neutral hairline borders without colored edges.
+
 ## V1.16.19 — Recovery, Inventory status priority, and Activity descriptions
 
 [Release record](docs/road-to-v2/releases/v1.16.19.md) · V1.16.19 candidate; pending hosted CI qualification and main integration.

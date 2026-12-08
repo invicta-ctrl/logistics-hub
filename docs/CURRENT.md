@@ -12,7 +12,7 @@ Visual baseline if applicable: Preserves `governance-visual.spec.ts` landing sna
 Acceptance and verification: `npm run lint`, `npm run build`, Playwright UI/a11y/visual suites (`92/92`), `npm run verify:privacy`, `node scripts/check-governance.mjs`, `node scripts/check-docs.mjs`, `node scripts/check-release-metadata.mjs`, and hosted CI.
 Results / evidence / unrun checks: Local lint, build, and `92/92` Playwright browser tests passed; hosted CI pending.
 Next exact action and stop condition: Finalize `V1.16.20` metadata commit, push PR, wait for hosted CI green, `--merge` to `main`, and record code receipt on Issue #88.
-Release status: V1.16.20 candidate (`slice/lh-ui-88-s3-s5-polish`).
+Release status: V1.16.20 (`2367752d0af2a86bb90381777889b322b33e7a77`, candidate on `slice/lh-ui-88-s3-s5-polish`). See [V1.16.20](road-to-v2/releases/v1.16.20.md).
 
 - Reviewed unchanged: ARCHITECTURE.md — CSS-only visual polish in S3/S5; Worker routes, D1 schema, and R2 contracts are unchanged.
-- Reviewed unchanged: README.md — setup, test commands, and deployment workflow remain accurate after `V1.16.20` S3/S5 visual polish.
+- Reviewed unchanged: README.md — setup, test commands, and deployment workflow remain accurate for V1.16.20 (`2367752d0af2a86bb90381777889b322b33e7a77`) S3/S5 visual polish.
