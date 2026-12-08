@@ -12,7 +12,7 @@ const plain = { ...base, id: "ITM-0463", name: "8-Digit Calculator", itemType: "
 async function items(page: Page, width: number) {
   await page.route("**/api/staff/session", (route) => route.fulfill({ json: { authenticated: true, id: "ACC-1", username: "owner.one", displayName: "Owner One", role: "OWNER", access: "OWNER", hub: true, mustChangePassword: false, recovery: null, selfServiceReviews: 0, selfServiceClosed: false, directory: null } }));
   await page.route("**/api/staff/inventory", (route) => route.fulfill({ headers: { etag: '"r1"' }, json: { revision: 1, items: [review, out, plain], categories: ["OFFICE SUPPLIES"], locations: [], units: ["piece"] } }));
-  await page.route("**/api/staff/items/ITM-0463", (route) => route.fulfill({ json: { item: { ...plain, notes: null, listingGaps: ["a photo"], photoCleanup: { cleanable: false, canEnable: false, cleanupReason: "" }, location: null, legacyReportedAvailable: null,
+  for (const item of [plain, out]) await page.route("**/api/staff/items/" + item.id, (route) => route.fulfill({ json: { item: { ...item, notes: null, listingGaps: ["a photo"], photoCleanup: { cleanable: false, canEnable: false, cleanupReason: "" }, location: null, legacyReportedAvailable: null,
     migratedOnHand: 0, migrationDelta: null, legacySourceSheet: null, legacySourceRow: null, verificationNote: null, importedFrom: null, photo: null }, movements: [], loans: [], openUnits: [], reports: [], events: [], usesRecorded: 0, unitsEmptied: 0 } }));
   await page.setViewportSize({ width, height: 844 });
   await page.goto("/staff/items");
@@ -31,8 +31,8 @@ for (const width of [320, 375, 430]) {
     await expect(row.locator(".col-status")).toContainText("Needs details check");
     // "Unclassified" yields a tie to the details check, because the sub-line already names the type.
     await expect(page.locator("tr[data-key=ITM-0107] .col-status .tag.is-primary")).toHaveText("Needs details check");
-    // An item with one status shows no "+N".
-    await expect(page.locator("tr[data-key=ITM-0463] .tags__more")).toHaveCount(0);
+    // An item with no statuses has no badge group.
+    await expect(page.locator("tr[data-key=ITM-0463] .col-status .tags")).toHaveCount(0);
     for (const key of ["ITM-0107", "ITM-0042"]) {
       const r = page.locator(`tr[data-key=${key}]`);
       const rowBox = (await r.boundingBox())!;
@@ -74,4 +74,18 @@ test("reduced motion: a pressed row's tint is immediate and nothing on Items tra
   await items(page, 375);
   const transition = await page.locator("tr[data-key=ITM-0107]").evaluate((row) => getComputedStyle(row).transitionProperty);
   expect(transition).not.toContain("transform");
+});
+
+test("phone item sheet renders all statuses without compact row markup", async ({ page }) => {
+  await items(page, 390);
+  const row = page.locator("tr[data-key=ITM-0042]");
+  await expect(row.locator(".tags__more")).toHaveAttribute("aria-hidden", "true");
+  const statusText = await row.locator(".col-status").ariaSnapshot();
+  expect(statusText).toContain("Needs details check");
+  expect(statusText).toContain("Out of stock");
+  expect(statusText).not.toContain("+1");
+  await row.locator(".row-link").click();
+  const tags = page.locator("#sheet .tags");
+  await expect(tags.locator(".tag:visible")).toHaveText(["Needs details check", "Out of stock"]);
+  await expect(tags.locator(".is-primary, .tags__more")).toHaveCount(0);
 });

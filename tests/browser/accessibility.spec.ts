@@ -314,6 +314,33 @@ test.describe("Administration", () => {
     await expect(page.locator(".product-version strong")).toHaveText("V1.15");
   });
 
+  test("System health refresh preserves keyboard focus without stealing it", async ({ page }) => {
+    let requests = 0;
+    let finish!: () => void;
+    const delay = new Promise<void>((resolve) => { finish = resolve; });
+    await page.route("**/api/staff/admin/system", async (route) => {
+      const n = ++requests;
+      if (n === 2) return route.fulfill({ status: 503, json: { error: "Sample interruption" } });
+      if (n === 4) await delay;
+      return route.fulfill(json(status));
+    });
+    await page.goto("/staff/admin");
+    const check = page.getByRole("button", { name: "Check again", exact: true });
+    await check.press("Enter");
+    const retry = page.getByRole("button", { name: "Try again", exact: true });
+    await expect(retry).toBeFocused();
+    await retry.press("Enter");
+    await expect(check).toBeFocused();
+    try {
+      await check.press("Enter");
+      const link = page.getByRole("link", { name: "Self-Service", exact: true }).first();
+      await link.focus();
+      finish();
+      await expect(page.locator("#system")).toHaveAttribute("aria-busy", "false");
+      await expect(link).toBeFocused();
+    } finally { finish(); }
+  });
+
   test("a changed knowledge proposal refreshes the existing list after a refused decision", async ({ page }) => {
     let reads = 0;
     const proposal = { id: `KP-${"a".repeat(64)}`, observed: "staplr", target: { name: "Stapler", category: "TOOLS", unit: "piece", behaviour: "BORROW" }, support: 3, actors: 2, conflicts: 0, decision: null, knowledgeVersion: 2 };

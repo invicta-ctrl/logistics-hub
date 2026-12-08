@@ -375,23 +375,39 @@ export function lending(): void {
     status: () => document.querySelector("#live-status"),
     onData: (data) => {
       const first = !catalog;
+      const retryFocused = first && results.querySelector("#retry") === document.activeElement;
       before = new Map(catalog?.items.map((item) => [item.id, item.available]) ?? []);
       for (const item of data.items) if (before.has(item.id) && before.get(item.id) !== item.available) changed.add(item.id);
       if (category && !data.categories.includes(category)) category = "";
       catalog = data;
       render(first ? "filter" : "data");
       // A link with ?item= opens its sheet once the catalog is here; an open sheet follows each poll (count, Self-Service, unlisted).
-      if (first) fromAddress();
-      else if (dialog.open) drawSheet();
+      if (first) {
+        fromAddress();
+        if (retryFocused && !dialog.open) search.focus();
+      } else if (dialog.open) drawSheet();
     },
     onError: () => {
-      if (catalog) return;
+      if (catalog || results.querySelector("#retry")) return;
       results.removeAttribute("aria-busy");
       chips.removeAttribute("aria-busy");
       chips.hidden = true;
       mount(chips, html``);
       mount(results, emptyState("We couldn't load the Lending Hub", "Check your connection. We'll keep retrying automatically.", html`<button class="button button--secondary" type="button" id="retry">Try again now</button>`, "error"));
-      document.querySelector("#retry")?.addEventListener("click", () => void poll.refresh());
+      const retry = results.querySelector<HTMLButtonElement>("#retry")!;
+      retry.addEventListener("click", async () => {
+        if (retry.getAttribute("aria-disabled") === "true") return;
+        retry.setAttribute("aria-disabled", "true");
+        retry.textContent = "Trying again…";
+        try {
+          await poll.refresh();
+        } finally {
+          if (retry.isConnected) {
+            retry.removeAttribute("aria-disabled");
+            retry.textContent = "Try again now";
+          }
+        }
+      });
     }
   });
 }

@@ -128,6 +128,8 @@ export async function systemStatus(): Promise<void> {
   const target = document.querySelector<HTMLElement>("#system")!;
   let active = true;
   let request = 0;
+  const refreshHadFocus = () => target.contains(document.activeElement) &&
+    document.activeElement?.matches("#check-again, [data-check-again]");
   onLeave(() => { active = false; });
   async function check(): Promise<void> {
     if (!active) return;
@@ -136,8 +138,11 @@ export async function systemStatus(): Promise<void> {
     try {
       const status = await api<Status>("/api/staff/admin/system");
       if (!active || current !== request) return;
+      const restoreFocus = refreshHadFocus();
       mount(target, render(status, session!.role === "OWNER"));
-      document.querySelector("#check-again")!.addEventListener("click", () => { void check(); });
+      const refresh = target.querySelector<HTMLButtonElement>("#check-again")!;
+      refresh.addEventListener("click", () => { void check(); });
+      if (restoreFocus) refresh.focus();
       target.querySelectorAll("[data-check-again]").forEach((button) => button.addEventListener("click", () => { void check(); }));
       for (const key of ["assist", "cleanup"] as const) {
         document.querySelector<HTMLButtonElement>(`#${key}-toggle`)?.addEventListener("click", async (event) => {
@@ -160,8 +165,11 @@ export async function systemStatus(): Promise<void> {
     } catch (error) {
       if (!active || current !== request) return;
       // Navigation and every other page stay available; only this report is missing.
+      const restoreFocus = refreshHadFocus();
       mount(target, emptyState("System status could not be loaded", failure(error), html`<button type="button" class="button button--secondary" id="check-again">Try again</button>`, "error", 3));
-      document.querySelector("#check-again")!.addEventListener("click", () => { void check(); });
+      const refresh = target.querySelector<HTMLButtonElement>("#check-again")!;
+      refresh.addEventListener("click", () => { void check(); });
+      if (restoreFocus) refresh.focus();
     }
     if (active && current === request) target.setAttribute("aria-busy", "false");
   }

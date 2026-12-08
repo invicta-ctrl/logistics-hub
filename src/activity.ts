@@ -383,6 +383,13 @@ function toEvent(row: Row): ActivityEvent {
     ITEM_PHOTO_ADDED: () => `${actor} added a photo to ${item}.`,
     ITEM_PHOTO_REPLACED: () => `${actor} replaced the photo of ${item}.`,
     ITEM_PHOTO_REMOVED: () => `${actor} removed the photo of ${item}.`,
+    ITEM_CUTOUT_ADDED: () => `${actor} removed the background from a photo of ${item}.`,
+    ITEM_CUTOUT_REMOVED: () => `${actor} removed the background-removed photo of ${item}.`,
+    POSSIBLE_DUPLICATE_KEPT: () => `${actor} kept ${item} as a separate item rather than merging it with a possible duplicate.`,
+    AI_REVIEW_OFFERED: () => `${actor} requested a catalog suggestion.`,
+    AI_REVIEW_RESOLVED: () => `${actor} completed a catalog suggestion check${details.outcome === "ANSWER" ? " with a suggestion" : details.outcome === "ABSTAIN" ? " without a suggestion" : details.outcome === "UNAVAILABLE" ? ": the suggestion service was unavailable" : ""}.`,
+    AI_REVIEW_FEEDBACK: () => details.decision === "KEEP" ? `${actor} kept a catalog suggestion.` : details.decision === "REJECT" ? `${actor} rejected a catalog suggestion.` : details.decision === "CORRECT" ? `${actor} corrected a catalog suggestion.` : `${actor} recorded catalog suggestion feedback.`,
+    AI_KNOWLEDGE_DECIDED: () => details.decision === "APPROVE" ? `${actor} approved a catalog knowledge proposal for code review.` : details.decision === "REJECT" ? `${actor} rejected a catalog knowledge proposal.` : `${actor} recorded a catalog knowledge decision.`,
     ITEM_LINKED: () => `${actor} linked ${item}: ${linkWords} ${other}.`,
     ITEM_UNLINKED: () => `${actor} removed the link ${item}: ${linkWords} ${other}.`,
     ITEM_VISUAL_CHANGED: () => `${actor} selected ${((details.visualType as { to?: string } | undefined)?.to === "PHOTO") ? "a real photo" : "a system icon"} for ${item}.`,
@@ -398,7 +405,8 @@ function toEvent(row: Row): ActivityEvent {
   const phone = () => type === "PHONE_USE"
     ? `A phone use of ${item} was ${held ? "held for staff" : "recorded"}${reason ? `: ${reason}` : "; stock did not change"}.`
     : `A phone ${type.slice(6).toLowerCase()} of ${amount}${item}${outcome} was ${held ? "held for staff" : "recorded"}${reason ? `: ${reason}` : ""}.`;
-  const summary = `${(type.startsWith("PHONE_") ? phone() : sentence[type]?.()) ?? `${ACTIVITY_TITLES[type] ?? "Change"}${account} by ${actor}.`}${row.status === "SUPERSEDED" ? " It did not change stock: a later count already covers it." : ""}`;
+  const fallbackTitle = Object.hasOwn(ACTIVITY_TITLES, type) ? ACTIVITY_TITLES[type]! : /^[A-Z][A-Z0-9_]{1,79}$/.test(type) ? `Unrecognized activity (${type})` : "Unrecognized activity";
+  const summary = `${(type.startsWith("PHONE_") ? phone() : Object.hasOwn(sentence, type) ? sentence[type]!() : undefined) ?? `${fallbackTitle}${account} by ${actor}.`}${row.status === "SUPERSEDED" ? " It did not change stock: a later count already covers it." : ""}`;
   const loan = typeof row.corr === "string" && /^LN-[A-Za-z0-9-]{1,60}$/.test(row.corr) ? row.corr : null;
   const known = row.k !== SENTINEL;
   return {

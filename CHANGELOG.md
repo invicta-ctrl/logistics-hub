@@ -27,6 +27,8 @@ A concise index of what changed in each product version/revision and accepted sp
 
 ## Unreleased — documentation and governance
 
+- **2026-12-08 · LH-RECOVERY-AND-ACTIVITY:** Integrate Activity catalog descriptions, Inventory status priority separation, and retry/keyboard focus recovery across Lending Hub, Home Insights, Loans, Self-Service, and System Status (salvaged from `public-lending-recovery` onto post-PR #105 `main`, preserving PR #98 Staff Home).
+
 - **2026-12-08 · LH-CI-SPEEDUP:** Accelerate GitHub Actions CI/CD by eliminating duplicate `slice/**` push runs, adding npm and Playwright Chromium caching with build artifact reuse (`E2E_SKIP_BUILD=1`), splitting `quality.yml` into fail-fast `preflight` + parallel/sharded E2E + fail-closed `release-readiness.mjs --finalize`, sharding `worker-e2e` across 2 isolated Worker instances (with distinct `--inspector-port`, per-shard Wrangler config dirs, and staggered startup), and keeping shallow checkouts outside `preflight`.
 
 - **2026-12-06 · LH-RELEASE-METADATA:** Reconcile PR #97 and #98 release records and restore V1.16.18 metadata with its own shipped notes; require metadata consistency in protected readiness. Removed the stale `V1.16.15` literal pin in `tests/admin-control.test.ts`, added `staff/catalogue.html` to release-metadata runtime inputs, and resolved new-branch push zero-SHA bases via `merge-base`. No new feature or data changes. Candidate CI and corrected live metadata remain pending.
