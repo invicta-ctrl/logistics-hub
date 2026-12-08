@@ -1,9 +1,9 @@
 {
-  "version": "V1.16.20",
-  "sourceCommit": "2367752d0af2a86bb90381777889b322b33e7a77",
-  "record": "docs/road-to-v2/releases/v1.16.20.md",
+  "version": "V1.16.21",
+  "sourceCommit": "5013c2fe11ca69ed465e1a70c4c465e2467a3662",
+  "record": "docs/road-to-v2/releases/v1.16.21.md",
   "changes": [
-    "Kits, Locations, and Self-Service review align phone row and card stacking at 760 px and use plain sans-serif staff stat figures.",
-    "Tinted warning and review cards in Kits, Self-Service review, and Administration System use neutral hairline borders without colored edges."
+    "Staff lending looks up an exact 8-digit student ID against the synced directory and keeps manual entry available.",
+    "System status shows student directory readiness and sync controls while degrading gracefully before migration."
   ]
 }

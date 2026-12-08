@@ -2,6 +2,15 @@
 
 A concise index of what changed in each product version/revision and accepted specification amendment. It complements, but does not replace, the authoritative accepted specifications, `docs/PRODUCT_VERSION_GOVERNANCE.md`, and detailed per-version release records. Entries here never independently prove a release was deployed.
 
+## V1.16.21 — Synced student directory
+
+[Release record](docs/road-to-v2/releases/v1.16.21.md) · V1.16.21 candidate; pending hosted CI qualification and main integration.
+
+### What's new
+
+- Staff lending looks up an exact 8-digit student ID against the synced directory and keeps manual entry available.
+- System status shows student directory readiness and sync controls while degrading gracefully before migration.
+
 ## V1.16.20 — S3 and S5 visual polish
 
 [Release record](docs/road-to-v2/releases/v1.16.20.md) · V1.16.20 candidate; pending hosted CI qualification and main integration.

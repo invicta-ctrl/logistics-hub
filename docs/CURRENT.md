@@ -12,7 +12,7 @@ Visual baseline if applicable: Staff loan form exact-ID autofill and Admin Syste
 Acceptance and verification: `npx vitest run tests/student-directory.test.ts tests/student-directory-qualification.test.ts tests/admin-control.test.ts tests/verify-restore.test.ts tests/deploy-gate.test.ts`, `npm run lint`, `npm run build`, `npx playwright test tests/browser/student-directory.spec.ts`, `npm run verify:privacy`, `node scripts/check-governance.mjs`, `node scripts/check-docs.mjs`, `node scripts/check-release-metadata.mjs`, and hosted CI.
 Results / evidence / unrun checks: Local unit, build, lint, and browser verification passed; hosted CI pending.
 Next exact action and stop condition: Commit `V1.16.21` metadata, push PR, wait for hosted CI green, `--merge` to `main`, and record code receipt on Issue #100.
-Release status: V1.16.21 candidate (`slice/lh-student-01-impl`).
+Release status: V1.16.21 (`5013c2fe11ca69ed465e1a70c4c465e2467a3662`, candidate on `slice/lh-student-01-impl`). See [V1.16.21](road-to-v2/releases/v1.16.21.md).
 
-- Reviewed unchanged: QUALITY.md — verification gates and Cloud Operations safety policies remain accurate for `V1.16.21`.
-- Reviewed unchanged: README.md — setup, test commands, and deployment workflow remain accurate for `V1.16.21` (`LH-STUDENT-01`).
+- Reviewed unchanged: QUALITY.md — verification gates and Cloud Operations safety policies remain accurate for `V1.16.21` (`5013c2f`).
+- Reviewed unchanged: README.md — setup, test commands, and deployment workflow remain accurate for `V1.16.21` (`5013c2f`, `LH-STUDENT-01`).
