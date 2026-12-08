@@ -53,6 +53,17 @@ test("home leads with search, then a few items from each group, and the rest are
   await expect(page.locator(".ss-groups")).toBeVisible();
 });
 
+test("Self-Service Back restores keyboard focus to the home question", async ({ page }) => {
+  await serve(page, small);
+  await page.goto("/self-service");
+  await page.getByRole("link", { name: /^Borrow/ }).press("Enter");
+  await expect(page.getByRole("heading", { level: 1, name: "Equipment" })).toBeFocused();
+  await page.getByRole("button", { name: "Back" }).press("Enter");
+  await expect(page.getByRole("heading", { level: 1, name: "What do you need?" })).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(page.getByRole("searchbox", { name: "Search everything" })).toBeFocused();
+});
+
 test("a catalog of 600 items draws the same small home, and a group opens as a light list", async ({ page }) => {
   await serve(page, many);
   await page.goto("/self-service");

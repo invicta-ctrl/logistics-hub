@@ -1,12 +1,10 @@
 {
-  "version": "V1.16.18",
-  "sourceCommit": "83b4aea7f13107e296e568407bdcfe17b1aec969",
-  "record": "docs/road-to-v2/releases/v1.16.18.md",
+  "version": "V1.16.19",
+  "sourceCommit": "b35b2d2c16bbb48e3c6b134de07627cc8530e56e",
+  "record": "docs/road-to-v2/releases/v1.16.19.md",
   "changes": [
-    "Find equipment faster on phones with search-first browsing and icon-based borrowing guidance.",
-    "See clearer Lending Hub availability and more readable search filters and item names.",
-    "Staff Home separates shared team priorities from personal follow-ups and links to the team queue.",
-    "Sign-in and Self-Service improve accessible naming and header readability.",
-    "Public catalog reads are faster; offline preparation starts only when an installable app is opened."
+    "Activity and CSV exports describe catalog suggestions, photo background edits, and duplicate decisions clearly, and can filter by these event types.",
+    "Inventory status priority is separated from badge styling while preserving compact phone rows and full item-sheet status lists.",
+    "Lending Hub, Staff Home Insights, Loans, Self-Service, and System Status preserve keyboard focus and recovery controls during retries."
   ]
 }

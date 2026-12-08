@@ -312,7 +312,7 @@ function renderHome(): void {
   mount(screen, html`<div class="ss-home">
       <section class="ss-hero" aria-labelledby="ss-question">
         <div class="ss-band" aria-hidden="true"></div>
-        <h1 id="ss-question">What do you need?</h1>
+        <h1 id="ss-question" tabindex="-1">What do you need?</h1>
         <p class="ss-hero__hello">${greeting()}</p>
         <form class="ss-find" role="search" data-find>
           <label class="visually-hidden" for="ss-find">Search everything</label>

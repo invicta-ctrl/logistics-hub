@@ -153,10 +153,36 @@ export async function loansWorkspace(): Promise<void> {
   const poll = live<Overview>("/api/staff/loans", {
     interval: 15_000,
     status: () => document.querySelector("#live-status"),
-    onData: (next) => { data = next; render(); lendForm?.refresh(); },
+    onData: (next) => {
+      const retryFocused = !data && results.querySelector("#retry-loans") === document.activeElement && !focusLoan;
+      data = next;
+      render();
+      if (retryFocused) {
+        if (view === "people") document.querySelector<HTMLButtonElement>('#loan-views [data-view="people"]')?.focus();
+        else search.focus();
+      }
+      lendForm?.refresh();
+    },
     onError: (error) => {
       if (error.status === 401) expired();
-      else if (!data) { results.removeAttribute("aria-busy"); mount(results, emptyState("Loans could not be loaded", `${error.message} Retrying automatically.`, "", "error")); }
+      else if (!data && !results.querySelector("#retry-loans")) {
+        results.removeAttribute("aria-busy");
+        document.querySelector("#loans-summary")!.textContent = "Loans are unavailable.";
+        mount(results, emptyState("Loans could not be loaded", `${error.message} Retrying automatically.`, html`<button type="button" id="retry-loans" class="button button--secondary">Try again now</button>`, "error"));
+        const retry = results.querySelector<HTMLButtonElement>("#retry-loans")!;
+        retry.addEventListener("click", async () => {
+          if (retry.getAttribute("aria-disabled") === "true") return;
+          retry.setAttribute("aria-disabled", "true");
+          retry.textContent = "Trying again…";
+          try { await poll.refresh(); }
+          finally {
+            if (retry.isConnected) {
+              retry.removeAttribute("aria-disabled");
+              retry.textContent = "Try again now";
+            }
+          }
+        });
+      }
     }
   });
 

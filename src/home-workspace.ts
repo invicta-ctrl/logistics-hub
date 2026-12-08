@@ -148,18 +148,32 @@ function startInsights(path: string): void {
   const here = () => active && window.location.pathname.replace(/\/+$/, "") === path;
   let asked = false;
   const load = () => {
+    if (box.getAttribute("aria-busy") === "true") return;
     asked = true;
     box.setAttribute("aria-busy", "true");
-    mount(box, html`<div class="skeleton skeleton--text"></div><div class="skeleton skeleton--text"></div>`);
+    const retry = box.querySelector<HTMLButtonElement>("#home-insights-retry");
+    if (retry) {
+      retry.setAttribute("aria-disabled", "true");
+      retry.textContent = "Trying again…";
+    } else mount(box, html`<div class="skeleton skeleton--text"></div><div class="skeleton skeleton--text"></div>`);
     api<Insights>("/api/staff/home/insights", { priority: "low" } as RequestInit).then((data) => {
       if (!here()) return;
       document.querySelector("#home-insights-asof")!.textContent = `Updated ${formatDateTime(data.asOf)}`;
       box.removeAttribute("aria-busy");
+      const restoreFocus = retry === document.activeElement;
       mount(box, insightsMarkup(data));
+      if (restoreFocus && details.open) details.querySelector("summary")?.focus();
     }).catch((error) => {
       if (!here()) return;
       box.removeAttribute("aria-busy");
       if (error instanceof ApiError && error.status === 401) return expired();
+      if (retry) {
+        const message = box.querySelector(".home-failed p");
+        if (message) message.textContent = `Insights could not be loaded. ${failure(error)}`;
+        retry.removeAttribute("aria-disabled");
+        retry.textContent = "Try again";
+        return;
+      }
       mount(box, html`<div class="home-failed" role="status">${icon("alert")}<p>Insights could not be loaded. ${failure(error)}</p><button class="button button--secondary button--sm" type="button" id="home-insights-retry">Try again</button></div>`);
       document.querySelector("#home-insights-retry")?.addEventListener("click", load);
     });

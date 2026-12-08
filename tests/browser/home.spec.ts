@@ -200,8 +200,10 @@ test.describe("Home", () => {
     // What needs attention is untouched, and so is the navigation.
     await expect(page.locator(".home-reason h3").first()).toHaveText("Overdue loans");
     await page.route("**/api/staff/home/insights", (route) => { asked.insights += 1; return route.fulfill({ contentType: "application/json", body: JSON.stringify(INSIGHTS) }); });
-    await page.getByRole("button", { name: "Try again" }).click();
+    const retry = page.getByRole("button", { name: "Try again" });
+    await retry.press("Enter");
     await expect(page.getByRole("article", { name: "What equipment is borrowed most?" })).toBeVisible();
+    await expect(page.locator("#home-insights-box > summary")).toBeFocused();
     expect(asked.insights).toBe(2);
     await sections(page).getByRole("link", { name: /^Loans/ }).click();
     await expect(page).toHaveURL(/\/staff\/loans$/);

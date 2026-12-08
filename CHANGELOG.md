@@ -2,6 +2,16 @@
 
 A concise index of what changed in each product version/revision and accepted specification amendment. It complements, but does not replace, the authoritative accepted specifications, `docs/PRODUCT_VERSION_GOVERNANCE.md`, and detailed per-version release records. Entries here never independently prove a release was deployed.
 
+## V1.16.19 — Recovery, Inventory status priority, and Activity descriptions
+
+[Release record](docs/road-to-v2/releases/v1.16.19.md) · V1.16.19 candidate; pending hosted CI qualification and main integration.
+
+### What's new
+
+- Activity and CSV exports describe catalog suggestions, photo background edits, and duplicate decisions clearly, and can filter by these event types.
+- Inventory status priority is separated from badge styling while preserving compact phone rows and full item-sheet status lists.
+- Lending Hub, Staff Home Insights, Loans, Self-Service, and System Status preserve keyboard focus and recovery controls during retries.
+
 ## V1.16.18 — Mobile lending and staff workspace
 
 [Release record](docs/road-to-v2/releases/v1.16.18.md) · [PR #98](https://github.com/invicta-ctrl/logistics-hub/pull/98) · DEPLOYED_OWNER_CHECK_PENDING; metadata reconciliation pending qualification.
@@ -26,6 +36,8 @@ A concise index of what changed in each product version/revision and accepted sp
 - GitHub enforces governance, regression and release-readiness checks.
 
 ## Unreleased — documentation and governance
+
+- **2026-12-08 · LH-RECOVERY-AND-ACTIVITY:** Integrate Activity catalog descriptions, Inventory status priority separation, and retry/keyboard focus recovery across Lending Hub, Home Insights, Loans, Self-Service, and System Status (salvaged from `public-lending-recovery` onto post-PR #105 `main`, preserving PR #98 Staff Home).
 
 - **2026-12-08 · LH-CI-SPEEDUP:** Accelerate GitHub Actions CI/CD by eliminating duplicate `slice/**` push runs, adding npm and Playwright Chromium caching with build artifact reuse (`E2E_SKIP_BUILD=1`), splitting `quality.yml` into fail-fast `preflight` + parallel/sharded E2E + fail-closed `release-readiness.mjs --finalize`, sharding `worker-e2e` across 2 isolated Worker instances (with distinct `--inspector-port`, per-shard Wrangler config dirs, and staggered startup), and keeping shallow checkouts outside `preflight`.
 

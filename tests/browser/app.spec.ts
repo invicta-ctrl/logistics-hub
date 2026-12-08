@@ -100,6 +100,41 @@ test("Lending Hub groups by category, filters, and keeps filters in the URL", as
   await expect(page.getByText("Cork Board")).toBeVisible();
 });
 
+test("Lending Hub retry preserves keyboard focus on failure and returns to search on recovery", async ({ page }) => {
+  let requests = 0;
+  let releaseFailure!: () => void;
+  const failure = new Promise<void>((resolve) => { releaseFailure = resolve; });
+  await page.route("**/api/public/catalog", async (route) => {
+    requests += 1;
+    if (requests === 2) await failure;
+    if (requests <= 2) return route.fulfill({ status: 503, json: { error: "Temporarily unavailable" } });
+    return route.fulfill({ json: catalog });
+  });
+  await page.setViewportSize({ width: 390, height: 780 });
+  await page.goto("/lending?q=Folding");
+  const retry = page.getByRole("button", { name: "Try again now" });
+  await expect(retry).toBeVisible();
+  await retry.focus();
+  try {
+    await page.keyboard.press("Enter");
+    const busy = page.getByRole("button", { name: "Trying again…" });
+    await expect(busy).toBeFocused();
+    await expect(busy).toHaveAttribute("aria-disabled", "true");
+    await page.keyboard.press("Enter");
+    await expect.poll(() => requests).toBe(2);
+  } finally {
+    releaseFailure();
+  }
+  await expect(retry).toBeEnabled();
+  await expect(retry).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("button", { name: "Folding Table" })).toBeVisible();
+  const search = page.getByRole("searchbox", { name: "Search the Lending Hub" });
+  await expect(search).toHaveValue("Folding");
+  await expect(search).toBeFocused();
+  expect(requests).toBe(3);
+});
+
 test("a Lending Hub row opens the item's sheet, which says how to borrow it and hands off to Self-Service while open (V1.16.8)", async ({ page }) => {
   let selfService: string | undefined = "open";
   await page.route("**/api/public/catalog", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify({ ...catalog, ...(selfService ? { selfService } : {}) }) }));
@@ -229,6 +264,22 @@ test("staff sign-in validates fields and can reveal the password", async ({ page
   await page.getByLabel("Password", { exact: true }).fill("secret-value");
   await page.getByRole("button", { name: "Show password" }).click();
   await expect(page.getByLabel("Password", { exact: true })).toHaveAttribute("type", "text");
+});
+
+test("Loans can retry an initial error without losing search or keyboard focus", async ({ page }) => {
+  await page.route("**/api/staff/session", (route) => route.fulfill({ json: { authenticated: true, id: "ACC-1", username: "staff.one", displayName: "Staff One", role: "STAFF", mustChangePassword: false, recovery: null, selfServiceReviews: 0 } }));
+  let requests = 0;
+  await page.route("**/api/staff/loans", (route) => ++requests === 1
+    ? route.fulfill({ status: 503, json: { error: "Sample interruption" } })
+    : route.fulfill({ json: { revision: 1, today: "2026-12-04", open: [], closed: [], borrowers: [], items: [], totals: [], known: [] } }));
+  await page.goto("/staff/loans?q=table");
+  await expect(page.locator("#loans-summary")).toHaveText("Loans are unavailable.");
+  await page.getByRole("button", { name: "Try again now" }).press("Enter");
+  await expect(page.getByRole("heading", { name: "No loans match" })).toBeVisible();
+  const search = page.getByRole("searchbox", { name: "Search loans" });
+  await expect(search).toBeFocused();
+  await expect(search).toHaveValue("table");
+  expect(requests).toBe(2);
 });
 
 test("loan due labels derive overdue from an open loan's return date", async ({ page }) => {

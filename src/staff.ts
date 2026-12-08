@@ -95,36 +95,36 @@ const LENDING_FIELDS = ["lendingAudience", "defaultLoanDays", "maximumLoanQty"];
 
 /* ---------- Shared item markup ---------- */
 
-const STOCK_TAG_TONES = { OUT: "tag--bad", ON_LOAN: "tag--pending", LOW: "tag--warn", OK: "tag--ok" } as const;
+const STATUS_PRIORITY = { out: 0, warning: 1, inactive: 2, pending: 3, unclassified: 4, restock: 5, listed: 6 } as const;
+const STOCK_TAGS = { OUT: ["tag--bad", "out"], ON_LOAN: ["tag--pending", "pending"], LOW: ["tag--warn", "warning"] } as const;
 /** An open restock entry, as its tag says it. */
 const RESTOCK_LABELS: Record<string, string> = { NEEDS_RESTOCK: "Restock requested", PLANNED: "Restock planned" };
-/** The status choices, each on its axis: VERIFY is an active item whose figure needs a count (V1.16.4 §4.3). */
+/** VERIFY is an active item whose figure needs a count. */
 const STATUS_CHOICES: Record<string, string> = { ACTIVE: "Active", VERIFY: "Active, needs a count", INACTIVE: "Inactive" };
 
-/**
- * An item's tags, one per status axis (V1.16.4 §4.3), so no tag text stands for two fields: lifecycle (Inactive), classification
- * (Unclassified), details check (Needs details check), quantity confidence (Needs count), availability (computed) and restock.
- */
-function tags(item: Item): Html {
-  const list: [tone: string, text: string][] = [];
-  if (item.listed) list.push(["tag--ok", "On Lending Hub"]);
-  if (item.status === "INACTIVE") list.push(["", "Inactive"]);
-  if (item.itemType === "NEEDS_REVIEW") list.push(["tag--pending", "Unclassified"]);
-  if (item.needsReview) list.push(["tag--pending", "Needs details check"]);
-  if (item.countNeeded) list.push(["tag--warn", "Needs count"]);
-  if (item.openUnits > item.onHand) list.push(["tag--warn", "Open units need review"]);
-  if (item.openReports) list.push(["tag--warn", "Location reported"]);
+/** Keep desktop and sheet order while choosing the phone row's primary status independently of color and wording. */
+function tags(item: Item, compactRow = false): Html {
+  const list: { tone: string; text: string; priority: number }[] = [];
+  const add = (tone: string, text: string, priority: keyof typeof STATUS_PRIORITY) => list.push({ tone, text, priority: STATUS_PRIORITY[priority] });
+  if (item.listed) add("tag--ok", "On Lending Hub", "listed");
+  if (item.status === "INACTIVE") add("", "Inactive", "inactive");
+  // The row already names the type, so Unclassified follows other pending tags in priority.
+  if (item.itemType === "NEEDS_REVIEW") add("tag--pending", "Unclassified", "unclassified");
+  if (item.needsReview) add("tag--pending", "Needs details check", "pending");
+  if (item.countNeeded) add("tag--warn", "Needs count", "warning");
+  if (item.openUnits > item.onHand) add("tag--warn", "Open units need review", "warning");
+  if (item.openReports) add("tag--warn", "Location reported", "warning");
   const state = stockState(item);
-  if (state !== "OK") list.push([STOCK_TAG_TONES[state], STOCK_STATE_LABELS[state]]);
-  if (item.reorderStatus) list.push(["tag--gold", RESTOCK_LABELS[item.reorderStatus] ?? label(item.reorderStatus)]);
-  // A phone row shows one status, the most urgent (LH-UI-88 §3), and "+N" for the rest; screen readers and the sheet keep them all.
-  // "Unclassified" yields a tie: the row's sub-line already names the type.
-  const urgency = ([tone, text]: [string, string]) => TAG_URGENCY.indexOf(tone) + (text === "Unclassified" ? 0.5 : 0);
-  const primary = list.reduce((best, entry, index) => urgency(entry) < urgency(list[best]) ? index : best, 0);
-  return html`<span class="tags">${list.map(([tone, text], index) => html`<span class="${["tag", tone, index === primary ? "is-primary" : ""].join(" ").trim()}">${text}</span>`)}${list.length > 1 ? html`<span class="tags__more" aria-hidden="true">+${list.length - 1}</span>` : ""}</span>`;
+  if (state !== "OK") {
+    const [tone, priority] = STOCK_TAGS[state];
+    add(tone, STOCK_STATE_LABELS[state], priority);
+  }
+  if (item.reorderStatus) add("tag--gold", RESTOCK_LABELS[item.reorderStatus] ?? label(item.reorderStatus), "restock");
+  if (list.length === 0) return html``;
+  // Ties keep the first status. Secondary tags remain available to assistive technology.
+  const primary = compactRow ? list.reduce((best, tag, i) => tag.priority < list[best].priority ? i : best, 0) : -1;
+  return html`<span class="tags">${list.map(({ tone, text }, i) => html`<span class="${["tag", tone, i === primary ? "is-primary" : ""].filter(Boolean).join(" ")}">${text}</span>`)}${compactRow && list.length > 1 ? html`<span class="tags__more" aria-hidden="true">+${list.length - 1}</span>` : ""}</span>`;
 }
-/** Status tones from most to least urgent; "" is the plain Inactive tag. */
-const TAG_URGENCY = ["tag--bad", "tag--warn", "", "tag--pending", "tag--gold", "tag--ok"];
 
 /** One history entry in two answers: by id, or, from a Worker before V1.16.4, by its time and action. */
 const sameEvent = (a: CatalogEvent, b: CatalogEvent) => a.id ? a.id === b.id : a.at === b.at && a.action === b.action;
@@ -325,7 +325,7 @@ export async function workspace(): Promise<void> {
     <td class="col-category">${categoryName(item.category)}</td>
     <td class="col-location">${placeCell(item)}</td>
     <td class="col-qty"><span class="qty" data-qty="${item.id}" data-quantity="${item.onHand}">${formatQuantity(item.onHand)}</span> <span class="qty-unit">${units(item.onHand, item.unit)}</span>${item.openUnits ? html`<span class="cell-sub">${sealedLine(item.onHand, item.openUnits, item.openCondition)}</span>` : ""}</td>
-    <td class="col-status">${tags(item)}</td></tr>`;
+    <td class="col-status">${tags(item, true)}</td></tr>`;
 
   /** The leaf place with the places around it beneath; an item whose typed location has no place yet shows what was typed. */
   const placeCell = (item: Item): Html => {
