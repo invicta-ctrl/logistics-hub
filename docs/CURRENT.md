@@ -15,4 +15,4 @@ Next exact action and stop condition: Finalize `V1.16.20` metadata commit, push 
 Release status: V1.16.20 (`2367752d0af2a86bb90381777889b322b33e7a77`, candidate on `slice/lh-ui-88-s3-s5-polish`). See [V1.16.20](road-to-v2/releases/v1.16.20.md).
 
 - Reviewed unchanged: ARCHITECTURE.md — CSS-only visual polish in S3/S5; Worker routes, D1 schema, and R2 contracts are unchanged.
-- Reviewed unchanged: README.md — setup, test commands, and deployment workflow remain accurate for V1.16.20 (`2367752d0af2a86bb90381777889b322b33e7a77`) S3/S5 visual polish.
+- Reviewed unchanged: README.md — setup, test commands, and deployment workflow remain accurate for V1.16.20 (`2367752d0af2a86bb90381777889b322b33e7a77`) after wording alignment in release notes.

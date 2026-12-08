@@ -8,7 +8,7 @@ A concise index of what changed in each product version/revision and accepted sp
 
 ### What's new
 
-- Kits, Locations, and Self-Service review align phone row and card stacking at 760 px with IBM Plex Sans staff stat figures.
+- Kits, Locations, and Self-Service review align phone row and card stacking at 760 px and use plain sans-serif staff stat figures.
 - Tinted warning and review cards in Kits, Self-Service review, and Administration System use neutral hairline borders without colored edges.
 
 ## V1.16.19 — Recovery, Inventory status priority, and Activity descriptions

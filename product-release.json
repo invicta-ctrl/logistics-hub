@@ -3,7 +3,7 @@
   "sourceCommit": "2367752d0af2a86bb90381777889b322b33e7a77",
   "record": "docs/road-to-v2/releases/v1.16.20.md",
   "changes": [
-    "Kits, Locations, and Self-Service review align phone row and card stacking at 760 px with IBM Plex Sans staff stat figures.",
+    "Kits, Locations, and Self-Service review align phone row and card stacking at 760 px and use plain sans-serif staff stat figures.",
     "Tinted warning and review cards in Kits, Self-Service review, and Administration System use neutral hairline borders without colored edges."
   ]
 }
