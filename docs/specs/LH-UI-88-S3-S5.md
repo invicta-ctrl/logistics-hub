@@ -1,0 +1,17 @@
+# LH-UI-88-S3-S5 — S3/S5 Visual Polish & Token Alignment (Issue #88)
+Status: accepted
+Owner and approval reference: Earl, 2026-12-09: complete remaining visual polish ("all of it") under `docs/specs/accepted/2026-11-05-lh-ui-88-visual-refresh.md` (`D1`–`D10`, `S3` & `S5`).
+Baseline commit and target: invicta-ctrl/logistics-hub main `3eb9fb5` (`V1.16.19`); isolated slice `slice/lh-ui-88-s3-s5-polish`.
+Owner PLAN.md reference (or accepted continuation): Continuation of `docs/specs/accepted/2026-11-05-lh-ui-88-visual-refresh.md` and `docs/evidence/LH-UI-88-RECONCILIATION.md`.
+Requirements grilling and planning evidence, resolved decisions and remaining blockers: `src/kits.css` still used `var(--serif)` on `.kit-stats dd` (violating `D3`) and `520px`/`480px`/`420px` breakpoints (violating `D7` `760px`), while `.place-row__meta`, `.review-card--issue`, `.banner--warn`, and `.verdict--warn/.verdict--bad` needed alignment with `D7` and the standing rule against colored edges on rounded boxes.
+Objective and user problem: Align remaining S3 (Kits, Locations, Self-Service review) and S5 (Administration) styles with accepted `D1`–`D10` tokens and `760px` breakpoint without altering landing snapshots or PR #98 Staff Home.
+Scope and exclusions: `src/kits.css`, `src/styles.css` (`.place-row__meta` only), `src/self-service.css` (`.review-card` only), `src/admin.css`, `tests/browser/lh-ui-88-s3-s5.spec.ts`, and release metadata/docs (`V1.16.20`). Excludes landing page, Staff Home, D8 navigation bar, and D9 new features.
+Authority / dependencies / writer paths: Owner-authorized Antigravity execution on `D:/Documents/Projects/Logistics Hub`; `AGENTS.md`, `DESIGN.md`, `docs/specs/accepted/2026-11-05-lh-ui-88-visual-refresh.md`.
+Behavior, edge cases and invariants: Staff `.kit-stats dd` renders in `var(--sans)` bold (`D3`); phone row/card stacking and 44px touch targets for Kits, Locations, and Self-Service review align at `760px` (`D7`); warning/issue rounded cards use neutral hairline borders with semantic tint backgrounds (`D1` §3); Admin 5-cell tabs wrap without sideways scroll (`D10`) across `320px`–`1440px` in light and staff-dark themes.
+Visual baseline if applicable: Preserves `governance-visual.spec.ts` landing snapshots unchanged and adds `tests/browser/lh-ui-88-s3-s5.spec.ts` covering `320px`, `390px`, `768px`, and `1280px`.
+Acceptance criteria (observable): `tests/browser/lh-ui-88-s3-s5.spec.ts` (`5/5`) and existing UI/a11y/visual suites pass with zero horizontal overflow in light and dark mode.
+Local preview command/route and isolated resources (or justified non-applicability): Playwright local Vite dev server with mocked staff API routes.
+Verification (commands, regression, negative tests, visual evidence, runtime): `npm run lint`, `npm run build`, Playwright `lh-ui-88-s3-s5`, `lh-ui-88-s2`, `accessibility`, `visual-depth`, `tab-style`, `ui-media-theme`, `self-service-v19`, `governance-visual`, `npm run verify:privacy`, governance/docs/metadata checks, and hosted CI.
+Release/data impact and rollback: Visual CSS-only runtime release `V1.16.20`; zero D1/R2/API schema changes; rollback via standard Worker version rollback.
+Stop: Stop after 2-commit release metadata, local and hosted CI verification, `--merge` to `main`, sync `main`, and record code receipt on Issue #88.
+Results: Local build and Playwright verification passed (`92/92` across 8 browser suites); metadata commit and hosted CI pending.

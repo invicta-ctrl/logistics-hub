@@ -9,9 +9,9 @@
 |---|---|---|
 | **S1 Foundations** | **Merged & live** | PR #91 (`b3a36f3`), PR #97 (`4cb3697`) — tokens, radii, 760 px breakpoint, sheets, closing-menu guard |
 | **S2 Inventory** | **Merged & live** | PR #96 (`70bfc7d`), PR #106 (`d2fa806`, `V1.16.19`) — one primary status per phone row, ruled item facts, decoupled `STATUS_PRIORITY` |
-| **S3 Operations** | **Merged & live** | PR #98 (`83b4aea`), PR #106 (`d2fa806`, `V1.16.19`) — Staff Home team/personal layout, Activity catalog descriptions, Loans/Home Insights retry & keyboard focus recovery |
+| **S3 Operations** | **Merged & live (polished in V1.16.20)** | PR #98 (`83b4aea`), PR #106 (`d2fa806`, `V1.16.19`), plus `V1.16.20` CSS token/breakpoint alignment in `src/kits.css`, `src/styles.css`, `src/self-service.css` (`lh-ui-88-s3-s5.spec.ts`) |
 | **S4 Public & Self-Service** | **Merged & live** | PR #93 (`c142a50`), PR #98 (`83b4aea`), PR #106 (`d2fa806`) — search-first mobile landing, Lending Hub availability & retry focus recovery, Self-Service accessibility & offline-shell deferral |
-| **S5 Administration** | **Merged & live** | PR #104 (`dc4705f`), PR #106 (`d2fa806`) — live `V1.16.19` product version display, System status refresh focus preservation, 5-cell wrap |
+| **S5 Administration** | **Merged & live (polished in V1.16.20)** | PR #104 (`dc4705f`), PR #106 (`d2fa806`), plus `V1.16.20` neutral hairline borders on tinted `.banner--warn`/`.verdict` cards in `src/admin.css` |
 
 - **Preserved out-of-scope boundaries (`D8`–`D10`):** Home · Find · More navigation bar and existing rail remain intact; competing staged Staff Home edits and the proposed `2026-12-04-lh-ui-88-design-elevation.md` brief from `public-lending-recovery` are archived in `D:/Documents/HAU-USC Logistics Hub/archive/worktree-consolidation-2026-12-08/` outside `main`.
 

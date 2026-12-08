@@ -37,6 +37,8 @@ A concise index of what changed in each product version/revision and accepted sp
 
 ## Unreleased — documentation and governance
 
+- **2026-12-09 · LH-UI-88-S3-S5:** Polish S3/S5 Kits, Locations, Self-Service review, and Administration System CSS alignment (`D3` IBM Plex Sans, `D7` 760 px breakpoint, neutral hairline borders on tinted cards) with Playwright regression coverage (`tests/browser/lh-ui-88-s3-s5.spec.ts`, Issue #88).
+
 - **2026-12-09 · LH-AI-EVAL-HARNESS:** Add synthetic English/Taglish AI evaluation harness (`scripts/ai-eval-harness.mjs`) and adversarial prompt-injection, PII-isolation, cross-role denial, budget, breaker, and AI-off parity test suite (`tests/ai-assist-adversarial.test.ts`, Issue #102).
 
 - **2026-12-09 · LH-OPS-R2-MANIFEST:** Add `scripts/ops/r2-manifest.mjs` and `scripts/ops/production-release.mjs verify-backup` for deterministic R2 object manifest normalization, RSA-wrapped sealing, and in-memory encrypted D1+R2 backup bundle verification (`tests/ops-r2-manifest.test.ts`, Issue #99).

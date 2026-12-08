@@ -33,7 +33,7 @@
 .banner p { margin: 0; }
 .banner ul { margin: var(--space-2) 0 0; padding-left: var(--space-5); }
 /* V1.16.9 (Earl): no coloured edge on a rounded box. The tone is its icon and, when it needs attention, its tint. */
-.banner--warn { border-color: var(--line-warn); background: var(--warn-tint); color: var(--warn-ink); }
+.banner--warn { border-color: var(--line); background: var(--warn-tint); color: var(--warn-ink); }
 .note { padding: var(--space-3) var(--space-4); border: 1px solid var(--line); border-radius: var(--radius); background: var(--subtle); color: var(--text-2); font-size: var(--text-sm); }
 .admin-actions { margin-top: var(--space-4); }
 
@@ -96,10 +96,10 @@
 .verdict > .icon { flex: none; margin-top: calc((1lh - var(--icon-size, var(--icon-md))) / 2); color: var(--ok); }
 .verdict p { margin: 0; max-width: 70ch; color: var(--text-2); overflow-wrap: anywhere; }
 .verdict strong { color: var(--text); font-weight: 600; }
-.verdict--warn { border-color: var(--line-warn); background: var(--warn-tint); }
+.verdict--warn { border-color: var(--line); background: var(--warn-tint); }
 .verdict--warn > .icon { color: var(--warn); }
 .verdict--warn p, .verdict--warn strong { color: var(--warn-ink); }
-.verdict--bad { border-color: var(--line-bad); background: var(--bad-tint); }
+.verdict--bad { border-color: var(--line); background: var(--bad-tint); }
 .verdict--bad > .icon { color: var(--bad); }
 
 /* Bands 2 and 3 · a plain Plex heading, and their rows on rules. */
