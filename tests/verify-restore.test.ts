@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 // @ts-expect-error a plain script with no types
-import { checkRestore, referencedKeys } from "../scripts/verify-restore.mjs";
+import { checkManifest, checkRestore, EMPTY_SHA256, referencedKeys } from "../scripts/verify-restore.mjs";
 import fs from "node:fs";
 import { migratedD1 } from "./d1-sqlite";
 
@@ -132,5 +132,51 @@ describe("restore check", () => {
     sqlite.exec("PRAGMA foreign_keys = OFF");
     sqlite.exec("DELETE FROM items");
     expect(checkRestore(sqlite, { migrations }).join("\n")).toMatch(/point at a row that is not there/);
+  });
+
+  it("verifies a complete R2 manifest against bindings, byte hashes, retention markers, and checkpoint parity", () => {
+    const sqlite = hub();
+    sqlite.prepare("INSERT INTO inventory_movements(id, created_at, movement_type, direction, item_id, quantity, unit, signed_quantity, status) VALUES('M-OPEN', '2020-01-01', 'STOCK_IN', 'IN', 'ITM-1', 5, 'piece', 5, 'POSTED')").run();
+    photoLoan(sqlite, "LN-ACTIVE", "OUT");
+    sqlite.prepare("INSERT INTO retention_photo_cleanup(photo_key, queued_at, completed_at) VALUES ('loans/LN-ERASED', '2020-01-01', '2022-01-01')").run();
+    const manifest = [
+      { key: `items/${MEDIA}/display`, binding: "CATALOG_MEDIA", size: 1024, sha256: "a".repeat(64), contentType: "image/webp" },
+      { key: `items/${MEDIA}/thumb`, binding: "CATALOG_MEDIA", size: 256, sha256: "b".repeat(64), contentType: "image/webp" },
+      { key: "loans/LN-ACTIVE", binding: "EVIDENCE", size: 2048, sha256: "c".repeat(64), contentType: "image/jpeg" },
+      { key: "loans/LN-ERASED.thumb", binding: "EVIDENCE", size: 0, sha256: EMPTY_SHA256, contentType: "application/octet-stream", customMetadata: { retentionErased: "1" } },
+    ];
+    expect(checkRestore(sqlite, { migrations, manifest, expectedManifest: manifest })).toEqual([]);
+  });
+
+  it("rejects missing objects, altered bytes at the same key, wrong bindings, and stripped retention markers", () => {
+    const sqlite = hub();
+    sqlite.prepare("INSERT INTO inventory_movements(id, created_at, movement_type, direction, item_id, quantity, unit, signed_quantity, status) VALUES('M-OPEN', '2020-01-01', 'STOCK_IN', 'IN', 'ITM-1', 5, 'piece', 5, 'POSTED')").run();
+    photoLoan(sqlite, "LN-ACTIVE", "OUT");
+    sqlite.prepare("INSERT INTO retention_photo_cleanup(photo_key, queued_at, completed_at) VALUES ('loans/LN-ERASED', '2020-01-01', '2022-01-01')").run();
+    const expected = [
+      { key: `items/${MEDIA}/display`, binding: "CATALOG_MEDIA", size: 1024, sha256: "a".repeat(64), contentType: "image/webp" },
+      { key: `items/${MEDIA}/thumb`, binding: "CATALOG_MEDIA", size: 256, sha256: "b".repeat(64), contentType: "image/webp" },
+      { key: "loans/LN-ACTIVE", binding: "EVIDENCE", size: 2048, sha256: "c".repeat(64), contentType: "image/jpeg" },
+      { key: "loans/LN-ERASED.thumb", binding: "EVIDENCE", size: 0, sha256: EMPTY_SHA256, contentType: "application/octet-stream", customMetadata: { retentionErased: "1" } },
+    ];
+
+    const missingObj = expected.slice(0, 3);
+    expect(checkRestore(sqlite, { migrations, manifest: missingObj, expectedManifest: expected }).join("\n")).toContain("checkpoint R2 object missing after restore: loans/LN-ERASED.thumb");
+
+    const alteredBytes = expected.map((e) => (e.key === "loans/LN-ACTIVE" ? { ...e, sha256: "d".repeat(64) } : e));
+    expect(checkRestore(sqlite, { migrations, manifest: alteredBytes, expectedManifest: expected }).join("\n")).toContain("loans/LN-ACTIVE: sha256 mismatch");
+
+    const wrongBinding = expected.map((e) => (e.key === `items/${MEDIA}/display` ? { ...e, binding: "EVIDENCE" } : e));
+    expect(checkManifest(sqlite, { actual: wrongBinding }).join("\n")).toContain(`items/${MEDIA}/display: expected binding CATALOG_MEDIA, got EVIDENCE`);
+
+    const strippedMarker = expected.map((e) => (e.key === "loans/LN-ERASED.thumb" ? { ...e, customMetadata: {} } : e));
+    expect(checkManifest(sqlite, { actual: strippedMarker }).join("\n")).toContain("loans/LN-ERASED.thumb: retention marker missing customMetadata.retentionErased=1");
+  });
+
+  it("rejects negative posted movement balances when nonnegative stock is required", () => {
+    const sqlite = hub();
+    photoLoan(sqlite, "LN-NEG", "OUT");
+    const problems = checkRestore(sqlite, { migrations, requireNonnegativeStock: true });
+    expect(problems.join("\n")).toContain("1 item(s) have a negative posted movement balance (first: ITM-1 = -1)");
   });
 });
