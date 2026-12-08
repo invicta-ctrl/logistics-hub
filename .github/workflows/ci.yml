@@ -4,7 +4,7 @@ name: CI
 
 on:
   push:
-    branches: [main, "road-to-v2/**", "slice/**", "ops/**"]
+    branches: [main]
   pull_request:
   merge_group:
   workflow_dispatch:
@@ -24,7 +24,7 @@ permissions:
 
 concurrency:
   group: ci-${{ github.ref }}-${{ github.event_name == 'workflow_dispatch' && 'role-qualification' || 'regression' }}
-  cancel-in-progress: ${{ github.event_name != 'workflow_dispatch' }}
+  cancel-in-progress: ${{ github.event_name != 'workflow_dispatch' && github.ref != 'refs/heads/main' }}
 
 jobs:
   readiness:
@@ -37,11 +37,17 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          node-version: 22
+          node-version-file: .node-version
           cache: npm
+      - name: Cache Playwright browsers
+        id: playwright-cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: ${{ runner.os }}-playwright-${{ hashFiles('package-lock.json') }}
       - run: npm ci
       - run: npm run build
       - run: npm test
@@ -54,11 +60,12 @@ jobs:
       # ran. The browser comes from Playwright's own CDN; its system packages are a bounded best effort, because the runner image
       # already carries Chrome's libraries. If one is truly missing the browser tests fail, so a broken runner never passes.
       - name: Install Chromium for the browser tests
+        if: steps.playwright-cache.outputs.cache-hit != 'true'
         run: |
           npx playwright install chromium
           timeout 180 npx playwright install-deps chromium || echo "::warning::Playwright system packages unavailable; using the runner image's libraries"
       - run: npm run test:browser -- --reporter=line,github
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: failure()
         with:
           name: browser-traces
@@ -88,21 +95,29 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          node-version: 22
+          node-version-file: .node-version
           cache: npm
+      - name: Cache Playwright browsers
+        id: playwright-cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: ${{ runner.os }}-playwright-${{ hashFiles('package-lock.json') }}
       - run: npm ci
       # The runner's Ubuntu mirrors sometimes cannot be reached (PR #93, 2026-11-11), which used to end the job before any test
       # ran. The browser comes from Playwright's own CDN; its system packages are a bounded best effort, because the runner image
       # already carries Chrome's libraries. If one is truly missing the browser tests fail, so a broken runner never passes.
       - name: Install Chromium for the browser tests
+        if: steps.playwright-cache.outputs.cache-hit != 'true'
         run: |
           npx playwright install chromium
           timeout 180 npx playwright install-deps chromium || echo "::warning::Playwright system packages unavailable; using the runner image's libraries"
-      - run: npm run test:browser:worker -- --reporter=line,github
-      - uses: actions/upload-artifact@v4
+      - run: npm run build
+      - run: node scripts/run-worker-browser-shards.mjs 2 --reporter=line,github
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: failure()
         with:
           name: worker-e2e-traces
