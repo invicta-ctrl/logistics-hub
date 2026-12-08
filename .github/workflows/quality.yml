@@ -1,7 +1,7 @@
 name: Kawing quality
 on:
   workflow_call:
-  # CI calls readiness on pull requests, merge groups, and its own push branches.
+  # CI calls readiness on pull requests, merge groups, and main pushes.
   push:
     branches-ignore: [main, "road-to-v2/**", "slice/**", "ops/**"]
   workflow_dispatch:
@@ -9,12 +9,14 @@ permissions:
   contents: read
 concurrency:
   group: quality-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 jobs:
-  readiness:
-    name: Kawing release readiness
+  preflight:
+    name: Kawing preflight
     runs-on: ubuntu-latest
-    timeout-minutes: 35
+    timeout-minutes: 10
+    outputs:
+      app_dir: ${{ steps.governance.outputs.app_dir }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -26,6 +28,8 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version-file: ${{ steps.governance.outputs.app_dir }}/.node-version
+          cache: npm
+          cache-dependency-path: ${{ steps.governance.outputs.app_dir }}/package-lock.json
       - name: Verify change-linked documentation
         run: node scripts/check-docs.mjs --ci
       - name: Test foundation gate behavior
@@ -34,26 +38,244 @@ jobs:
         run: |
           node --test scripts/release-metadata.test.mjs
           node scripts/check-release-metadata.mjs --ci
-      - name: Install locked dependencies and Chromium
+      - name: Install locked dependencies
         working-directory: ${{ steps.governance.outputs.app_dir }}
+        run: npm ci
+      - name: Run preflight audit, lint, typecheck, build, and license checks
+        run: node scripts/release-readiness.mjs --only dependency-audit,lint,typecheck,build,test:license --evidence-dir quality/runs/preflight
+      - name: Upload built application artifact
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: build-dist
+          path: ${{ steps.governance.outputs.app_dir }}/dist
+          retention-days: 1
+      - name: Upload preflight readiness evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: readiness-evidence-preflight
+          path: quality/runs/preflight
+          retention-days: 1
+
+  unit-security-perf:
+    name: Unit, security, and performance
+    needs: preflight
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: ${{ needs.preflight.outputs.app_dir }}/.node-version
+          cache: npm
+          cache-dependency-path: ${{ needs.preflight.outputs.app_dir }}/package-lock.json
+      - name: Install locked dependencies
+        working-directory: ${{ needs.preflight.outputs.app_dir }}
+        run: npm ci
+      - name: Run unit, security, and performance checks
+        run: node scripts/release-readiness.mjs --only test,test:security,test:perf --evidence-dir quality/runs/unit-security-perf
+      - name: Upload unit, security, and performance evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: readiness-evidence-unit-security-perf
+          path: quality/runs/unit-security-perf
+          retention-days: 1
+
+  browser-e2e:
+    name: Browser E2E (${{ matrix.index }}/${{ matrix.total }})
+    needs: preflight
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - index: 1
+            total: 2
+          - index: 2
+            total: 2
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: ${{ needs.preflight.outputs.app_dir }}/.node-version
+          cache: npm
+          cache-dependency-path: ${{ needs.preflight.outputs.app_dir }}/package-lock.json
+      - name: Cache Playwright browsers
+        id: playwright-cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: ${{ runner.os }}-playwright-${{ hashFiles('package-lock.json') }}
+      - name: Install locked dependencies
+        working-directory: ${{ needs.preflight.outputs.app_dir }}
+        run: npm ci
+      - name: Install Chromium when cache missed
+        if: steps.playwright-cache.outputs.cache-hit != 'true'
+        working-directory: ${{ needs.preflight.outputs.app_dir }}
         shell: bash
         run: |
-          set -euo pipefail
-          if [[ -f pnpm-lock.yaml && ! -f package-lock.json ]]; then
-            node -e 'if(!/^pnpm@\d+\.\d+\.\d+/.test(require("./package.json").packageManager||""))process.exit(1)'
-            version=$(node -p 'require("./package.json").packageManager.match(/^pnpm@(\d+\.\d+\.\d+)(?:\+sha512\.[a-f0-9]+)?$/i)?.[1] || ""')
-            [[ -n "$version" ]] || exit 1
-            npm install --global "pnpm@$version"
-            pnpm install --frozen-lockfile
-            pnpm exec playwright install --with-deps chromium
-          elif [[ -f package-lock.json && ! -f pnpm-lock.yaml ]]; then
-            npm ci
-            npm exec --no -- playwright install --with-deps chromium
-          else
-            echo "Exactly one supported lockfile required" >&2; exit 1
-          fi
-      - name: Run required checks
-        run: node scripts/release-readiness.mjs
+          npx playwright install chromium
+          timeout 180 npx playwright install-deps chromium || echo "::warning::Playwright system packages unavailable; using the runner image's libraries"
+      - name: Run browser E2E shard
+        working-directory: ${{ needs.preflight.outputs.app_dir }}
+        env:
+          KAWING_EVIDENCE_DIR: quality/runs/browser-e2e
+          SHARD_INDEX: ${{ matrix.index }}
+          SHARD_TOTAL: ${{ matrix.total }}
+        run: node scripts/quality-check.mjs browser-e2e "--shard=${SHARD_INDEX}/${SHARD_TOTAL}"
+      - name: Upload browser E2E shard evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: readiness-evidence-browser-e2e-${{ matrix.index }}
+          path: ${{ needs.preflight.outputs.app_dir }}/quality/runs/browser-e2e
+          retention-days: 1
+
+  worker-e2e-readiness:
+    name: Worker E2E (${{ matrix.index }}/${{ matrix.total }})
+    needs: preflight
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - index: 1
+            total: 3
+          - index: 2
+            total: 3
+          - index: 3
+            total: 3
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: ${{ needs.preflight.outputs.app_dir }}/.node-version
+          cache: npm
+          cache-dependency-path: ${{ needs.preflight.outputs.app_dir }}/package-lock.json
+      - name: Cache Playwright browsers
+        id: playwright-cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: ${{ runner.os }}-playwright-${{ hashFiles('package-lock.json') }}
+      - name: Download built application artifact
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: build-dist
+          path: ${{ needs.preflight.outputs.app_dir }}/dist
+      - name: Install locked dependencies
+        working-directory: ${{ needs.preflight.outputs.app_dir }}
+        run: npm ci
+      - name: Install Chromium when cache missed
+        if: steps.playwright-cache.outputs.cache-hit != 'true'
+        working-directory: ${{ needs.preflight.outputs.app_dir }}
+        shell: bash
+        run: |
+          npx playwright install chromium
+          timeout 180 npx playwright install-deps chromium || echo "::warning::Playwright system packages unavailable; using the runner image's libraries"
+      - name: Run Worker E2E shard
+        working-directory: ${{ needs.preflight.outputs.app_dir }}
+        env:
+          E2E_SKIP_BUILD: "1"
+          KAWING_EVIDENCE_DIR: quality/runs/worker-e2e
+          SHARD_INDEX: ${{ matrix.index }}
+          SHARD_TOTAL: ${{ matrix.total }}
+        run: node scripts/quality-check.mjs worker-e2e "--shard=${SHARD_INDEX}/${SHARD_TOTAL}"
+      - name: Upload Worker E2E shard evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: readiness-evidence-worker-e2e-${{ matrix.index }}
+          path: ${{ needs.preflight.outputs.app_dir }}/quality/runs/worker-e2e
+          retention-days: 1
+
+  a11y-visual:
+    name: Accessibility and visual
+    needs: preflight
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: ${{ needs.preflight.outputs.app_dir }}/.node-version
+          cache: npm
+          cache-dependency-path: ${{ needs.preflight.outputs.app_dir }}/package-lock.json
+      - name: Cache Playwright browsers
+        id: playwright-cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: ${{ runner.os }}-playwright-${{ hashFiles('package-lock.json') }}
+      - name: Download built application artifact
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: build-dist
+          path: ${{ needs.preflight.outputs.app_dir }}/dist
+      - name: Install locked dependencies
+        working-directory: ${{ needs.preflight.outputs.app_dir }}
+        run: npm ci
+      - name: Install Chromium when cache missed
+        if: steps.playwright-cache.outputs.cache-hit != 'true'
+        working-directory: ${{ needs.preflight.outputs.app_dir }}
+        shell: bash
+        run: |
+          npx playwright install chromium
+          timeout 180 npx playwright install-deps chromium || echo "::warning::Playwright system packages unavailable; using the runner image's libraries"
+      - name: Run accessibility and visual checks
+        env:
+          E2E_SKIP_BUILD: "1"
+        run: node scripts/release-readiness.mjs --only test:a11y,test:visual --evidence-dir quality/runs/a11y-visual
+      - name: Upload accessibility and visual evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: readiness-evidence-a11y-visual
+          path: quality/runs/a11y-visual
+          retention-days: 1
+      - name: Upload visual diffs on failure
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: readiness-visual-diffs-${{ github.sha }}
+          path: |
+            ${{ needs.preflight.outputs.app_dir }}/test-results/browser/governance-visual-*/*-actual.png
+            ${{ needs.preflight.outputs.app_dir }}/test-results/browser/governance-visual-*/*-diff.png
+          if-no-files-found: warn
+          retention-days: 14
+
+  readiness:
+    name: Kawing release readiness
+    needs: [preflight, unit-security-perf, browser-e2e, worker-e2e-readiness, a11y-visual]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: ${{ needs.preflight.outputs.app_dir || '.' }}/.node-version
+      - name: Download all readiness evidence
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: readiness-evidence-*
+          path: quality/runs/collected
+          merge-multiple: false
+      - name: Finalize release readiness report
+        run: node scripts/release-readiness.mjs --finalize quality/runs/collected
       - name: Upload readiness and available test evidence
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -62,7 +284,5 @@ jobs:
           path: |
             quality/release-report.json
             quality/runs/
-            ${{ steps.governance.outputs.app_dir }}/test-results/browser/governance-visual-*/*-actual.png
-            ${{ steps.governance.outputs.app_dir }}/test-results/browser/governance-visual-*/*-diff.png
           if-no-files-found: warn
           retention-days: 14

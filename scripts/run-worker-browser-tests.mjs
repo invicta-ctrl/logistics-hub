@@ -6,8 +6,8 @@ import fs from "node:fs";
 import { fileURLToPath } from "node:url";
 import { createAccountSql, runD1 } from "./staff-account.mjs";
 
-const stateDir = `.wrangler/e2e-${process.pid}`;
-const e2ePort = randomInt(20_000, 40_000);
+const stateDir = process.env.E2E_STATE_DIR || `.wrangler/e2e-${process.pid}`;
+const e2ePort = Number(process.env.E2E_PORT) || randomInt(20_000, 40_000);
 const wrangler = fileURLToPath(new URL("../node_modules/wrangler/bin/wrangler.js", import.meta.url));
 const cli = fileURLToPath(new URL("../node_modules/@playwright/test/cli.js", import.meta.url));
 

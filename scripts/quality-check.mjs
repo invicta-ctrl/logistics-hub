@@ -23,6 +23,8 @@ let results;
 switch (kind) {
   case "unit": results = [unit("unit")]; break;
   case "e2e": results = [browser("browser-e2e"), worker("worker-e2e")]; break;
+  case "browser-e2e": results = [browser("browser-e2e")]; break;
+  case "worker-e2e": results = [worker("worker-e2e")]; break;
   case "a11y": results = [browser("accessibility-regression", ["accessibility.spec.ts"]), worker("axe-worker", ["governance-a11y.spec.ts"], {LH_GOVERNANCE_AXE:"1"})]; break;
   case "visual": results = [browser("visual-depth", ["visual-depth.spec.ts"]), browser("visual-regression", ["governance-visual.spec.ts", "--update-snapshots=none"], {LH_GOVERNANCE_VISUAL:"1"})]; break;
   case "security": results = [unit("security-tests", ["tests/access.test.ts", "tests/hardening.test.ts", "tests/session.test.ts", "tests/audits.test.ts", "tests/privacy-scan.test.ts", "tests/dependencies.test.ts"]), plain("privacy-scan", "scripts/privacy-scan.mjs")]; break;
