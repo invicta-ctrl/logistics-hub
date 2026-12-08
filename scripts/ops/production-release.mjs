@@ -439,11 +439,28 @@ export function reportMarkdown(report) {
 function cli() {
   const { positionals, values: args } = parseArgs({ allowPositionals: true, options: {
     release: { type: "string" }, "expected-sha": { type: "string" }, "release-dir": { type: "string" }, "ops-dir": { type: "string" },
-    mode: { type: "string" }, confirm: { type: "string" }, out: { type: "string" }, in: { type: "string" }, file: { type: "string" }, key: { type: "string" }
+    mode: { type: "string" }, confirm: { type: "string" }, out: { type: "string" }, in: { type: "string" }, file: { type: "string" }, key: { type: "string" },
+    manifest: { type: "string" }, "expected-manifest": { type: "string" }, "migrations-dir": { type: "string" }
   } });
   if (positionals[0] === "decrypt") {
     fs.writeFileSync(args.file, openBackup(fs.readFileSync(args.in), fs.readFileSync(args.key, "utf8")));
     console.log(`Decrypted to ${args.file}. It holds production data: keep it private and delete it when done.`);
+    return;
+  }
+  if (positionals[0] === "verify-backup") {
+    import("./r2-manifest.mjs").then(({ verifyBackupBundle }) => {
+      const actualManifest = args.manifest ? JSON.parse(fs.readFileSync(path.resolve(args.manifest), "utf8")) : null;
+      const expectedManifest = args["expected-manifest"] ? JSON.parse(fs.readFileSync(path.resolve(args["expected-manifest"]), "utf8")) : null;
+      const result = verifyBackupBundle({
+        encryptedSql: fs.readFileSync(path.resolve(args.in)),
+        privateKeyPem: fs.readFileSync(path.resolve(args.key), "utf8"),
+        actualManifest,
+        expectedManifest,
+        ...(args["migrations-dir"] ? { migrationsDir: path.resolve(args["migrations-dir"]) } : {})
+      });
+      console.log(JSON.stringify(result, null, 2));
+      if (!result.ok) process.exitCode = 1;
+    });
     return;
   }
   const secrets = [process.env.CLOUDFLARE_API_TOKEN].filter(Boolean);
