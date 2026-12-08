@@ -1,17 +1,17 @@
 # Current checkpoint — Logistics Hub
 Status: active
 
-Accepted specification: docs/specs/LH-OPS-R2-MANIFEST.md
-Idle reason: Not idle; implementing and verifying Track 1 (`LH-OPS-R2-MANIFEST`, Issue #99) on `slice/lh-ops-r2-manifest`.
-Target root/repo, branch and baseline SHA: invicta-ctrl/logistics-hub; `D:/Documents/Projects/Logistics Hub`; branch `slice/lh-ops-r2-manifest`; baseline main `10c2b65a03932b1f67617ece15f40107556565fd` (`V1.16.19`, PR #108).
-Working tree / active writers / owned paths: Owner-authorized Antigravity execution on `D:/Documents/Projects/Logistics Hub`; owns `scripts/ops/r2-manifest.mjs`, `scripts/ops/production-release.mjs`, `tests/ops-r2-manifest.test.ts`, `docs/specs/LH-OPS-R2-MANIFEST.md`, `docs/DEPLOYMENT.md`, `docs/evidence/V2-RELEASE-QUALIFICATION.md`, `QUALITY.md`, `CHANGELOG.md`, and `docs/CURRENT.md`.
-PLAN.md / accepted scope and grilling evidence: Accepted scope in `docs/specs/LH-OPS-R2-MANIFEST.md` delivering in-memory encrypted D1+R2 backup bundle verification without touching `.github/workflows/production-ops.yml` or `product-release.json`.
-Local preview command, URL, owned process and verified state (or reason unavailable/inapplicable): Isolated Vitest and CLI temp-dir tests only; no live Cloudflare D1/R2 resources contacted.
-Current objective and exclusions: Verify `scripts/ops/r2-manifest.mjs` and `scripts/ops/production-release.mjs verify-backup` locally and in hosted CI, then squash-merge to `main`. No runtime, migration, or `product-release.json` changes.
-Visual baseline if applicable: Non-UI ops tooling slice; no visual changes.
-Acceptance and verification: `npx vitest run tests/ops-r2-manifest.test.ts tests/verify-restore.test.ts`, `npx vitest run tests/production-release.test.ts`, `npm run lint`, `npm run verify:privacy`, `node scripts/check-governance.mjs`, `node scripts/check-docs.mjs`, `node scripts/check-release-metadata.mjs`, and hosted CI.
-Results / evidence / unrun checks: Local unit and CLI verification running on `slice/lh-ops-r2-manifest`.
-Next exact action and stop condition: Complete local checks, commit, open PR, wait for hosted CI green, squash-merge to `main`, and record code receipt on Issue #99.
+Accepted specification: docs/specs/LH-AI-EVAL-HARNESS.md
+Idle reason: Not idle; implementing and verifying Track 2 (`LH-AI-EVAL-HARNESS`, Issue #102) on `slice/lh-ai-eval-harness`.
+Target root/repo, branch and baseline SHA: invicta-ctrl/logistics-hub; `D:/Documents/Projects/Logistics Hub`; branch `slice/lh-ai-eval-harness`; baseline main `468c41e` (`V1.16.19`, PR #109).
+Working tree / active writers / owned paths: Owner-authorized Antigravity execution on `D:/Documents/Projects/Logistics Hub`; owns `scripts/ai-eval-harness.mjs`, `tests/ai-assist-adversarial.test.ts`, `docs/specs/LH-AI-EVAL-HARNESS.md`, `docs/specs/proposed/LH-AI-ASSIST-CONTRACT.md`, `QUALITY.md`, `CHANGELOG.md`, and `docs/CURRENT.md`.
+PLAN.md / accepted scope and grilling evidence: Accepted scope in `docs/specs/LH-AI-EVAL-HARNESS.md` delivering offline synthetic English/Taglish evaluation and adversarial security tests without live AI calls or `src/` changes.
+Local preview command, URL, owned process and verified state (or reason unavailable/inapplicable): Isolated Vitest + in-memory SQLite D1 tests only; zero live AI provider calls.
+Current objective and exclusions: Verify `scripts/ai-eval-harness.mjs` and `tests/ai-assist-adversarial.test.ts` locally and in hosted CI, then squash-merge to `main`. No runtime, migration, or `product-release.json` changes.
+Visual baseline if applicable: Non-UI evaluation harness; no visual changes.
+Acceptance and verification: `npx vitest run tests/ai-assist-adversarial.test.ts tests/ambient-assist.test.ts tests/ai-roles.test.ts tests/role-evaluation.test.ts`, `npm run lint`, `npm run verify:privacy`, `node scripts/check-governance.mjs`, `node scripts/check-docs.mjs`, `node scripts/check-release-metadata.mjs`, and hosted CI.
+Results / evidence / unrun checks: Local AI eval and adversarial tests running on `slice/lh-ai-eval-harness`.
+Next exact action and stop condition: Complete local checks, commit, open PR, wait for hosted CI green, squash-merge to `main`, and record code receipt on Issue #102.
 Release status: V1.16.19 (`b35b2d2c16bbb48e3c6b134de07627cc8530e56e`, unchanged). See [V1.16.19](road-to-v2/releases/v1.16.19.md).
 
-- Reviewed unchanged: README.md — setup, test commands, and deployment workflow remain accurate after adding `scripts/ops/r2-manifest.mjs` and `production-release.mjs verify-backup`.
+- Reviewed unchanged: README.md — setup, test commands, and deployment workflow remain accurate after adding `scripts/ai-eval-harness.mjs` and `tests/ai-assist-adversarial.test.ts`.

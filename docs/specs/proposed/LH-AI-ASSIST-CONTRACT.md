@@ -37,3 +37,4 @@
 - **Architecture:** Reuse existing Worker session/role checks + deterministic endpoints; defer Vectorize, AI Search, Queues, Workflows, and Agents SDK until measured need.
 - **UX rule:** Inline draft trigger beside relevant form (never a generic chatbot); side-by-side editable fields; explicit unknown/ambiguous flags; manual entry equally fast.
 - **Kill criteria:** Disable pilot immediately via `SWITCH_KEY` / per-task flag if deterministic baseline matches or exceeds assisted accuracy, unsupported-claim rate exceeds threshold, any unauthorized field enters a prompt/log, or Neuron/cost ceiling is hit.
+- **Offline verification harness:** `scripts/ai-eval-harness.mjs` and `tests/ai-assist-adversarial.test.ts` (`docs/specs/LH-AI-EVAL-HARNESS.md`) exercise synthetic English/Taglish evaluation, prompt-injection/schema-poisoning rejection, PII log exclusion, cross-role denial, Neuron caps, breaker trips, and AI-off parity with zero live provider calls.
