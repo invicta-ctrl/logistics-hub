@@ -18,26 +18,34 @@ if (!fs.existsSync("dist/build.json")) {
 }
 
 const basePort = 25_000 + (process.pid % 5_000);
+const baseInspectorPort = 9_300 + (process.pid % 500);
 const runs = Array.from({ length: shards }, (_, idx) => {
   const shardIndex = idx + 1;
-  return new Promise((resolveRun) => {
-    const child = spawn(
-      process.execPath,
-      ["scripts/run-worker-browser-tests.mjs", `--shard=${shardIndex}/${shards}`, ...extraArgs],
-      {
-        stdio: "inherit",
-        env: {
-          ...process.env,
-          E2E_PORT: String(basePort + shardIndex * 100),
-          E2E_STATE_DIR: `.wrangler/e2e-${process.pid}-s${shardIndex}`,
-          E2E_OUTPUT_DIR: `test-results/worker-shard-${shardIndex}`,
-          E2E_SKIP_BUILD: "1"
+  return (async () => {
+    if (idx > 0) await new Promise((resolveDelay) => setTimeout(resolveDelay, idx * 2_500));
+    const cfgDir = resolve(`.wrangler/e2e-${process.pid}-s${shardIndex}-cfg`);
+    fs.mkdirSync(cfgDir, { recursive: true });
+    return await new Promise((resolveRun) => {
+      const child = spawn(
+        process.execPath,
+        ["scripts/run-worker-browser-tests.mjs", `--shard=${shardIndex}/${shards}`, ...extraArgs],
+        {
+          stdio: "inherit",
+          env: {
+            ...process.env,
+            E2E_PORT: String(basePort + shardIndex * 100),
+            E2E_INSPECTOR_PORT: String(baseInspectorPort + shardIndex * 10),
+            E2E_STATE_DIR: `.wrangler/e2e-${process.pid}-s${shardIndex}`,
+            E2E_OUTPUT_DIR: `test-results/worker-shard-${shardIndex}`,
+            E2E_SKIP_BUILD: "1",
+            XDG_CONFIG_HOME: cfgDir
+          }
         }
-      }
-    );
-    child.on("close", (code, signal) => resolveRun(code ?? (signal ? 1 : 0)));
-    child.on("error", () => resolveRun(1));
-  });
+      );
+      child.on("close", (code, signal) => resolveRun(code ?? (signal ? 1 : 0)));
+      child.on("error", () => resolveRun(1));
+    });
+  })();
 });
 
 const codes = await Promise.all(runs);
