@@ -555,8 +555,8 @@
 .ss-overview__more { display: flex; justify-content: center; padding: var(--space-4) 0; }
 .ss-staff-ref { display: flex; flex-wrap: wrap; align-items: center; gap: .125rem .75rem; margin-top: .125rem; font-size: var(--text-sm); }
 .review-list { display: grid; gap: .75rem; margin-bottom: 1.5rem; }
-.review-card { padding: 1rem 1.125rem; border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--surface); box-shadow: var(--shadow-sm); }
-.review-card--issue { border-color: var(--line-bad); }
+.review-card { padding: var(--space-4); border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--surface); box-shadow: var(--shadow-sm); }
+.review-card--issue { border-color: var(--line); background: var(--bad-tint); }
 .review-card__form { display: grid; gap: .75rem; }
 .review-card__head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: .25rem 1rem; }
 .review-card__what { font-size: var(--text-md); }

@@ -2,6 +2,15 @@
 
 A concise index of what changed in each product version/revision and accepted specification amendment. It complements, but does not replace, the authoritative accepted specifications, `docs/PRODUCT_VERSION_GOVERNANCE.md`, and detailed per-version release records. Entries here never independently prove a release was deployed.
 
+## V1.16.20 — S3 and S5 visual polish
+
+[Release record](docs/road-to-v2/releases/v1.16.20.md) · V1.16.20 candidate; pending hosted CI qualification and main integration.
+
+### What's new
+
+- Kits, Locations, and Self-Service review align phone row and card stacking at 760 px and use plain sans-serif staff stat figures.
+- Tinted warning and review cards in Kits, Self-Service review, and Administration System use neutral hairline borders without colored edges.
+
 ## V1.16.19 — Recovery, Inventory status priority, and Activity descriptions
 
 [Release record](docs/road-to-v2/releases/v1.16.19.md) · V1.16.19 candidate; pending hosted CI qualification and main integration.
@@ -36,6 +45,8 @@ A concise index of what changed in each product version/revision and accepted sp
 - GitHub enforces governance, regression and release-readiness checks.
 
 ## Unreleased — documentation and governance
+
+- **2026-12-09 · LH-UI-88-S3-S5:** Polish S3/S5 Kits, Locations, Self-Service review, and Administration System CSS alignment (`D3` IBM Plex Sans, `D7` 760 px breakpoint, neutral hairline borders on tinted cards) with Playwright regression coverage (`tests/browser/lh-ui-88-s3-s5.spec.ts`, Issue #88).
 
 - **2026-12-09 · LH-AI-EVAL-HARNESS:** Add synthetic English/Taglish AI evaluation harness (`scripts/ai-eval-harness.mjs`) and adversarial prompt-injection, PII-isolation, cross-role denial, budget, breaker, and AI-off parity test suite (`tests/ai-assist-adversarial.test.ts`, Issue #102).
 

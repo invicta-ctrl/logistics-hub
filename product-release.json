@@ -1,10 +1,9 @@
 {
-  "version": "V1.16.19",
-  "sourceCommit": "b35b2d2c16bbb48e3c6b134de07627cc8530e56e",
-  "record": "docs/road-to-v2/releases/v1.16.19.md",
+  "version": "V1.16.20",
+  "sourceCommit": "2367752d0af2a86bb90381777889b322b33e7a77",
+  "record": "docs/road-to-v2/releases/v1.16.20.md",
   "changes": [
-    "Activity and CSV exports describe catalog suggestions, photo background edits, and duplicate decisions clearly, and can filter by these event types.",
-    "Inventory status priority is separated from badge styling while preserving compact phone rows and full item-sheet status lists.",
-    "Lending Hub, Staff Home Insights, Loans, Self-Service, and System Status preserve keyboard focus and recovery controls during retries."
+    "Kits, Locations, and Self-Service review align phone row and card stacking at 760 px and use plain sans-serif staff stat figures.",
+    "Tinted warning and review cards in Kits, Self-Service review, and Administration System use neutral hairline borders without colored edges."
   ]
 }
