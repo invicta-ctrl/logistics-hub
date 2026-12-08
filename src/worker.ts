@@ -27,6 +27,7 @@ import { closeLoan, createLoan, loanPhoto, loanThumb, loansOverview, officeDay, 
 import { eraseOldDetails, retentionPreview } from "./retention";
 import { selfServiceState, setSelfService } from "./settings";
 import { systemStatus } from "./system-status";
+import { lookupStudentBorrower, studentDirectoryStatus, syncStudentDirectory } from "./student-directory";
 import { linkedPerson } from "./staff-directory";
 import { staffDirectory } from "./staff-directory-routes";
 import { openReorder, stockOverview, updateReorder } from "./stock";
@@ -45,6 +46,9 @@ export type Env = {
   AI?: AiRunner;
   /** Cloudflare Images (item-cutout.ts). Absent unless the deployment adds the binding; then picture cleanup is simply not offered. */
   IMAGES?: ImagesRunner;
+  /** Optional read-only student directory feed URL & bearer key (student-directory.ts). */
+  STUDENT_DIRECTORY_SOURCE_URL?: string;
+  STUDENT_DIRECTORY_API_KEY?: string;
 };
 
 /** The same current switch, binding and allowance apply before and after a photo save. */
@@ -377,8 +381,21 @@ async function staffApi(request: Request, env: Env, url: URL, ctx?: ExecutionCon
     if (path === "/api/staff/admin/activity" && method === "GET") return json(await securityActivity(env.DB));
     if (path === "/api/staff/admin/self-service" && method === "PATCH") return json(await setSelfService(env.DB, account, await body()));
     if (path === "/api/staff/admin/system" && method === "GET") {
-      const [system, assist, cleanup] = await Promise.all([systemStatus(env, url.origin), assistStatus(env.DB, env.AI), cleanupStatus(env.DB, env.IMAGES)]);
-      return json({ ...system, assist, cleanup }, 200, { "cache-control": "private, no-store" });
+      const [system, assist, cleanup, studentDirectory] = await Promise.all([
+        systemStatus(env, url.origin),
+        assistStatus(env.DB, env.AI),
+        cleanupStatus(env.DB, env.IMAGES),
+        studentDirectoryStatus(env.DB, env)
+      ]);
+      return json({ ...system, assist, cleanup, studentDirectory }, 200, { "cache-control": "private, no-store" });
+    }
+    if (path === "/api/staff/admin/student-directory" && method === "GET") {
+      return json(await studentDirectoryStatus(env.DB, env), 200, { "cache-control": "private, no-store" });
+    }
+    if (path === "/api/staff/admin/student-directory/sync" && method === "POST") {
+      const input = await body() as { syncId?: unknown } | null;
+      const syncId = typeof input?.syncId === "string" && input.syncId.trim() ? input.syncId.trim().slice(0, 64) : undefined;
+      return json(await syncStudentDirectory(env.DB, account, { env, syncId }), 200, { "cache-control": "private, no-store" });
     }
     if (path === "/api/staff/admin/cleanup" && method === "PATCH") {
       if (account.role !== "OWNER") return json({ error: "Picture cleanup is turned on or off by the owner." }, 403);
@@ -411,6 +428,10 @@ async function staffApi(request: Request, env: Env, url: URL, ctx?: ExecutionCon
     return json({ error: target ? "Method not allowed." : "Not found." }, target ? 405 : 404);
   }
 
+  if (path === "/api/staff/student-directory/lookup" && method === "GET") {
+    const result = await lookupStudentBorrower(env.DB, url.searchParams.get("id"));
+    return json(result, result.ok ? 200 : 400, { "cache-control": "private, no-store" });
+  }
   if (path === "/api/staff/inventory" && method === "GET") return revisioned(request, env.DB, async () => {
     const [inventory, locations] = await Promise.all([staffInventory(env.DB), locationList(env.DB)]);
     return { ...inventory, locations };
@@ -787,5 +808,9 @@ export default {
       console.error("request_failed", { path: url.pathname, message: error instanceof Error ? error.message : "unknown" });
       return secureHeaders(json({ error: "The service is temporarily unavailable." }, 500), url);
     }
+  },
+  async scheduled(_controller: ScheduledController, env: Env): Promise<void> {
+    if (!env.STUDENT_DIRECTORY_SOURCE_URL?.trim()) return;
+    await syncStudentDirectory(env.DB, null, { env }).catch(() => undefined);
   }
 } satisfies ExportedHandler<Env>;
