@@ -2,6 +2,15 @@
 
 A concise index of what changed in each product version/revision and accepted specification amendment. It complements, but does not replace, the authoritative accepted specifications, `docs/PRODUCT_VERSION_GOVERNANCE.md`, and detailed per-version release records. Entries here never independently prove a release was deployed.
 
+## V1.16.22 — Request correlation and Road-to-V3 foundation
+
+[Release record](docs/road-to-v2/releases/v1.16.22.md) · V1.16.22 candidate; pending hosted CI qualification and main integration.
+
+### What's new
+
+- Responses include a request ID header and error logs record a typed failure class for faster support triage.
+- Unexpected server errors return a short support request ID without exposing internal details.
+
 ## V1.16.21 — Synced student directory
 
 [Release record](docs/road-to-v2/releases/v1.16.21.md) · V1.16.21 candidate; pending hosted CI qualification and main integration.

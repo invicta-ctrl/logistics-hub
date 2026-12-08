@@ -12,7 +12,7 @@ Visual baseline if applicable: Non-UI observability and foundation spec slice; e
 Acceptance and verification: `npx vitest run tests/observability-contract.test.ts tests/v1164-server.test.ts tests/admin-control.test.ts`, `npm run lint`, `npm run build`, `npm run verify:privacy`, `node scripts/check-governance.mjs`, `node scripts/check-docs.mjs`, `node scripts/check-release-metadata.mjs`, and hosted CI.
 Results / evidence / unrun checks: Local lint, build, and `39/39` Vitest tests passed; hosted CI pending.
 Next exact action and stop condition: Commit `V1.16.22` metadata, push PR, wait for hosted CI green, `--merge` to `main`, and record code receipt on Issue #101.
-Release status: V1.16.22 candidate (`slice/lh-rtv3-01-foundation`).
+Release status: V1.16.22 (`33c5e80c248c127bda1e616b13dc10efbb6030a0`, candidate on `slice/lh-rtv3-01-foundation`). See [V1.16.22](road-to-v2/releases/v1.16.22.md).
 
-- Reviewed unchanged: DESIGN.md — no visual or UI changes in `RTV3-01-F4` observability slice (`V1.16.22`).
-- Reviewed unchanged: README.md — setup, test commands, and deployment workflow remain accurate for `V1.16.22` (`RTV3-01`).
+- Reviewed unchanged: DESIGN.md — no visual or UI changes in `V1.16.22` (`33c5e80`).
+- Reviewed unchanged: README.md — setup, test commands, and deployment workflow remain accurate for `V1.16.22` (`33c5e80`, `RTV3-01`).
