@@ -4,7 +4,7 @@ A concise index of what changed in each product version/revision and accepted sp
 
 ## V1.16.22 — Request correlation and Road-to-V3 foundation
 
-[Release record](docs/road-to-v2/releases/v1.16.22.md) · V1.16.22 candidate; pending hosted CI qualification and main integration.
+[Release record](docs/road-to-v2/releases/v1.16.22.md) · [PR #113](https://github.com/invicta-ctrl/logistics-hub/pull/113) (`8d9bdb2`) · DEPLOYED_OWNER_CHECK_PENDING (superseded by V1.16.23).
 
 ### What's new
 
@@ -13,7 +13,7 @@ A concise index of what changed in each product version/revision and accepted sp
 
 ## V1.16.21 — Synced student directory
 
-[Release record](docs/road-to-v2/releases/v1.16.21.md) · V1.16.21 candidate; pending hosted CI qualification and main integration.
+[Release record](docs/road-to-v2/releases/v1.16.21.md) · [PR #112](https://github.com/invicta-ctrl/logistics-hub/pull/112) (`f7201eb`) · DEPLOYED_OWNER_CHECK_PENDING; production D1 migration `0032_student_directory.sql` awaits Cloud Operations (`production-ops.yml`); superseded by V1.16.22.
 
 ### What's new
 
@@ -22,7 +22,7 @@ A concise index of what changed in each product version/revision and accepted sp
 
 ## V1.16.20 — S3 and S5 visual polish
 
-[Release record](docs/road-to-v2/releases/v1.16.20.md) · V1.16.20 candidate; pending hosted CI qualification and main integration.
+[Release record](docs/road-to-v2/releases/v1.16.20.md) · [PR #111](https://github.com/invicta-ctrl/logistics-hub/pull/111) (`da1127b`) · DEPLOYED_OWNER_CHECK_PENDING; owner visual QA tracked in Issue #88; superseded by V1.16.21.
 
 ### What's new
 
@@ -31,7 +31,7 @@ A concise index of what changed in each product version/revision and accepted sp
 
 ## V1.16.19 — Recovery, Inventory status priority, and Activity descriptions
 
-[Release record](docs/road-to-v2/releases/v1.16.19.md) · V1.16.19 candidate; pending hosted CI qualification and main integration.
+[Release record](docs/road-to-v2/releases/v1.16.19.md) · [PR #106](https://github.com/invicta-ctrl/logistics-hub/pull/106) (`d8bb400`) · MERGED_AND_SUPERSEDED by V1.16.20.
 
 ### What's new
 
@@ -63,6 +63,8 @@ A concise index of what changed in each product version/revision and accepted sp
 - GitHub enforces governance, regression and release-readiness checks.
 
 ## Unreleased — documentation and governance
+
+- **2026-12-09 · LH-BUILD-FINGERPRINT-AND-GAPS:** Hash `product-release.json` and `migrations/` into `vite.config.ts` `computeBuildVersion` so every release updates `<meta name="build">` and `sw.js`; add restored-Worker D1+R2 smoke read test (`tests/ops-r2-manifest.test.ts`, Issue #99), AI eval harness latency & modeled cost/task metrics (`scripts/ai-eval-harness.mjs`, `docs/specs/proposed/LH-AI-ASSIST-CONTRACT.md`, Issue #102), and live `304`/status breakdown + local `390×844` lab LCP/CLS telemetry (`docs/evidence/LH-PERF-OBS-01.md`, Issue #92).
 
 - **2026-12-09 · RTV3-01:** Add accepted `RTV3-01` foundation spec (`docs/specs/RTV3-01.md`), `F1` V2 reconciliation (`docs/evidence/RTV3-01-F1.md`), `F4` request correlation (`X-Request-Id`) & typed error classification (`src/measure.ts`, `src/worker.ts`, `tests/observability-contract.test.ts`), and `F5` route inventory (`docs/evidence/RTV3-01-F5-ROUTE-INVENTORY.md`) (Issue #101).
 

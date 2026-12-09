@@ -1,16 +1,8 @@
 import fs from "node:fs";
 import { DatabaseSync, type SQLInputValue } from "node:sqlite";
 
-/** Minimal D1 stand-in over node:sqlite with every real migration applied. */
-export function migratedD1(): { d1: D1Database; sqlite: DatabaseSync } {
-  const sqlite = new DatabaseSync(":memory:");
-  // Like remote D1: foreign keys are enforced and each migration applies atomically.
-  sqlite.exec("PRAGMA foreign_keys = ON");
-  for (const file of fs.readdirSync("migrations").sort()) {
-    sqlite.exec("BEGIN");
-    sqlite.exec(fs.readFileSync(`migrations/${file}`, "utf8"));
-    sqlite.exec("COMMIT");
-  }
+/** Wraps an in-memory node:sqlite DatabaseSync as a minimal D1Database. */
+export function d1FromSqlite(sqlite: DatabaseSync): D1Database {
   const statement = (sql: string, args: SQLInputValue[] = []) => {
     const execute = () => {
       const prepared = sqlite.prepare(sql);
@@ -28,7 +20,7 @@ export function migratedD1(): { d1: D1Database; sqlite: DatabaseSync } {
       }
     };
   };
-  const d1 = {
+  return {
     prepare: (sql: string) => statement(sql),
     batch: async (statements: Array<ReturnType<typeof statement>>) => {
       sqlite.exec("BEGIN");
@@ -41,8 +33,20 @@ export function migratedD1(): { d1: D1Database; sqlite: DatabaseSync } {
         throw error;
       }
     }
-  };
-  return { d1: d1 as unknown as D1Database, sqlite };
+  } as unknown as D1Database;
+}
+
+/** Minimal D1 stand-in over node:sqlite with every real migration applied. */
+export function migratedD1(): { d1: D1Database; sqlite: DatabaseSync } {
+  const sqlite = new DatabaseSync(":memory:");
+  // Like remote D1: foreign keys are enforced and each migration applies atomically.
+  sqlite.exec("PRAGMA foreign_keys = ON");
+  for (const file of fs.readdirSync("migrations").sort()) {
+    sqlite.exec("BEGIN");
+    sqlite.exec(fs.readFileSync(`migrations/${file}`, "utf8"));
+    sqlite.exec("COMMIT");
+  }
+  return { d1: d1FromSqlite(sqlite), sqlite };
 }
 
 /** Minimal R2 stand-in: atomic create-if-absent is evaluated when PUT commits, as on R2. */

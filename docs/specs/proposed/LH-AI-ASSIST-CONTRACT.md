@@ -38,3 +38,14 @@
 - **UX rule:** Inline draft trigger beside relevant form (never a generic chatbot); side-by-side editable fields; explicit unknown/ambiguous flags; manual entry equally fast.
 - **Kill criteria:** Disable pilot immediately via `SWITCH_KEY` / per-task flag if deterministic baseline matches or exceeds assisted accuracy, unsupported-claim rate exceeds threshold, any unauthorized field enters a prompt/log, or Neuron/cost ceiling is hit.
 - **Offline verification harness:** `scripts/ai-eval-harness.mjs` and `tests/ai-assist-adversarial.test.ts` (`docs/specs/LH-AI-EVAL-HARNESS.md`) exercise synthetic English/Taglish evaluation, prompt-injection/schema-poisoning rejection, PII log exclusion, cross-role denial, Neuron caps, breaker trips, and AI-off parity with zero live provider calls.
+
+## 4. Synthetic Deterministic Baseline Results (`V1.16.23` Harness Run)
+
+Measured offline via `evaluateDeterministicVsAssisted` (`scripts/ai-eval-harness.mjs`) on the 46 synthetic English/Taglish/ambiguous/absent cases (`13` catalog items; zero live AI calls):
+
+| Mode | Answered / 46 | Right | Precision | Taglish Right / 24 | Unsupported Claims | Correction Burden | Latency p50 / p95 | Cost / Task |
+|---|---|---|---|---|---|---|---|---|
+| **Deterministic (`trigramSimilarity`)** | `26` | `26` | `100.0%` | `12` | `0` (`0.0%`) | `0.0%` | `0.0899 ms` / `0.1898 ms` | `0` Neurons |
+| **Assisted (`ambient-assist.ts` modeled ref)** | — | — | Gate: `>= 95.0%` (`support >= 30`) | Must beat `12/24` (`fixes > breaks`) | Gate: `<= 5.0%` | — | Local harness ref (`0.0876 ms` / `0.3325 ms`) | Modeled `0.65` Neurons/text call, `3.6` Neurons/photo call (`V1.15` live ref) |
+
+**Result:** Deterministic baseline achieves `100.0%` precision on the `26` cases it answers (`0` unsupported claims, `0` Neurons) and abstains cleanly on `10/10` absent/ambiguous inputs, leaving `12/24` Taglish cases unanswered. Any future pilot AI adapter must exceed `26` answered (`>= 30` support), achieve `fixes > breaks` on Taglish cases, keep `precision >= 95%`, and keep `unsupportedClaimRate <= 5%` before owner pilot acceptance.

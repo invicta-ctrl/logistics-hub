@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import worker, { type Env } from "../src/worker";
 import { hashPassword } from "../src/session";
 import { PROBE_LIMIT_MS } from "../src/system-status";
+import { computeBuildVersion } from "../vite.config";
 import { memoryR2, migratedD1 } from "./d1-sqlite";
 
 const origin = "https://hub.example.test";
@@ -146,10 +147,27 @@ describe("Administration > System", () => {
 
   it.runIf(fs.existsSync("dist/build.json"))("the normal build carries the governed release source without exposing a second metadata asset", () => {
     const release = JSON.parse(fs.readFileSync("product-release.json", "utf8")) as { version: string; sourceCommit: string; record: string; changes: string[] };
-    const artifact = JSON.parse(fs.readFileSync("dist/build.json", "utf8")) as { product: unknown };
+    const artifact = JSON.parse(fs.readFileSync("dist/build.json", "utf8")) as { version: string; product: unknown };
     expect(artifact.product).toEqual(release);
     expect(fs.readFileSync(release.record, "utf8")).toContain(release.sourceCommit);
     expect(fs.existsSync("dist/product-release.json")).toBe(false);
+    expect(fs.readFileSync("dist/index.html", "utf8")).toContain(`<meta name="build" content="${artifact.version}" />`);
+    expect(fs.readFileSync("dist/staff/catalogue.html", "utf8")).toContain(`<meta name="build" content="${artifact.version}" />`);
+    expect(fs.readFileSync("dist/sw.js", "utf8")).toContain(artifact.version);
+  });
+
+  it("changes the build fingerprint whenever product-release.json or migrations change", () => {
+    const base = {
+      bundleKeys: ["assets/main-abc.js", "index.html", "staff/catalogue.html"],
+      pageSources: ["<html>index</html>", "<html>catalogue</html>"],
+      migrations: ["0001_core.sql", "0032_student_directory.sql"],
+      productReleaseRaw: JSON.stringify({ version: "V1.16.21" })
+    };
+    const v1 = computeBuildVersion(base);
+    expect(v1).toMatch(/^[0-9a-f]{12}$/);
+    expect(computeBuildVersion(base)).toBe(v1);
+    expect(computeBuildVersion({ ...base, productReleaseRaw: JSON.stringify({ version: "V1.16.22" }) })).not.toBe(v1);
+    expect(computeBuildVersion({ ...base, migrations: [...base.migrations, "0033_next.sql"] })).not.toBe(v1);
   });
 
   it("reports an unreadable migration table as unknown, not as a failed database", async () => {

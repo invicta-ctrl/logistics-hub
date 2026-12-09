@@ -247,5 +247,11 @@ describe("cross-role authorization denial, budget caps, breaker, and AI-off pari
     });
     expect(created.status).toBe(201);
     expect(ROLE_MODELS.VISION_EXTRACT).toBe("@cf/google/gemma-4-26b-a4b-it");
+
+    const metrics = evaluateDeterministicVsAssisted({ assistFn: () => null });
+    expect(metrics.deterministic.neuronsPerTask).toBe(0);
+    expect(metrics.deterministic.latencyMs.p50).toBeGreaterThanOrEqual(0);
+    expect(metrics.assisted.neuronsPerTask).toBeGreaterThan(0);
+    expect(metrics.assisted.latencyMs.p95).toBeGreaterThanOrEqual(metrics.assisted.latencyMs.p50);
   });
 });

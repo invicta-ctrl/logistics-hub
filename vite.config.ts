@@ -42,6 +42,24 @@ function offlineFiles(bundle: Rollup.OutputBundle): { files: string[]; catalogue
 }
 
 /**
+ * Computes the 12-hex build fingerprint from client bundle keys, rendered HTML pages,
+ * migration filenames, and the governed `product-release.json` contents so Worker-only
+ * or release-metadata changes also invalidate `<meta name="build">` and `sw.js`.
+ */
+export function computeBuildVersion(input: {
+  bundleKeys: string[];
+  pageSources: string[];
+  migrations: string[];
+  productReleaseRaw: string;
+}): string {
+  const hash = createHash("sha256").update([...input.bundleKeys].sort().join("\n"));
+  for (const source of input.pageSources) hash.update("\0").update(source);
+  hash.update("\0").update([...input.migrations].sort().join("\n"));
+  hash.update("\0").update(input.productReleaseRaw);
+  return hash.digest("hex").slice(0, 12);
+}
+
+/**
  * Builds the service worker (src/sw.ts) as one classic script at /sw.js with this build's version
  * and file list baked in. Any change to the app changes sw.js, which is how installed phones learn
  * there is an update.
@@ -55,10 +73,22 @@ function serviceWorker(): Plugin {
       const offline = offlineFiles(bundle);
       const files = [...offline.files, ...PUBLIC_SHELL];
       const catalogue = [...offline.catalogue, ...CATALOGUE_SHELL];
-      // Every file of the build counts toward the version, so a staff-only change also updates phones.
-      const hash = createHash("sha256").update(Object.keys(bundle).sort().join("\n"));
-      for (const name of PAGES) { const page = bundle[name]; hash.update(page?.type === "asset" ? String(page.source) : ""); }
-      const version = hash.digest("hex").slice(0, 12);
+      const migrations = readdirSync("migrations").filter((name) => name.endsWith(".sql")).sort();
+      // Governed release identity travels only in this deploy's private build record, and hashes into the build version.
+      let productReleaseRaw = "";
+      try { productReleaseRaw = readFileSync("product-release.json", "utf8"); } catch { /* Unknown rather than a fabricated release. */ }
+      let product: unknown = null;
+      try { product = productReleaseRaw ? JSON.parse(productReleaseRaw) : null; } catch { /* Unknown rather than a fabricated release. */ }
+      // Every file of the build, plus migrations and product release metadata, counts toward the version.
+      const version = computeBuildVersion({
+        bundleKeys: Object.keys(bundle),
+        pageSources: PAGES.map((name) => {
+          const page = bundle[name];
+          return page?.type === "asset" ? String(page.source) : "";
+        }),
+        migrations,
+        productReleaseRaw
+      });
       // Each page names the build it belongs to, so a staff tab can tell when the Worker runs a newer one (V1.16.4 §4.8, src/ui.ts).
       for (const name of PAGES) {
         const page = bundle[name];
@@ -76,10 +106,6 @@ function serviceWorker(): Plugin {
       // Worker, so it can only describe the code that is answering. The commit is whatever the build environment states: Workers
       // Builds and GitHub Actions both set one; a local build states none and the page says so.
       const commit = [process.env.WORKERS_CI_COMMIT_SHA, process.env.GITHUB_SHA].find((value) => /^[0-9a-f]{40}$/.test(value ?? "")) ?? null;
-      const migrations = readdirSync("migrations").filter((name) => name.endsWith(".sql")).sort();
-      // Governed release identity travels only in this deploy's private build record.
-      let product: unknown = null;
-      try { product = JSON.parse(readFileSync("product-release.json", "utf8")); } catch { /* Unknown rather than a fabricated release. */ }
       this.emitFile({ type: "asset", fileName: "build.json", source: JSON.stringify({ version, commit, builtAt: new Date().toISOString(), migrations, product }) });
     }
   };

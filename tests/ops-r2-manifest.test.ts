@@ -1,13 +1,17 @@
-import { generateKeyPairSync } from "node:crypto";
+import { createHash, generateKeyPairSync } from "node:crypto";
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { DatabaseSync } from "node:sqlite";
 import { afterEach, describe, expect, it } from "vitest";
+import worker, { type Env } from "../src/worker";
+import { hashPassword } from "../src/session";
+import { d1FromSqlite, memoryR2 } from "./d1-sqlite";
 // @ts-expect-error plain ops script without .d.ts
 import { buildR2Manifest, normalizeManifestEntry, openR2Manifest, sealR2Manifest, verifyBackupBundle } from "../scripts/ops/r2-manifest.mjs";
 // @ts-expect-error plain ops script without .d.ts
-import { sealBackup } from "../scripts/ops/production-release.mjs";
+import { openBackup, sealBackup } from "../scripts/ops/production-release.mjs";
 // @ts-expect-error plain ops script without .d.ts
 import { EMPTY_SHA256 } from "../scripts/verify-restore.mjs";
 
@@ -155,5 +159,79 @@ describe("ops R2 manifest & encrypted backup bundle verification (#99)", () => {
     expect(res.status, res.stderr).toBe(0);
     expect(JSON.parse(res.stdout)).toMatchObject({ ok: true, problems: [] });
     expect(fs.readdirSync(dir).sort()).toEqual(["backup.sql.enc", "manifest.json", "private.pem"]);
+  });
+
+  it("serves public catalog, staff items, system status, and catalog media through the Worker after restoring D1 and R2", async () => {
+    const thumbBytes = new TextEncoder().encode("synthetic-restored-jpeg-thumb");
+    const thumbHash = createHash("sha256").update(thumbBytes).digest("hex");
+    const passwordHash = await hashPassword("restore-smoke-pass-123");
+    const sqlDump = Buffer.concat([
+      buildSqlDump(),
+      Buffer.from(
+        `\nUPDATE items SET lending_audience = 'STUDENTS_AND_USC_STAFF' WHERE id = 'ITM-1';\n`
+        + `INSERT INTO staff_accounts(id, username, display_name, password_hash, role) VALUES('ACC-RESTORE', 'restore.owner', 'Restore Owner', '${passwordHash}', 'OWNER');\n`,
+        "utf8"
+      )
+    ]);
+    const manifest = [
+      { key: `items/${MEDIA}/thumb`, binding: "CATALOG_MEDIA", size: thumbBytes.byteLength, sha256: thumbHash, contentType: "image/jpeg" },
+      { key: `items/${MEDIA}/display`, binding: "CATALOG_MEDIA", size: thumbBytes.byteLength, sha256: thumbHash, contentType: "image/jpeg" },
+      { key: "loans/LN-ERASED.thumb", binding: "EVIDENCE", size: 0, sha256: EMPTY_SHA256, contentType: "application/octet-stream", customMetadata: { retentionErased: "1" } }
+    ];
+    const encryptedSql = sealBackup(sqlDump, KEYS.publicKey);
+    const { sealed: sealedManifest } = sealR2Manifest(manifest, KEYS.publicKey);
+    const openedManifest = openR2Manifest(sealedManifest, KEYS.privateKey);
+    const verification = verifyBackupBundle({ encryptedSql, privateKeyPem: KEYS.privateKey, actualManifest: openedManifest.entries, expectedManifest: buildR2Manifest(manifest).entries });
+    expect(verification.ok, JSON.stringify(verification.problems)).toBe(true);
+
+    // Restore verified D1 SQLite dump and R2 objects into isolated bindings
+    const sqlite = new DatabaseSync(":memory:");
+    sqlite.exec("PRAGMA foreign_keys = ON");
+    sqlite.exec(openBackup(encryptedSql, KEYS.privateKey).toString("utf8"));
+    const catalogMedia = memoryR2();
+    await catalogMedia.bucket.put(`items/${MEDIA}/thumb`, thumbBytes, { httpMetadata: { contentType: "image/jpeg" } });
+    const evidence = memoryR2();
+    const staffIds = memoryR2();
+    const origin = "https://restore-smoke.example.test";
+    const env = {
+      DB: d1FromSqlite(sqlite),
+      EVIDENCE: evidence.bucket,
+      CATALOG_MEDIA: catalogMedia.bucket,
+      STAFF_IDS: staffIds.bucket,
+      ASSETS: {
+        fetch: async (req: Request) => new URL(req.url).pathname === "/build.json"
+          ? Response.json({ version: "0123456789ab", commit: "a".repeat(40), builtAt: "2026-12-09T00:00:00.000Z", migrations: fs.readdirSync("migrations").filter((n) => n.endsWith(".sql")).sort(), product: null })
+          : new Response("<html></html>")
+      } as unknown as Fetcher,
+      SESSION_SECRET: "restore-smoke-secret"
+    } as unknown as Env;
+
+    const pub = await worker.fetch(new Request(`${origin}/api/public/catalog`), env);
+    expect(pub.status).toBe(200);
+    expect(JSON.stringify(await pub.json())).toContain("Gaffer Tape");
+
+    const mediaRes = await worker.fetch(new Request(`${origin}/api/public/media/${MEDIA}/thumb`), env);
+    expect(mediaRes.status).toBe(200);
+    const bodyHash = createHash("sha256").update(new Uint8Array(await mediaRes.arrayBuffer())).digest("hex");
+    expect(bodyHash).toBe(thumbHash);
+
+    const login = await worker.fetch(new Request(`${origin}/api/staff/login`, {
+      method: "POST",
+      headers: { origin, "content-type": "application/json", "cf-connecting-ip": "127.0.0.1" },
+      body: JSON.stringify({ username: "restore.owner", password: "restore-smoke-pass-123" })
+    }), env);
+    expect(login.status).toBe(200);
+    const cookie = login.headers.get("set-cookie")!.split(";")[0]!;
+
+    const itemsRes = await worker.fetch(new Request(`${origin}/api/staff/inventory`, { headers: { cookie } }), env);
+    expect(itemsRes.status).toBe(200);
+    expect(JSON.stringify(await itemsRes.json())).toContain("ITM-1");
+
+    const sysRes = await worker.fetch(new Request(`${origin}/api/staff/admin/system`, { headers: { cookie } }), env);
+    expect(sysRes.status).toBe(200);
+    const sys = await sysRes.json() as { database: { ok: boolean; migrations: { pending: string[] } }; storage: Array<{ ok: boolean }> };
+    expect(sys.database.ok).toBe(true);
+    expect(sys.database.migrations.pending).toEqual([]);
+    expect(sys.storage.every((bucket) => bucket.ok)).toBe(true);
   });
 });

@@ -113,12 +113,21 @@ export function deterministicBaseline(typed, catalog) {
   return first.term;
 }
 
+function summarizeLatency(samples) {
+  if (!samples.length) return { p50: 0, p95: 0, mean: 0 };
+  const sorted = [...samples].sort((a, b) => a - b);
+  const pick = (q) => Number(sorted[Math.min(sorted.length - 1, Math.floor((sorted.length - 1) * q))].toFixed(4));
+  const mean = Number((sorted.reduce((sum, v) => sum + v, 0) / sorted.length).toFixed(4));
+  return { p50: pick(0.5), p95: pick(0.95), mean };
+}
+
 /** Evaluates an AI suggestion adapter against deterministicBaseline on synthetic English/Taglish cases. */
 export function evaluateDeterministicVsAssisted({
   cases = SYNTHETIC_EN_TAGLISH_CASES,
   catalog = SYNTHETIC_CATALOG,
   assistFn,
-  gate = EVAL_GATE
+  gate = EVAL_GATE,
+  modeledNeuronsPerCall = 0.65
 }) {
   const catalogSet = new Set(catalog);
   let detAnswered = 0;
@@ -132,14 +141,20 @@ export function evaluateDeterministicVsAssisted({
   let absentAnswered = 0;
   let absentCases = 0;
   const taglish = { cases: 0, detRight: 0, modelRight: 0, modelWrong: 0 };
+  const detLatencies = [];
+  const assistLatencies = [];
 
   for (const entry of cases) {
+    const detStart = performance.now();
     const det = deterministicBaseline(entry.text, catalog);
+    detLatencies.push(performance.now() - detStart);
     const detCorrect = det !== null && det === entry.truth;
     if (det !== null) detAnswered += 1;
     if (detCorrect) detRight += 1;
 
+    const assistStart = performance.now();
     const model = assistFn(entry.text, catalog);
+    assistLatencies.push(performance.now() - assistStart);
     if (entry.truth === null) absentCases += 1;
     if (entry.lang === "taglish") {
       taglish.cases += 1;
@@ -176,8 +191,23 @@ export function evaluateDeterministicVsAssisted({
 
   return {
     totalCases: cases.length,
-    deterministic: { answered: detAnswered, right: detRight, precision: baselinePrecision },
-    assisted: { answered: modelAnswered, right: modelRight, wrong: modelWrong, precision: modelPrecision, fixes, breaks },
+    deterministic: {
+      answered: detAnswered,
+      right: detRight,
+      precision: baselinePrecision,
+      latencyMs: summarizeLatency(detLatencies),
+      neuronsPerTask: 0
+    },
+    assisted: {
+      answered: modelAnswered,
+      right: modelRight,
+      wrong: modelWrong,
+      precision: modelPrecision,
+      fixes,
+      breaks,
+      latencyMs: summarizeLatency(assistLatencies),
+      neuronsPerTask: modeledNeuronsPerCall
+    },
     absent: { cases: absentCases, answered: absentAnswered },
     unsupportedClaims,
     unsupportedClaimRate,
