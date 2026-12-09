@@ -23,3 +23,7 @@ The public catalog reads the existing posted movement ledger by index for each e
 ## Synced student directory (LH-STUDENT-01)
 
 `migrations/0032_student_directory.sql` adds `student_directory` and `student_directory_sync_state`. `src/student-directory.ts` provides atomic generation-based sync from an optional read-only external source (`STUDENT_DIRECTORY_SOURCE_URL`), exact normalized-ID lookup for authenticated Hub staff (`GET /api/staff/student-directory/lookup` with `private, no-store`), Admin sync controls (`GET/POST /api/staff/admin/student-directory`), and graceful pre-migration fallback (`DIRECTORY_UNAVAILABLE` + `manualFallbackAllowed: true`) when `0032` has not yet been applied in production. Historical `loans` records are never mutated.
+
+## Request correlation and error classification (`RTV3-01-F4`)
+
+`src/measure.ts` (`newRequestId`, `classifyError`, `costLine`) and `src/worker.ts` attach an opaque 12-hex `X-Request-Id` header on `/api/*` responses, record `requestId` and typed `errorClass` in `staff_request` and `request_failed` logs without PII or raw query parameters, and return `{ error, requestId }` on unexpected 500 responses.

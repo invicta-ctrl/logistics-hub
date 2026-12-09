@@ -1,9 +1,9 @@
 {
-  "version": "V1.16.21",
-  "sourceCommit": "5013c2fe11ca69ed465e1a70c4c465e2467a3662",
-  "record": "docs/road-to-v2/releases/v1.16.21.md",
+  "version": "V1.16.22",
+  "sourceCommit": "33c5e80c248c127bda1e616b13dc10efbb6030a0",
+  "record": "docs/road-to-v2/releases/v1.16.22.md",
   "changes": [
-    "Staff lending looks up an exact 8-digit student ID against the synced directory and keeps manual entry available.",
-    "System status shows student directory readiness and sync controls while degrading gracefully before migration."
+    "Responses include a request ID header and error logs record a typed failure class for faster support triage.",
+    "Unexpected server errors return a short support request ID without exposing internal details."
   ]
 }

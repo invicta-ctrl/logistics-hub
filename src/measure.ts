@@ -60,11 +60,63 @@ export function serverTiming(cost: Cost): string {
   return `d1;dur=${cost.d1.ms};desc="${cost.d1.calls} calls", r2;dur=${cost.r2.ms};desc="${cost.r2.calls} calls", total;dur=${Date.now() - cost.started}`;
 }
 
+/** Typed failure classes for structured observability (`RTV3-01-F4`). */
+export type ErrorClass =
+  | "INPUT"
+  | "AUTH"
+  | "FORBIDDEN"
+  | "NOT_FOUND"
+  | "CONFLICT"
+  | "RATE_LIMITED"
+  | "UPSTREAM"
+  | "DATABASE"
+  | "STORAGE"
+  | "INTERNAL";
+
+/** Short opaque correlation identifier (12 hex chars, zero PII). */
+export const newRequestId = (): string => crypto.randomUUID().replace(/-/g, "").slice(0, 12);
+
+/** Maps an HTTP status or thrown error to a fixed failure class without leaking error messages. */
+export function classifyError(error: unknown, status?: number): ErrorClass {
+  if (status === 401) return "AUTH";
+  if (status === 403) return "FORBIDDEN";
+  if (status === 404 || status === 405) return "NOT_FOUND";
+  if (status === 409) return "CONFLICT";
+  if (status === 429) return "RATE_LIMITED";
+  if (status !== undefined && status >= 400 && status < 500) return "INPUT";
+  const message = error instanceof Error ? error.message : String(error ?? "");
+  if (/D1|SQLITE|SQL|database/i.test(message)) return "DATABASE";
+  if (/R2|bucket|storage/i.test(message)) return "STORAGE";
+  if (/timeout|abort|fetch|network|upstream/i.test(message)) return "UPSTREAM";
+  return "INTERNAL";
+}
+
 /**
  * The one structured line per answered staff request worth recording: every write, and every read that sent a body (a 304 is
  * the cheap path working and is left out, so the volume stays within the Workers Logs allowance). Route, never the address.
  */
-export function costLine(route: string, method: string, status: number, bytes: number | null, cost: Cost): Record<string, unknown> | null {
+export function costLine(
+  route: string,
+  method: string,
+  status: number,
+  bytes: number | null,
+  cost: Cost,
+  meta?: { requestId?: string; errorClass?: ErrorClass | null }
+): Record<string, unknown> | null {
   if (method === "GET" && status === 304) return null;
-  return { event: "staff_request", route, method, status, ms: Date.now() - cost.started, d1Calls: cost.d1.calls, d1Ms: cost.d1.ms, r2Calls: cost.r2.calls, r2Ms: cost.r2.ms, bytes };
+  const line: Record<string, unknown> = {
+    event: "staff_request",
+    route,
+    method,
+    status,
+    ms: Date.now() - cost.started,
+    d1Calls: cost.d1.calls,
+    d1Ms: cost.d1.ms,
+    r2Calls: cost.r2.calls,
+    r2Ms: cost.r2.ms,
+    bytes
+  };
+  if (meta?.requestId) line.requestId = meta.requestId;
+  if (meta?.errorClass) line.errorClass = meta.errorClass;
+  return line;
 }
