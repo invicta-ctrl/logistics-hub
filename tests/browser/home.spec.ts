@@ -454,3 +454,30 @@ test("coordinator views: Table, Board, and Calendar render live data and switch 
   await expect(page).toHaveURL(/\/staff\/home$/);
   await expect(page.getByRole("heading", { level: 2, name: "Needs attention" })).toBeVisible();
 });
+
+test("dedicated Scan item opens the intelligent scanner sheet without leaving Home, compares against catalogue, and offers Register as new item", async ({ page }) => {
+  await setup(page);
+  await page.route("**/api/staff/catalogue/photo-name", (route) => route.fulfill({
+    contentType: "application/json",
+    body: JSON.stringify({ name: "3M Micropore Tape", brand: "3M", model: "1530-1", packaging: "Box of 12", outcome: "NAMED" })
+  }));
+  await page.route("**/api/staff/inventory", (route) => route.fulfill({
+    contentType: "application/json",
+    body: JSON.stringify({
+      items: [{ id: "ITM-TAPE", name: "3M Micropore Tape 1in", category: "MEDICAL", unit: "roll", onHand: 10, location: "Cabinet 1" }]
+    })
+  }));
+
+  await page.setViewportSize({ width: 1366, height: 900 });
+  await page.goto("/staff/home");
+  await page.locator("#home-quick-scan").click();
+  await expect(page).toHaveURL(/\/staff\/home$/);
+  await expect(page.locator("#item-scanner-sheet")).toBeVisible();
+
+  const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64");
+  await page.locator("#scanner-pick-input").setInputFiles({ name: "tape.png", mimeType: "image/png", buffer: png });
+  await expect(page.locator("#item-scanner-sheet")).toContainText("3M Micropore Tape");
+  await expect(page.locator("#item-scanner-sheet")).toContainText("Brand: 3M");
+  await expect(page.locator("#item-scanner-sheet .scanner-match")).toContainText("3M Micropore Tape 1in");
+  await expect(page.locator("#scanner-register-new")).toBeVisible();
+});

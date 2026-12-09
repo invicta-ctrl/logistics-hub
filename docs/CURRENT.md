@@ -35,3 +35,8 @@ Release status: V2.0.2 candidate (`d6d0c6efbe52eef8e8e368366d41e0dfa96da42d`). S
 - Reviewed unchanged: README.md — Coordinator views do not alter setup or test commands.
 - Reviewed unchanged: TECHNICAL-OVERVIEW.md — runtime stack and bindings remain unchanged.
 - Reviewed unchanged: README.md — V2.0.2 release metadata (d6d0c6e) does not alter setup or test commands.
+- Reviewed unchanged: ARCHITECTURE.md — Dedicated item scanner reuses existing photo-name and inventory APIs without schema changes.
+- Reviewed unchanged: DESIGN.md — Dedicated item scanner sheet preserves institutional tokens, 44 px touch targets, and WCAG AA contrast.
+- Reviewed unchanged: QUALITY.md — Dedicated item scanner and mobile Search test updates preserve all release gates.
+- Reviewed unchanged: README.md — Dedicated item scanner does not alter setup or test commands.
+- Reviewed unchanged: TECHNICAL-OVERVIEW.md — runtime stack and bindings remain unchanged.

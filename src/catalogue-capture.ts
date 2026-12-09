@@ -227,6 +227,21 @@ export async function captureScreen(who: Signed, sessionId: string, hosted?: Hos
     location.hidden = false;
     $("#cat-more").querySelector("summary")!.after(location);
   }
+  if (direct) {
+    try {
+      const rawDraft = sessionStorage.getItem("hub-scan-draft");
+      if (rawDraft) {
+        sessionStorage.removeItem("hub-scan-draft");
+        const draft = JSON.parse(rawDraft) as { name?: string; brand?: string; model?: string; packaging?: string };
+        const nameInput = $<HTMLInputElement>("#cat-name");
+        const modelInput = $<HTMLInputElement>("#cat-model");
+        if (nameInput && !nameInput.value && draft.name) nameInput.value = draft.name;
+        if (modelInput && !modelInput.value && draft.model) modelInput.value = draft.model;
+        if (draft.brand) photoBrand = draft.brand;
+        if (draft.packaging) photoPackaging = draft.packaging;
+      }
+    } catch { /* storage blocked */ }
+  }
   if (hosted?.autoScan) {
     const status = $("#cat-photo-status");
     status.hidden = false;

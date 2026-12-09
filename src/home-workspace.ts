@@ -214,7 +214,7 @@ async function homePage(): Promise<void> {
               <button type="button" data-home-view="board" aria-pressed="false">Board</button>
               <button type="button" data-home-view="calendar" aria-pressed="false">Calendar</button>
             </div>
-            <a class="button button--primary" id="home-quick-scan" href="/staff/items?add=1&scan=1" data-route>${icon("camera")}Scan item</a>
+            <button type="button" class="button button--primary" id="home-quick-scan" data-scan-item>${icon("camera")}Scan item</button>
             <a class="button button--secondary" id="home-quick-loan" href="/staff/loans" data-route>${icon("swap")}Loans</a>
           </div>
         </div>

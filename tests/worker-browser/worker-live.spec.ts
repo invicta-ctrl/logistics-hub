@@ -451,7 +451,7 @@ test("phones get Home, Find and More in a bottom bar and every other section und
   await signIn(page);
   const sections = page.getByRole("navigation", { name: "Sections" });
   await expect(sections.getByRole("link", { name: /^Home/ })).toBeVisible();
-  await expect(sections.getByRole("button", { name: "Find" })).toBeVisible();
+  await expect(page.locator("header.app-bar").getByRole("button", { name: "Search" })).toBeVisible();
   for (const name of ["Items", "Low & out of stock", "Loans", "Self-Service", "Activity"]) await expect(sections.getByRole("link", { name: new RegExp(`^${name}`) })).toBeHidden();
   const bar = (await sections.boundingBox())!;
   expect(bar.y + bar.height).toBeCloseTo(800, 0);

@@ -335,7 +335,7 @@ export function shell(session: Session, section: Section, main: Html): void {
               const mobileKeep = entry.id === "home" || entry.id === "items" || entry.id === "loans";
               const link = html`<a class="app-nav__link ${mobileKeep ? "" : "app-nav__link--more"}" href="${entry.href}" data-route data-tip="${entry.text}" ${entry.id === "items" ? html`data-parent` : ""} ${current(entry.id)}>${icon(entry.icon)}<span class="app-nav__text">${entry.text}${badge(entry.id)}</span></a>`;
               return entry.id === "items"
-                ? html`<div class="app-nav__items" data-nav-group="items">${link}${foldButton("items", "Items pages", "nav-items-pages")}<div class="app-nav__members"><div class="app-nav__fold-inner">${railChildren}</div></div></div><a class="app-nav__link app-nav__scan" href="/staff/items?add=1&scan=1" data-route>${icon("camera")}<span class="app-nav__text">Scan</span></a>`
+                ? html`<div class="app-nav__items" data-nav-group="items">${link}${foldButton("items", "Items pages", "nav-items-pages")}<div class="app-nav__members"><div class="app-nav__fold-inner">${railChildren}</div></div></div><button type="button" class="app-nav__link app-nav__scan" data-scan-item>${icon("camera")}<span class="app-nav__text">Scan</span></button>`
                 : link;
             });
             const slug = group.toLowerCase();
@@ -420,6 +420,7 @@ export function shell(session: Session, section: Section, main: Html): void {
     document.querySelector("[data-find]")?.addEventListener("click", () => openSearch(search));
   }
   listenForSearchKey();
+  listenForScanButton();
 }
 
 /** Tells the menu's openers, found as the bar was drawn, whether it is open. */
@@ -445,6 +446,18 @@ export const SEARCH_KEYS = MAC ? "⌘K" : "Ctrl K";
 function openSearch(button: HTMLElement): void {
   void import("./search-palette").then((module) => module.togglePalette(button.dataset.admin === "1"))
     .catch(() => toast("Search could not load. Check your connection and try again.", "error"));
+}
+
+let scanBound = false;
+function listenForScanButton(): void {
+  if (scanBound) return;
+  scanBound = true;
+  document.addEventListener("click", (event) => {
+    const button = (event.target as Element).closest<HTMLElement>("[data-scan-item]");
+    if (!button) return;
+    void import("./item-scanner").then((module) => module.openItemScanner(button))
+      .catch(() => toast("Scanner could not load. Check your connection and try again.", "error"));
+  });
 }
 
 let searchKey = false;

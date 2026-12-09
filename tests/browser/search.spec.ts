@@ -216,8 +216,8 @@ test("phones open search from Find in the bottom bar, full screen with a way bac
   await setup(page);
   // The phone bar is Home, Items, Scan, Loans and More; Search sits in the top bar.
   const bar = page.getByRole("navigation", { name: "Sections" });
-  await expect(bar.getByRole("link")).toHaveCount(4);
-  await expect(bar.getByRole("link", { name: "Scan" })).toBeVisible();
+  await expect(bar.getByRole("link")).toHaveCount(3);
+  await expect(bar.getByRole("button", { name: "Scan" })).toBeVisible();
   await expect(bar.getByRole("button", { name: "More" })).toBeVisible();
   const button = page.locator("header.app-bar").getByRole("button", { name: "Search" });
   const box = (await button.boundingBox())!;
