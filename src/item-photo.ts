@@ -511,8 +511,7 @@ export function photoPanel(host: HTMLElement, options: PhotoSubject & { id: stri
         else focus("[data-save]");
       }, () => { cropping = false; draw(); focus("[data-crop-photo]"); }, {
         initialCrop: staged?.crop ?? photo?.crop,
-        allowRotate: !cropExisting,
-        onRotate: (rotated) => { if (revision === selection) staged = originalStaged = rotated; }
+        allowRotate: !cropExisting
       });
       return;
     }

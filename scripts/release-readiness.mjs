@@ -79,7 +79,7 @@ function runChecks(selected) {
     if (reports[name] && report.checks.at(-1).status === 'pass') {
       try {
         const evidence = readJsonSafe(resolve(evidenceDir, reports[name]));
-        if (name === 'test:perf' && 'results' in evidence && (!Array.isArray(evidence.results) || evidence.results.length === 0 || !evidence.results.every((r) => r && r.exitCode === 0 && r.report))) {
+        if (name === 'test:perf' && (!Array.isArray(evidence.results) || evidence.results.length === 0 || !evidence.results.every((r) => r && r.exitCode === 0 && r.report && typeof r.report === 'object'))) {
           throw Error('Incomplete performance suite results');
         }
       } catch (error) {
@@ -122,7 +122,7 @@ function finalizeCollected(collectedRoot) {
       if (reports[name] && entry.status === 'pass') {
         try {
           const evidence = readJsonSafe(resolve(collected, group.dir, reports[name]));
-          if (name === 'test:perf' && 'results' in evidence && (!Array.isArray(evidence.results) || evidence.results.length === 0 || !evidence.results.every((r) => r && r.exitCode === 0 && r.report))) {
+          if (name === 'test:perf' && (!Array.isArray(evidence.results) || evidence.results.length === 0 || !evidence.results.every((r) => r && r.exitCode === 0 && r.report && typeof r.report === 'object'))) {
             throw Error('Incomplete performance suite results');
           }
         } catch (error) {

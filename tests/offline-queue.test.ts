@@ -96,4 +96,12 @@ describe("the phone's queue", () => {
     const batch = nextBatch([poisonedBorrow, linkedReturn, unrelatedFresh], NOW);
     expect(batch.map((e) => e.id)).toEqual([unrelatedFresh.id, poisonedBorrow.id, linkedReturn.id]);
   });
+
+  it("excludes not-yet-due poison borrows and their linked returns during non-forced sync", () => {
+    const backoffBorrow = local("BORROW", { seq: 1, attempts: 5, nextAttemptAt: NOW + 60_000 });
+    const linkedReturn = local("RETURN", { seq: 2, loanEventId: backoffBorrow.id, attempts: 0, nextAttemptAt: 0 });
+    const dueFresh = local("TAKE", { seq: 3, attempts: 0, nextAttemptAt: 0 });
+    const batch = nextBatch([backoffBorrow, linkedReturn, dueFresh], NOW, false);
+    expect(batch.map((e) => e.id)).toEqual([dueFresh.id]);
+  });
 });

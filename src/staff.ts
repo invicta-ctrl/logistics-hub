@@ -605,9 +605,9 @@ export async function workspace(): Promise<void> {
     void loadDetail(id, tab);
   }
 
-  function openAdd(): void {
+  function openAdd(autoScan = false): void {
     if (!session) return;
-    if (panel.unsaved()) { void panel.discardOk().then((discard) => { if (discard) openAdd(); }); return; }
+    if (panel.unsaved()) { void panel.discardOk().then((discard) => { if (discard) openAdd(autoScan); }); return; }
     stopAdding();
     const generation = addGeneration;
     addEdits = () => false;
@@ -633,6 +633,7 @@ export async function workspace(): Promise<void> {
         startSending({ owner: session.id, legacy: true });
         await captureScreen({ mode: "signed-in", session, access: null }, started.id, {
           host,
+          autoScan,
           onCleanup: (cleanup) => { if (current()) addCleanups.push(cleanup); else cleanup(); },
           edits: (check) => { if (current()) addEdits = check; }
         });
@@ -640,12 +641,12 @@ export async function workspace(): Promise<void> {
         if (!current()) return;
         if (error instanceof ApiError && error.status === 401) return expired();
         mount(host, emptyState("Add items could not be opened", failure(error), html`<button type="button" class="button button--secondary" id="add-retry">Try again</button>`, "error", 2));
-        host.querySelector("#add-retry")!.addEventListener("click", openAdd);
+        host.querySelector("#add-retry")!.addEventListener("click", () => openAdd(autoScan));
       }
     })();
   }
-  document.querySelector("#add-items")!.addEventListener("click", openAdd);
-  if (params.get("add") === "1") openAdd();
+  document.querySelector("#add-items")!.addEventListener("click", () => openAdd());
+  if (params.get("add") === "1") openAdd(params.get("scan") === "1");
 
   async function fetchDetail(id: string): Promise<Detail | null> {
     const loaded = await api<Detail>(`/api/staff/items/${encodeURIComponent(id)}`);
