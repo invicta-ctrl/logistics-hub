@@ -332,9 +332,10 @@ export function shell(session: Session, section: Section, main: Html): void {
         ${sections.length ? html`<nav class="app-nav" aria-label="Sections">
           ${groups.map((group) => {
             const links = sections.filter((entry) => entry.group === group).map((entry) => {
-              const link = html`<a class="app-nav__link ${entry.id === "home" ? "" : "app-nav__link--more"}" href="${entry.href}" data-route data-tip="${entry.text}" ${entry.id === "items" ? html`data-parent` : ""} ${current(entry.id)}>${icon(entry.icon)}<span class="app-nav__text">${entry.text}${badge(entry.id)}</span></a>`;
+              const mobileKeep = entry.id === "home" || entry.id === "items" || entry.id === "loans";
+              const link = html`<a class="app-nav__link ${mobileKeep ? "" : "app-nav__link--more"}" href="${entry.href}" data-route data-tip="${entry.text}" ${entry.id === "items" ? html`data-parent` : ""} ${current(entry.id)}>${icon(entry.icon)}<span class="app-nav__text">${entry.text}${badge(entry.id)}</span></a>`;
               return entry.id === "items"
-                ? html`<div class="app-nav__items" data-nav-group="items">${link}${foldButton("items", "Items pages", "nav-items-pages")}<div class="app-nav__members"><div class="app-nav__fold-inner">${railChildren}</div></div></div>`
+                ? html`<div class="app-nav__items" data-nav-group="items">${link}${foldButton("items", "Items pages", "nav-items-pages")}<div class="app-nav__members"><div class="app-nav__fold-inner">${railChildren}</div></div></div><a class="app-nav__link app-nav__scan" href="/staff/items?add=1&scan=1" data-route>${icon("camera")}<span class="app-nav__text">Scan</span></a>`
                 : link;
             });
             const slug = group.toLowerCase();
@@ -344,7 +345,7 @@ export function shell(session: Session, section: Section, main: Html): void {
           })}
           <button class="app-nav__link app-nav__all" type="button" popovertarget="staff-menu" data-tip="All destinations">${icon("dots")}<span class="app-nav__text">All destinations</span></button>
           <button class="app-nav__link app-nav__find" type="button" data-find>${icon("search")}<span class="app-nav__text">Find</span></button>
-          <button class="app-nav__link app-nav__more ${overflow.some((entry) => entry.id === here) || here === "account" ? "is-current" : ""}" type="button" popovertarget="staff-menu">${icon("dots")}<span class="app-nav__text">More</span></button>
+          <button class="app-nav__link app-nav__more ${["self-service", "activity", "admin", "account"].includes(here) ? "is-current" : ""}" type="button" popovertarget="staff-menu">${icon("dots")}<span class="app-nav__text">More</span></button>
         </nav>` : ""}
         <p class="app-bar__dept"><span aria-hidden="true">${MARK}</span><span class="app-bar__dept-text">Department of Logistics<small>HAU USC</small></span></p>
         <button class="account" type="button" popovertarget="staff-menu" data-tip="${session.displayName}">${avatar}<span class="account__name"><span class="visually-hidden">Account: </span>${session.displayName}<small>${accessLabel(sessionAccess(session))}</small></span></button>

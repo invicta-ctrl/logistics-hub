@@ -2,6 +2,15 @@
 
 A concise index of what changed in each product version/revision and accepted specification amendment. It complements, but does not replace, the authoritative accepted specifications, `docs/PRODUCT_VERSION_GOVERNANCE.md`, and detailed per-version release records. Entries here never independently prove a release was deployed.
 
+## V2.0.2 — Mobile 5-Button Quick Bar & Home Quick-Jump Baseline
+
+[Release record](docs/road-to-v2/releases/v2.0.2.md) · V2.0.2 candidate (`pending`); pending hosted CI qualification.
+
+### What's new
+
+- Mobile staff navigation adds a five-button bottom quick bar with Home, Items, Scan, Loans, and More, and moves Search into the top bar.
+- Staff Home adds a Loans quick button beside Scan item and a horizontal quick-jump strip below the four summary cards.
+
 ## V2.0.1 — Visual Polish, 1-Tap Scan & Reliability Hardening
 
 [Release record](docs/road-to-v2/releases/v2.0.1.md) · V2.0.1 candidate (`3977875`); licenses/assets.json synced, pending hosted CI qualification.

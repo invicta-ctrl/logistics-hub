@@ -22,3 +22,9 @@ Release status: V2.0.1 candidate (`3977875ef2be8009144a33e49256346ab0f50208`). S
 - Reviewed unchanged: README.md — Home/rail visual polish and bug fixes do not alter setup or test commands.
 - Reviewed unchanged: QUALITY.md — V2.0.1 release metadata and Home/rail polish preserve all release gates.
 - Reviewed unchanged: TECHNICAL-OVERVIEW.md — runtime stack and bindings remain unchanged.
+
+- Reviewed unchanged: ARCHITECTURE.md — Mobile 5-button quick bar, top-bar Search, and Home quick-jump strip do not alter Worker, D1, or R2 architecture.
+- Reviewed unchanged: DESIGN.md — Mobile quick bar and Home quick-jump strip preserve institutional tokens, 44 px touch targets, and WCAG AA contrast.
+- Reviewed unchanged: QUALITY.md — V2.0.2 mobile quick bar and Home quick-jump changes preserve all release gates.
+- Reviewed unchanged: README.md — V2.0.2 mobile quick bar and Home quick-jump changes do not alter setup or test commands.
+- Reviewed unchanged: TECHNICAL-OVERVIEW.md — runtime stack and bindings remain unchanged.

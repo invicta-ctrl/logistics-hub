@@ -685,7 +685,7 @@ input[type=checkbox], input[type=radio] { width: 1rem; height: 1rem; margin: 0; 
 .app-nav__link[aria-current="page"], .app-nav__more.is-current { color: var(--brand); }
 .app-nav__link[aria-current="page"]::after, .app-nav__more.is-current::after { opacity: 1; }
 .app-nav__text { display: inline-flex; align-items: center; }
-.app-nav__more, .app-nav__find { display: none; }
+.app-nav__more, .app-nav__find, .app-nav__scan { display: none; }
 .nav-badge { display: inline-grid; min-width: 1.25rem; height: 1.25rem; margin-left: var(--space-2); padding-inline: var(--space-1); place-items: center; border-radius: var(--radius-pill); background: var(--gold-action); color: var(--brand-deep); font-size: var(--text-sm); font-weight: 700; line-height: 1; }
 /* The signed-in identity: the avatar opens the account menu. */
 .account { display: inline-flex; min-height: var(--target); flex: none; align-items: center; gap: var(--space-3); margin-left: auto; padding: var(--space-1) var(--space-3) var(--space-1) var(--space-1); border: 0; border-radius: var(--radius-pill); background: none; color: inherit; font-size: var(--text-sm); font-weight: 500; text-align: left; transition: background-color var(--dur-1); }
@@ -1525,7 +1525,7 @@ dialog.sheet:focus-visible { outline: 2px solid var(--brand); outline-offset: -2
   /* Phones: the four daily sections and More sit in a bottom bar within thumb reach; More opens the account menu as a sheet. */
   html:has(.app-nav) { scroll-padding-bottom: calc(var(--bottom-bar) + var(--safe-bottom) + var(--space-4)); }
   .app-bar__inner { gap: var(--space-3); }
-  .app-nav { position: fixed; right: 0; bottom: 0; left: 0; z-index: 30; display: grid; container-type: inline-size; font-size: .75rem; min-height: calc(var(--bottom-bar) + var(--safe-bottom)); grid-auto-columns: auto; grid-auto-flow: column; justify-content: stretch; column-gap: var(--space-2); padding: 0 var(--space-1) var(--safe-bottom); border-top: 1px solid var(--line); background: var(--surface); }
+  .app-nav { position: fixed; right: 0; bottom: 0; left: 0; z-index: 30; display: grid; container-type: inline-size; font-size: .75rem; min-height: calc(var(--bottom-bar) + var(--safe-bottom)); grid-auto-columns: auto; grid-auto-flow: column; justify-content: stretch; column-gap: var(--space-1); padding: 0 var(--space-1) var(--safe-bottom); border-top: 1px solid var(--line); background: var(--surface); }
   .app-nav .app-nav__link { color: var(--text-2); }
   .app-nav .app-nav__link[aria-current="page"], .app-nav .app-nav__link:hover, .app-nav .app-nav__more.is-current { color: var(--brand); }
   .app-nav .app-nav__link[aria-current="page"] > .icon, .app-nav .app-nav__more.is-current > .icon { color: var(--brand); }
@@ -1554,7 +1554,12 @@ dialog.sheet:focus-visible { outline: 2px solid var(--brand); outline-offset: -2
   .app-nav__link::after { top: .4375rem; right: max(var(--space-1), calc(50% - 1.75rem)); bottom: auto; left: max(var(--space-1), calc(50% - 1.75rem)); z-index: -1; height: 1.75rem; border-radius: var(--radius-pill); }
   .app-nav__link .nav-badge { position: absolute; top: .25rem; left: calc(50% + .375rem); min-width: 1.125rem; height: 1.125rem; margin: 0; font-size: .6875rem; }
   .app-nav__link--more { display: none; }
-  .app-nav__more { display: flex; }
+  .app-nav__scan { display: flex; order: 3; }
+  .app-nav__scan > .icon { color: var(--brand); }
+  .app-nav__link[href="/staff/home"] { order: 1; }
+  .app-nav [data-parent] { order: 2; }
+  .app-nav__link[href="/staff/loans"] { order: 4; }
+  .app-nav__more { display: flex; order: 5; }
   #app:has(.app-nav) .app-main { padding-bottom: calc(var(--bottom-bar) + var(--safe-bottom) + var(--space-6)); }
   body:has(.app-nav) .toasts { bottom: calc(var(--bottom-bar) + var(--safe-bottom) + var(--space-3)); }
   .menu { inset: auto 0 0; width: 100%; max-height: 85dvh; padding: var(--space-3) var(--space-3) calc(var(--space-3) + var(--safe-bottom)); border-width: 1px 0 0; border-radius: var(--radius-xl) var(--radius-xl) 0 0; }
@@ -2374,11 +2379,12 @@ input.visually-hidden { width: 1px; min-height: 1px; padding: 0; border: 0; }
   .app-main { margin-left: calc(var(--rail) + env(safe-area-inset-left, 0px)); margin-bottom: calc(var(--space-2) + env(safe-area-inset-bottom, 0px)); }
   .menu { left: calc(var(--rail) + env(safe-area-inset-left, 0px) + var(--space-2)); bottom: calc(var(--space-3) + env(safe-area-inset-bottom, 0px)); }
 }
-/* Phones: the bottom bar is Home, Find and More; every other destination is listed under More. */
+/* Phones: the bottom bar is Home, Items, Scan, Loans and More; every other destination is listed under More, and Search sits in the top bar. */
 @media (max-width: 760px) {
-  .app-nav__all { display: none; }
-  .app-nav__find { display: flex; }
-  .app-bar .app-search { display: none; }
+  .app-nav__all, .app-nav__find { display: none; }
+  .app-bar .app-search { width: var(--target); min-height: var(--target); height: var(--target); padding: 0; justify-content: center; border-radius: 50%; margin-left: auto; }
+  .app-bar .app-search__text { position: absolute; width: 1px; height: 1px; min-width: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .app-bar .app-search__keys { display: none; }
 }
 
 /* ==========================================================================

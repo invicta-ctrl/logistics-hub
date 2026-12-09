@@ -203,10 +203,20 @@ async function homePage(): Promise<void> {
             <p class="home-greeting" id="home-greeting">${greeting(session.displayName)}.</p>
             <p id="home-lede" class="ws-head__lede" aria-live="polite">${ledeMarkup(session.displayName, null)}</p>
           </div>
-          <a class="button button--primary" id="home-quick-scan" href="/staff/items?add=1&scan=1" data-route>${icon("camera")}Scan item</a>
+          <div class="home-hero__actions">
+            <a class="button button--primary" id="home-quick-scan" href="/staff/items?add=1&scan=1" data-route>${icon("camera")}Scan item</a>
+            <a class="button button--secondary" id="home-quick-loan" href="/staff/loans" data-route>${icon("swap")}Loans</a>
+          </div>
         </div>
       </header>
       <div class="home-kpis" id="home-kpis" aria-label="Operational summary"></div>
+      <nav class="home-quickbar" aria-label="Quick views">
+        <a class="home-quickbar__link home-quickbar__link--active" href="/staff/attention" data-route>Needs attention<span class="home-quickbar__count" id="home-quick-urgent"></span></a>
+        <a class="home-quickbar__link" href="/staff/items" data-route>All items</a>
+        <a class="home-quickbar__link" href="/staff/locations" data-route>Locations</a>
+        <a class="home-quickbar__link" href="/staff/loans" data-route>Loans</a>
+        <a class="home-quickbar__link" href="/staff/stock" data-route>Stock</a>
+      </nav>
       <section class="home-group" aria-labelledby="home-attn-title">
         <div class="home-group__head">
           <h2 id="home-attn-title">Needs attention</h2>
@@ -241,6 +251,8 @@ async function homePage(): Promise<void> {
       supplyAttention(data.groups);
       const urgentTotal = data.groups.reduce((sum, group) => sum + toAct(group), 0);
       mount(lede, ledeMarkup(session.displayName, urgentTotal));
+      const quickUrgent = document.querySelector<HTMLElement>("#home-quick-urgent");
+      if (quickUrgent) quickUrgent.textContent = urgentTotal ? ` (${urgentTotal.toLocaleString()})` : "";
       const countFor = (pattern: RegExp) => data.groups.filter((g) => pattern.test(g.reason) || pattern.test(g.label)).reduce((sum, g) => sum + g.total, 0);
       const kpis: Array<{ label: string; sub: string; value: number; href: string; accent?: boolean }> = [
         { label: "Urgent actions", sub: "Needs action now", value: urgentTotal, href: "/staff/attention", accent: urgentTotal > 0 },
