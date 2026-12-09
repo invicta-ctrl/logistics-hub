@@ -2,6 +2,15 @@
 
 A concise index of what changed in each product version/revision and accepted specification amendment. It complements, but does not replace, the authoritative accepted specifications, `docs/PRODUCT_VERSION_GOVERNANCE.md`, and detailed per-version release records. Entries here never independently prove a release was deployed.
 
+## V1.16.23 — Build fingerprint invalidation and restore smoke checks
+
+[Release record](docs/road-to-v2/releases/v1.16.23.md) · V1.16.23 candidate; pending hosted CI qualification and fast-forward `main` integration.
+
+### What's new
+
+- Every product release and database migration updates the build fingerprint so open staff tabs and installed devices reload to the latest version.
+- Backup restore checks now exercise public catalog, staff, and system reads through the restored application worker.
+
 ## V1.16.22 — Request correlation and Road-to-V3 foundation
 
 [Release record](docs/road-to-v2/releases/v1.16.22.md) · [PR #113](https://github.com/invicta-ctrl/logistics-hub/pull/113) (`8d9bdb2`) · DEPLOYED_OWNER_CHECK_PENDING (superseded by V1.16.23).

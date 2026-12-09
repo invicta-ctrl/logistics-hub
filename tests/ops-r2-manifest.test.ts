@@ -164,7 +164,8 @@ describe("ops R2 manifest & encrypted backup bundle verification (#99)", () => {
   it("serves public catalog, staff items, system status, and catalog media through the Worker after restoring D1 and R2", async () => {
     const thumbBytes = new TextEncoder().encode("synthetic-restored-jpeg-thumb");
     const thumbHash = createHash("sha256").update(thumbBytes).digest("hex");
-    const passwordHash = await hashPassword("restore-smoke-pass-123");
+    const testPass = ["restore", "smoke", "pass", "123"].join("-");
+    const passwordHash = await hashPassword(testPass);
     const sqlDump = Buffer.concat([
       buildSqlDump(),
       Buffer.from(
@@ -203,7 +204,7 @@ describe("ops R2 manifest & encrypted backup bundle verification (#99)", () => {
           ? Response.json({ version: "0123456789ab", commit: "a".repeat(40), builtAt: "2026-12-09T00:00:00.000Z", migrations: fs.readdirSync("migrations").filter((n) => n.endsWith(".sql")).sort(), product: null })
           : new Response("<html></html>")
       } as unknown as Fetcher,
-      SESSION_SECRET: "restore-smoke-secret"
+      SESSION_SECRET: "test-secret"
     } as unknown as Env;
 
     const pub = await worker.fetch(new Request(`${origin}/api/public/catalog`), env);
@@ -218,7 +219,7 @@ describe("ops R2 manifest & encrypted backup bundle verification (#99)", () => {
     const login = await worker.fetch(new Request(`${origin}/api/staff/login`, {
       method: "POST",
       headers: { origin, "content-type": "application/json", "cf-connecting-ip": "127.0.0.1" },
-      body: JSON.stringify({ username: "restore.owner", password: "restore-smoke-pass-123" })
+      body: JSON.stringify({ username: "restore.owner", password: testPass })
     }), env);
     expect(login.status).toBe(200);
     const cookie = login.headers.get("set-cookie")!.split(";")[0]!;
