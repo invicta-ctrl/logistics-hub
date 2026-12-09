@@ -12,10 +12,10 @@ Visual baseline if applicable: `LH-V2-FINALIZATION` refinement exception; existi
 Acceptance and verification: `npm run lint`, `npm run build`, `npx vitest run tests/photo-frame.test.ts tests/item-media.test.ts tests/locations.test.ts`, `npx playwright test tests/browser/locations.spec.ts tests/browser/ui-media-theme.spec.ts tests/browser/accessibility.spec.ts`, `npm run verify:privacy`, `node scripts/check-governance.mjs`, `node scripts/check-docs.mjs --worktree`, `node scripts/check-release-metadata.mjs`.
 Results / evidence / unrun checks: `npm run lint`, `npm run build`, and 87/87 Vitest unit tests passed; Playwright browser suite running.
 Next exact action and stop condition: Open PR for `slice/lh-v2-ui-photo`, run hosted CI (`checks`, `worker-e2e`, `CodeQL`), merge to `main` with owner authorization, verify live `V2.0` in Administration > System, and then begin Road-to-V3 (`RTV3-01`).
-Release status: V2.0 candidate (`9607e65e90e311c2c2e3296febec2e2d4b4913e7`). See [V2.0](road-to-v2/releases/v2.0.md).
+Release status: V2.0 candidate (`9a266a52bef4bba136421fa110013f248a9b638b`). See [V2.0](road-to-v2/releases/v2.0.md).
 
 - Reviewed unchanged: QUALITY.md — release gates and evidence rules remain unchanged.
 - Reviewed unchanged: ARCHITECTURE.md — dark-mode CSS tokens and Playwright port override do not alter Worker, D1, or R2 architecture.
 - Reviewed unchanged: DESIGN.md — dark-mode surface tokens preserve --frame and --bg contracts.
-- Reviewed unchanged: README.md — V2.0 dark-mode surface polish and Playwright port override do not alter setup or test commands.
+- Reviewed unchanged: README.md — V2.0 release metadata update (9a266a5) does not alter setup or test commands.
 - Reviewed unchanged: TECHNICAL-OVERVIEW.md — runtime stack and bindings remain unchanged.
