@@ -41,3 +41,8 @@ Release status: V2.0.2 candidate (`bda362011a4e87d884fb7ea950980b58aff68d77`). S
 - Reviewed unchanged: README.md — Dedicated item scanner does not alter setup or test commands.
 - Reviewed unchanged: TECHNICAL-OVERVIEW.md — runtime stack and bindings remain unchanged.
 - Reviewed unchanged: README.md — V2.0.2 release metadata (bda3620) does not alter setup or test commands.
+- Reviewed unchanged: ARCHITECTURE.md — Design polish and worker-live mobile quickbar test update do not alter Worker, D1, or R2 architecture.
+- Reviewed unchanged: DESIGN.md — Coordinator card/calendar focus states and scanner 44 px touch targets preserve institutional tokens.
+- Reviewed unchanged: QUALITY.md — Updated worker-live mobile quickbar test and concise release bullets preserve all release gates.
+- Reviewed unchanged: README.md — Design polish does not alter setup or test commands.
+- Reviewed unchanged: TECHNICAL-OVERVIEW.md — runtime stack and bindings remain unchanged.

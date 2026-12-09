@@ -177,7 +177,8 @@ a.home-card__name:hover { color: var(--brand); }
 .coord-col__head h3 { margin: 0; font-size: var(--text-sm); font-weight: 600; }
 .coord-col__cards { display: grid; gap: var(--space-2); }
 .coord-col__empty, .coord-col__more { margin: var(--space-1) 0; font-size: var(--text-sm); }
-.coord-card { display: grid; gap: var(--space-2); padding: var(--space-3); border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); }
+.coord-card { display: grid; gap: var(--space-2); padding: var(--space-3); border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); transition: border-color var(--dur-1), background-color var(--dur-1); }
+.coord-card:hover { border-color: var(--line-strong); }
 .coord-card__top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2); }
 .coord-card__title { margin: 0; font-size: var(--text-sm); font-weight: 600; overflow-wrap: anywhere; }
 .coord-card__why { margin: 0; color: var(--text-2); font-size: .8125rem; overflow-wrap: anywhere; }
@@ -187,8 +188,9 @@ a.home-card__name:hover { color: var(--brand); }
 .coord-cal__month { min-width: 9rem; text-align: center; font-size: var(--text-sm); }
 .coord-cal__weekdays { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; margin-bottom: var(--space-1); color: var(--text-3); font-size: .75rem; font-weight: 600; text-align: center; }
 .coord-cal__grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
-.coord-cal__day { display: grid; align-content: space-between; justify-items: start; min-height: 3.5rem; padding: var(--space-1) var(--space-2); border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); color: var(--text); font-size: .8125rem; font-variant-numeric: tabular-nums; cursor: pointer; transition: border-color var(--dur-1), background-color var(--dur-1); }
+.coord-cal__day { display: grid; align-content: space-between; justify-items: start; min-height: var(--target); padding: var(--space-1) var(--space-2); border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); color: var(--text); font-size: .8125rem; font-variant-numeric: tabular-nums; cursor: pointer; transition: border-color var(--dur-1), background-color var(--dur-1); }
 .coord-cal__day:hover { border-color: var(--line-strong); background: var(--hover); }
+.coord-cal__day:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
 .coord-cal__day.is-current { border-color: var(--brand); }
 .coord-cal__day.is-selected { border-color: var(--brand); background: var(--brand-tint); color: var(--brand); font-weight: 600; }
 .coord-cal__dots { display: flex; flex-wrap: wrap; align-items: center; gap: 3px; }
@@ -197,7 +199,7 @@ a.home-card__name:hover { color: var(--brand); }
 .coord-cal__dot--soon { background: var(--gold); }
 .coord-cal__dot--loan { background: var(--brand); }
 .coord-cal__dot--check { background: var(--ok); }
-.coord-cal__more { font-size: .6875rem; color: var(--text-3); }
+.coord-cal__more { font-size: .6875rem; color: var(--text-3); font-variant-numeric: tabular-nums; }
 .coord-cal__agenda { display: grid; gap: var(--space-3); padding: var(--space-3); border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--subtle); }
 .coord-cal__agenda-title { margin: 0; font-size: var(--text-base); font-weight: 600; }
 .coord-cal__undated { margin: 0; font-size: .8125rem; }

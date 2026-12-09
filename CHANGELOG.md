@@ -8,8 +8,9 @@ A concise index of what changed in each product version/revision and accepted sp
 
 ### What's new
 
-- Mobile staff navigation adds a five-button bottom quick bar with Home, Items, Scan, Loans, and More, moves Search into the top bar, and opens a dedicated intelligent item scanner from any page.
-- Staff Home adds a Loans quick button beside Scan item, a horizontal quick-jump strip below the four summary cards, and List, Table, Tasking Board, and Coordinator Calendar views.
+- Mobile navigation adds a five-button quick bar with Home, Items, Scan, Loans, and More, and moves Search to the top bar.
+- Scan item opens a dedicated intelligent item scanner that reads photos, checks catalogue matches, and pre-fills new items.
+- Staff Home adds a quick-jump strip plus List, Table, Tasking Board, and Coordinator Calendar views.
 
 ## V2.0.1 — Visual Polish, 1-Tap Scan & Reliability Hardening
 

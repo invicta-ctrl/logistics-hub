@@ -118,7 +118,7 @@ export function openItemScanner(opener?: HTMLElement | null): void {
 
   const analyzeFile = async (file: File) => {
     mount(dialog!, sheetContent("Scanner", "Scan item", html`
-      <div class="scanner-body">
+      <div class="scanner-body" aria-busy="true">
         <p class="muted" role="status">Reading photo and comparing against the catalogue…</p>
         <div class="skeleton skeleton--text"></div>
         <div class="skeleton skeleton--text"></div>
