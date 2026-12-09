@@ -9,7 +9,7 @@ import { reducedMotion } from "./ui";
 
 export type Preference = "light" | "dark" | "system";
 const KEY = "hub-theme";
-const THEME_COLOR = { light: "#2b0a0c", dark: "#140609" } as const;
+const THEME_COLOR = { light: "#f7f4f0", dark: "#140d0c" } as const;
 
 export const inStaff = (path: string): boolean => path === "/staff" || path.startsWith("/staff/");
 

@@ -72,9 +72,12 @@ const waiting = (event: LocalEvent) => event.state === "pending";
  * first one is backing off, the rest wait with it unless the person pressed "Sync now".
  */
 export function nextBatch(events: LocalEvent[], now: number, force = false): LocalEvent[] {
-  const poisoned = new Set(events.filter((e) => waiting(e) && e.attempts >= 5).map((e) => e.id));
+  const allWaiting = events.filter(waiting);
+  const blocked = new Set(allWaiting.filter((e) => !force && e.attempts >= 5 && e.nextAttemptAt > now).map((e) => e.id));
+  const due = allWaiting.filter((e) => !(e.attempts >= 5 && !force && e.nextAttemptAt > now) && !(e.loanEventId && blocked.has(e.loanEventId)));
+  const poisoned = new Set(due.filter((e) => e.attempts >= 5).map((e) => e.id));
   const deprioritized = (e: LocalEvent) => e.attempts >= 5 || Boolean(e.loanEventId && poisoned.has(e.loanEventId));
-  const pending = events.filter(waiting).sort((a, b) => Number(deprioritized(a)) - Number(deprioritized(b)) || a.seq - b.seq);
+  const pending = due.sort((a, b) => Number(deprioritized(a)) - Number(deprioritized(b)) || a.seq - b.seq);
   if (!pending.length || (!force && pending[0]!.nextAttemptAt > now)) return [];
   const batch: LocalEvent[] = [];
   let photos = 0;

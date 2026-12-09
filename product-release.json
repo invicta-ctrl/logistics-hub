@@ -1,11 +1,11 @@
 {
-  "version": "V2.0",
-  "sourceCommit": "7fb96d0e1f194619064bd4546a192c92bf32e579",
-  "record": "docs/road-to-v2/releases/v2.0.md",
+  "version": "V2.0.1",
+  "sourceCommit": "3977875ef2be8009144a33e49256346ab0f50208",
+  "record": "docs/road-to-v2/releases/v2.0.1.md",
   "changes": [
-    "Staff sign-in is centered across desktop and mobile, and Staff Home adds a four-card operational summary with refined dark-mode surfaces.",
-    "Photo editing adds aspect-ratio presets, Auto-frame subject centering, 90-degree rotation, and non-destructive Location cropping.",
-    "Camera recognition returns brand and packaging hints with visual match thumbnails and a clear Register as new item path.",
-    "Offline sync, Service Worker navigation fallback, and agent-readable release diagnostics harden constrained-network reliability."
+    "Staff Home adds a 1-tap Scan item quick button, borderless greeting hero, inline urgency pills, and a clean warm-paper Light / deep-espresso Dark sidebar shell.",
+    "Home summary cards for Unclassified and Needs a place route directly to their matching Attention queues.",
+    "Photo rotation in the crop editor stays non-destructive until Apply crop is confirmed.",
+    "Offline sync honors retry backoff for poison records while keeping linked returns behind their borrow, and release readiness requires valid performance suite results."
   ]
 }
