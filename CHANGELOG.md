@@ -2,6 +2,15 @@
 
 A concise index of what changed in each product version/revision and accepted specification amendment. It complements, but does not replace, the authoritative accepted specifications, `docs/PRODUCT_VERSION_GOVERNANCE.md`, and detailed per-version release records. Entries here never independently prove a release was deployed.
 
+## V2.0.3 — Intelligent Scanner Viewfinder, Reticle & Shutter Dock
+
+[Release record](docs/road-to-v2/releases/v2.0.3.md) · V2.0.3 candidate (`21cbaf6`); pending hosted CI qualification.
+
+### What's new
+
+- The item scanner adds a live viewfinder with Auto Flash, Flip Camera, gold corner reticle, and Capture Frame shutter dock.
+- The scanner adds a three-mode switcher for Live Camera, barcode and code lookup, and Upload Photo.
+
 ## V2.0.2 — Mobile 5-Button Quick Bar & Home Quick-Jump Baseline
 
 [Release record](docs/road-to-v2/releases/v2.0.2.md) · V2.0.2 candidate (`fd70e5b`); pending hosted CI qualification.
