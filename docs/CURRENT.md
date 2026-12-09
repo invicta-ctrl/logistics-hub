@@ -15,8 +15,8 @@ Next exact action and stop condition: Open PR for `slice/lh-v2-ui-photo`, run ho
 Release status: V2.0 candidate (`9fd824f9cc229eefb1c1bd8c6c8d69422e17656f`). See [V2.0](road-to-v2/releases/v2.0.md).
 
 - Reviewed unchanged: QUALITY.md — release gates and evidence rules remain unchanged.
-- Reviewed unchanged: ARCHITECTURE.md — duplicate matching, admin wording, and readiness perf check do not alter Worker, D1, or R2 architecture.
-- Reviewed unchanged: DESIGN.md — plain wording in Administration > System preserves design tokens and layout.
-- Reviewed unchanged: QUALITY.md — readiness perf.json check preserves existing fail-closed gate.
-- Reviewed unchanged: README.md — V2.0 release metadata update (9fd824f) does not alter setup or test commands.
+- Reviewed unchanged: ARCHITECTURE.md — HEAD support on location media, SW public-media routing, and linked-return queue ordering preserve existing architecture.
+- Reviewed unchanged: DESIGN.md — no visual or layout changes.
+- Reviewed unchanged: QUALITY.md — no gate or threshold changes.
+- Reviewed unchanged: README.md — review fixes do not alter setup or test commands.
 - Reviewed unchanged: TECHNICAL-OVERVIEW.md — runtime stack and bindings remain unchanged.

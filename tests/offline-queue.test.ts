@@ -88,4 +88,12 @@ describe("the phone's queue", () => {
     const batch = nextBatch([poisoned, fresh], NOW);
     expect(batch.map((e) => e.id)).toEqual([fresh.id, poisoned.id]);
   });
+
+  it("keeps linked returns behind their poisoned pending borrow", () => {
+    const poisonedBorrow = local("BORROW", { seq: 1, attempts: 5, nextAttemptAt: 0 });
+    const linkedReturn = local("RETURN", { seq: 2, loanEventId: poisonedBorrow.id, attempts: 0, nextAttemptAt: 0 });
+    const unrelatedFresh = local("TAKE", { seq: 3, attempts: 0, nextAttemptAt: 0 });
+    const batch = nextBatch([poisonedBorrow, linkedReturn, unrelatedFresh], NOW);
+    expect(batch.map((e) => e.id)).toEqual([unrelatedFresh.id, poisonedBorrow.id, linkedReturn.id]);
+  });
 });

@@ -84,7 +84,8 @@ self.addEventListener("message", (event) => {
 self.addEventListener("fetch", (event) => {
   const { request } = event;
   const url = new URL(request.url);
-  if (request.method !== "GET" || url.origin !== self.location.origin || url.pathname.startsWith("/api/")) return;
+  const publicMedia = url.pathname.startsWith("/api/public/media/") || url.pathname.startsWith("/api/public/location-media/");
+  if (request.method !== "GET" || url.origin !== self.location.origin || (url.pathname.startsWith("/api/") && !publicMedia)) return;
   if (request.mode === "navigate") event.respondWith(page(request, url));
   else if (precached.has(url.pathname)) event.respondWith(cacheFirst(request));
   else if (url.pathname.startsWith("/brand/") || url.pathname.startsWith("/qr/") || url.pathname.startsWith("/api/public/media/") || url.pathname.startsWith("/api/public/location-media/")) event.respondWith(staleWhileRevalidate(request, event));

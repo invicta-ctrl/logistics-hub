@@ -456,7 +456,10 @@ async function staffApi(request: Request, env: Env, url: URL, ctx?: ExecutionCon
   }
   if (place?.[2] === "/photo" && method === "DELETE") return json(await removeLocationPhoto(env.DB, env.CATALOG_MEDIA, account, place[1]!, url.searchParams.get("expected")));
   const picture = LOCATION_MEDIA_PATH.exec(path);
-  if (picture && method === "GET") return locationPicture(env.CATALOG_MEDIA, picture[1]!, picture[2]!, request.headers.get("if-none-match"));
+  if (picture && (method === "GET" || method === "HEAD")) {
+    const response = await locationPicture(env.CATALOG_MEDIA, picture[1]!, picture[2]!, request.headers.get("if-none-match"));
+    return method === "HEAD" ? new Response(null, { status: response.status, headers: response.headers }) : response;
+  }
   const resolving = REPORT_PATH.exec(path);
   if (resolving && method === "POST") return json(await resolveReport(env.DB, account, resolving[1]!, await body()));
   if (path === "/api/staff/kits" && method === "GET") return revisioned(request, env.DB, () => kitList(env.DB), officeDay());

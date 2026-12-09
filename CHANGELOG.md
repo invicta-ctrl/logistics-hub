@@ -4,7 +4,7 @@ A concise index of what changed in each product version/revision and accepted sp
 
 ## V2.0 — Logistics Hub V2.0 Finalization & Release
 
-[Release record](docs/road-to-v2/releases/v2.0.md) · V2.0 candidate (`9fd824f`); pending hosted CI qualification.
+[Release record](docs/road-to-v2/releases/v2.0.md) · V2.0 candidate (`9fd824f`); pending hosted CI.
 
 ### What's new
 
