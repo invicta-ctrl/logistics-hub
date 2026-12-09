@@ -1,4 +1,5 @@
 import "./home.css";
+import type { CalendarLoan, CoordinatorCheck, CoordinatorState, HomeView } from "./home-views";
 import { type AttentionGroup, ageOf, loadSession, shell, supplyAttention } from "./staff-shell";
 import { ApiError, type Html, api, emptyState, expired, failure, formatDateTime, html, icon, live, mount, navigate, onLeave, plural } from "./ui";
 
@@ -18,7 +19,7 @@ type InsightCard = { id: string; title: string; window: string; rule: string; ro
 /** The answer still carries the catalog-completeness card for older tabs; this page no longer shows it (V1.16.4 §4.1). */
 type Insights = { revision: number; asOf: string; cards: InsightCard[] };
 type Urgency = "NOW" | "SOON" | "LATER";
-type Entry = { key: string; reason: string; source: string; urgency: Urgency; basis?: string; title: string; why: string; href: string; action: string };
+type Entry = { key: string; reason: string; source: string; urgency: Urgency; basis?: string; title: string; why: string; since?: string | null; href: string; action: string };
 type Answer = { today: string; groups: AttentionGroup[]; entries: Entry[] };
 
 const greeting = (name: string) => {
@@ -117,14 +118,17 @@ const INSIGHTS = html`<section class="home-group home-insights" aria-labelledby=
     </details>
   </section>`;
 
+
+
 /** The person's own unfinished place checks; the group exists only while there are some. */
-function startNextActions(): void {
+function startNextActions(onChecks?: (checks: Resumable["checks"]) => void): void {
   const box = document.querySelector<HTMLElement>("#home-continue")!;
   live<Resumable>("/api/staff/home", {
     interval: 30_000,
     onData: (work) => {
       box.hidden = !work.checks.length;
       if (work.checks.length) mount(document.querySelector("#home-continue-body")!, nextActionsMarkup(work));
+      onChecks?.(work.checks);
     },
     onError: (error: ApiError) => { if (error.status === 401) expired(); }
   });
@@ -203,11 +207,28 @@ async function homePage(): Promise<void> {
             <p class="home-greeting" id="home-greeting">${greeting(session.displayName)}.</p>
             <p id="home-lede" class="ws-head__lede" aria-live="polite">${ledeMarkup(session.displayName, null)}</p>
           </div>
-          <a class="button button--primary" id="home-quick-scan" href="/staff/items?add=1&scan=1" data-route>${icon("camera")}Scan item</a>
+          <div class="home-hero__actions">
+            <div class="sort-toggle home-views" role="group" aria-label="Home layout">
+              <button type="button" data-home-view="list" aria-pressed="true">List</button>
+              <button type="button" data-home-view="table" aria-pressed="false">Table</button>
+              <button type="button" data-home-view="board" aria-pressed="false">Board</button>
+              <button type="button" data-home-view="calendar" aria-pressed="false">Calendar</button>
+            </div>
+            <button type="button" class="button button--primary" id="home-quick-scan" data-scan-item>${icon("camera")}Scan item</button>
+            <a class="button button--secondary" id="home-quick-loan" href="/staff/loans" data-route>${icon("swap")}Loans</a>
+          </div>
         </div>
       </header>
       <div class="home-kpis" id="home-kpis" aria-label="Operational summary"></div>
-      <section class="home-group" aria-labelledby="home-attn-title">
+      <nav class="home-quickbar" aria-label="Quick views">
+        <a class="home-quickbar__link home-quickbar__link--active" href="/staff/attention" data-route>Needs attention<span class="home-quickbar__count" id="home-quick-urgent"></span></a>
+        <a class="home-quickbar__link" href="/staff/items" data-route>All items</a>
+        <a class="home-quickbar__link" href="/staff/locations" data-route>Locations</a>
+        <a class="home-quickbar__link" href="/staff/loans" data-route>Loans</a>
+        <a class="home-quickbar__link" href="/staff/stock" data-route>Stock</a>
+      </nav>
+      <section class="home-group home-coord" id="home-coord" hidden aria-label="Coordinator view"></section>
+      <section class="home-group" id="home-list-attn" aria-labelledby="home-attn-title">
         <div class="home-group__head">
           <h2 id="home-attn-title">Needs attention</h2>
           <div class="home-group__tools">
@@ -231,6 +252,74 @@ async function homePage(): Promise<void> {
   const dateline = document.querySelector<HTMLTimeElement>("#home-dateline");
   const needs = document.querySelector<HTMLElement>("#home-attn")!;
   const later = document.querySelector<HTMLElement>("#home-later")!;
+  const listAttn = document.querySelector<HTMLElement>("#home-list-attn")!;
+  const listContext = document.querySelector<HTMLElement>(".home-context")!;
+  const coordBox = document.querySelector<HTMLElement>("#home-coord")!;
+  const initialView = (["list", "table", "board", "calendar"] as const).find((v) => v === params.get("view")) ?? "list";
+  const todayStr = isoDay.format(new Date());
+  let currentView: HomeView = initialView;
+  let latestAnswer: Answer | null = null;
+  let latestChecks: CoordinatorCheck[] = [];
+  let calendarLoans: CalendarLoan[] = [];
+  let loansLoaded = false;
+  const coordState: Omit<CoordinatorState, "view" | "onViewChange"> = {
+    source: "All",
+    includeLater: false,
+    sortBy: "urgency",
+    month: todayStr.slice(0, 7),
+    selectedDate: todayStr
+  };
+
+  const renderCoord = () => {
+    if (currentView === "list") return;
+    const view = currentView;
+    void import("./home-views").then(({ renderCoordinatorView }) => {
+      if (currentView !== view) return;
+      renderCoordinatorView(
+        coordBox,
+        latestAnswer?.entries ?? [],
+        latestChecks,
+        calendarLoans,
+        { ...coordState, view, onViewChange: setView },
+        (patch) => {
+          Object.assign(coordState, patch);
+          renderCoord();
+        }
+      );
+    });
+  };
+
+  const setView = (view: HomeView) => {
+    currentView = view;
+    document.querySelectorAll<HTMLButtonElement>("[data-home-view]").forEach((btn) => {
+      btn.setAttribute("aria-pressed", String(btn.dataset.homeView === view));
+    });
+    const nextUrl = new URL(window.location.href);
+    if (view === "list") nextUrl.searchParams.delete("view");
+    else nextUrl.searchParams.set("view", view);
+    history.replaceState(null, "", nextUrl);
+    const isList = view === "list";
+    listAttn.hidden = !isList;
+    listContext.hidden = !isList;
+    coordBox.hidden = isList;
+    if (!isList) {
+      if (view === "calendar" && !loansLoaded) {
+        loansLoaded = true;
+        api<{ open?: CalendarLoan[] }>("/api/staff/loans").then((res) => {
+          calendarLoans = res.open ?? [];
+          if (currentView === "calendar") renderCoord();
+        }).catch(() => { /* calendar still shows dated attention entries and place checks */ });
+      }
+      renderCoord();
+    }
+  };
+
+  document.querySelector(".home-views")?.addEventListener("click", (event) => {
+    const btn = (event.target as HTMLElement).closest<HTMLButtonElement>("[data-home-view]");
+    if (btn) setView(btn.dataset.homeView as HomeView);
+  });
+  if (initialView !== "list") setView(initialView);
+
   let loaded = false;
   // One poll of the queue, the same one Attention keeps: Home's numbers and the bar's both come from it.
   live<Answer>("/api/staff/attention", {
@@ -238,9 +327,12 @@ async function homePage(): Promise<void> {
     status: () => document.querySelector("#live-status"),
     onData: (data) => {
       loaded = true;
+      latestAnswer = data;
       supplyAttention(data.groups);
       const urgentTotal = data.groups.reduce((sum, group) => sum + toAct(group), 0);
       mount(lede, ledeMarkup(session.displayName, urgentTotal));
+      const quickUrgent = document.querySelector<HTMLElement>("#home-quick-urgent");
+      if (quickUrgent) quickUrgent.textContent = urgentTotal ? ` (${urgentTotal.toLocaleString()})` : "";
       const countFor = (pattern: RegExp) => data.groups.filter((g) => pattern.test(g.reason) || pattern.test(g.label)).reduce((sum, g) => sum + g.total, 0);
       const kpis: Array<{ label: string; sub: string; value: number; href: string; accent?: boolean }> = [
         { label: "Urgent actions", sub: "Needs action now", value: urgentTotal, href: "/staff/attention", accent: urgentTotal > 0 },
@@ -257,13 +349,24 @@ async function homePage(): Promise<void> {
       const laters = laterMarkup(data.groups);
       mount(document.querySelector("#home-later-list")!, laters);
       later.hidden = !document.querySelector("#home-later-list")!.childElementCount;
+      if (currentView !== "list") renderCoord();
     },
     onError: (error: ApiError) => {
       if (error.status === 401) expired();
       else if (!loaded) { needs.removeAttribute("aria-busy"); mount(needs, emptyState("What needs attention could not be loaded", `${error.message} Retrying automatically.`, "", "error", 3)); }
     }
   });
-  startNextActions();
+  live<Resumable>("/api/staff/home", {
+    interval: 30_000,
+    onData: (work) => {
+      latestChecks = work.checks;
+      const box = document.querySelector<HTMLElement>("#home-continue")!;
+      box.hidden = !work.checks.length;
+      if (work.checks.length) mount(document.querySelector("#home-continue-body")!, nextActionsMarkup(work));
+      if (currentView !== "list") renderCoord();
+    },
+    onError: (error: ApiError) => { if (error.status === 401) expired(); }
+  });
   startInsights("/staff/home");
 }
 

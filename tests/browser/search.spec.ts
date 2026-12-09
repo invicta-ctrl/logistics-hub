@@ -214,14 +214,14 @@ test("typing never asks the Worker, each opening revalidates, and a failure says
 test("phones open search from Find in the bottom bar, full screen with a way back", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await setup(page);
-  // The phone bar is Home, Find and More (LH-IP02-S01); every other section is listed under More.
+  // The phone bar is Home, Items, Scan, Loans and More; Search sits in the top bar.
   const bar = page.getByRole("navigation", { name: "Sections" });
-  await expect(bar.getByRole("link")).toHaveCount(1);
-  await expect(bar.getByRole("button", { name: "Find" })).toBeVisible();
+  await expect(bar.getByRole("link")).toHaveCount(3);
+  await expect(bar.getByRole("button", { name: "Scan" })).toBeVisible();
   await expect(bar.getByRole("button", { name: "More" })).toBeVisible();
-  const button = bar.getByRole("button", { name: "Find" });
+  const button = page.locator("header.app-bar").getByRole("button", { name: "Search" });
   const box = (await button.boundingBox())!;
-  expect(box.y).toBeGreaterThan(844 - 120);
+  expect(box.y).toBeLessThan(120);
   expect(box.width).toBeGreaterThanOrEqual(44);
   expect(box.height).toBeGreaterThanOrEqual(44);
   await button.click();
@@ -242,7 +242,7 @@ test("200% text on a 320 px phone keeps every result readable inside the screen"
   await page.setViewportSize({ width: 320, height: 700 });
   await setup(page);
   await page.evaluate(() => document.documentElement.style.setProperty("font-size", "200%", "important"));
-  const button = page.getByRole("navigation", { name: "Sections" }).getByRole("button", { name: "Find" });
+  const button = page.locator("header.app-bar").getByRole("button", { name: "Search" });
   const box = (await button.boundingBox())!;
   expect(box.x + box.width).toBeLessThanOrEqual(320);
   await button.click();

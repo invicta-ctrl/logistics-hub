@@ -12,7 +12,7 @@ Visual baseline if applicable: `LH-V2-FINALIZATION` refinement exception; existi
 Acceptance and verification: `npm run lint`, `npm run build`, `npx vitest run tests/photo-frame.test.ts tests/item-media.test.ts tests/locations.test.ts`, `npx playwright test tests/browser/locations.spec.ts tests/browser/ui-media-theme.spec.ts tests/browser/accessibility.spec.ts`, `npm run verify:privacy`, `node scripts/check-governance.mjs`, `node scripts/check-docs.mjs --worktree`, `node scripts/check-release-metadata.mjs`.
 Results / evidence / unrun checks: `npm run lint`, `npm run build`, and 87/87 Vitest unit tests passed; Playwright browser suite running.
 Next exact action and stop condition: Open PR for `slice/lh-v2-ui-photo`, run hosted CI (`checks`, `worker-e2e`, `CodeQL`), merge to `main` with owner authorization, verify live `V2.0` in Administration > System, and then begin Road-to-V3 (`RTV3-01`).
-Release status: V2.0.1 candidate (`3977875ef2be8009144a33e49256346ab0f50208`). See [V2.0.1](road-to-v2/releases/v2.0.1.md).
+Release status: V2.0.2 candidate (`fd70e5bdab931dc75cd7e3454cf7dc41e3e78421`). See [V2.0.2](road-to-v2/releases/v2.0.2.md).
 
 - Reviewed unchanged: README.md — licenses/assets.json sha256 update for public/theme-boot.js does not alter setup or test commands.
 
@@ -22,3 +22,34 @@ Release status: V2.0.1 candidate (`3977875ef2be8009144a33e49256346ab0f50208`). S
 - Reviewed unchanged: README.md — Home/rail visual polish and bug fixes do not alter setup or test commands.
 - Reviewed unchanged: QUALITY.md — V2.0.1 release metadata and Home/rail polish preserve all release gates.
 - Reviewed unchanged: TECHNICAL-OVERVIEW.md — runtime stack and bindings remain unchanged.
+
+- Reviewed unchanged: ARCHITECTURE.md — Mobile 5-button quick bar, top-bar Search, and Home quick-jump strip do not alter Worker, D1, or R2 architecture.
+- Reviewed unchanged: DESIGN.md — Mobile quick bar and Home quick-jump strip preserve institutional tokens, 44 px touch targets, and WCAG AA contrast.
+- Reviewed unchanged: QUALITY.md — V2.0.2 mobile quick bar and Home quick-jump changes preserve all release gates.
+- Reviewed unchanged: README.md — V2.0.2 mobile quick bar and Home quick-jump changes do not alter setup or test commands.
+- Reviewed unchanged: TECHNICAL-OVERVIEW.md — runtime stack and bindings remain unchanged.
+- Reviewed unchanged: README.md — V2.0.2 release metadata (470ec43) does not alter setup or test commands.
+- Reviewed unchanged: ARCHITECTURE.md — Coordinator Table, Board, and Calendar views reuse existing Worker APIs without schema changes.
+- Reviewed unchanged: DESIGN.md — Coordinator Table, Board, and Calendar views preserve institutional tokens and WCAG AA contrast.
+- Reviewed unchanged: QUALITY.md — Coordinator views preserve all release gates and add Playwright coverage.
+- Reviewed unchanged: README.md — Coordinator views do not alter setup or test commands.
+- Reviewed unchanged: TECHNICAL-OVERVIEW.md — runtime stack and bindings remain unchanged.
+- Reviewed unchanged: README.md — V2.0.2 release metadata (d6d0c6e) does not alter setup or test commands.
+- Reviewed unchanged: ARCHITECTURE.md — Dedicated item scanner reuses existing photo-name and inventory APIs without schema changes.
+- Reviewed unchanged: DESIGN.md — Dedicated item scanner sheet preserves institutional tokens, 44 px touch targets, and WCAG AA contrast.
+- Reviewed unchanged: QUALITY.md — Dedicated item scanner and mobile Search test updates preserve all release gates.
+- Reviewed unchanged: README.md — Dedicated item scanner does not alter setup or test commands.
+- Reviewed unchanged: TECHNICAL-OVERVIEW.md — runtime stack and bindings remain unchanged.
+- Reviewed unchanged: README.md — V2.0.2 release metadata (bda3620) does not alter setup or test commands.
+- Reviewed unchanged: ARCHITECTURE.md — Design polish and worker-live mobile quickbar test update do not alter Worker, D1, or R2 architecture.
+- Reviewed unchanged: DESIGN.md — Coordinator card/calendar focus states and scanner 44 px touch targets preserve institutional tokens.
+- Reviewed unchanged: QUALITY.md — Updated worker-live mobile quickbar test and concise release bullets preserve all release gates.
+- Reviewed unchanged: README.md — Design polish does not alter setup or test commands.
+- Reviewed unchanged: TECHNICAL-OVERVIEW.md — runtime stack and bindings remain unchanged.
+- Reviewed unchanged: README.md — V2.0.2 release metadata (214bfc3) does not alter setup or test commands.
+- Reviewed unchanged: ARCHITECTURE.md — Phone touch-target sizing for .home-views does not alter Worker, D1, or R2 architecture.
+- Reviewed unchanged: DESIGN.md — .home-views phone buttons meet 44 px minimum touch target.
+- Reviewed unchanged: QUALITY.md — Touch-target fix preserves all release gates.
+- Reviewed unchanged: README.md — CSS touch-target fix does not alter setup or test commands.
+- Reviewed unchanged: TECHNICAL-OVERVIEW.md — runtime stack and bindings remain unchanged.
+- Reviewed unchanged: README.md — V2.0.2 release metadata (fd70e5b) does not alter setup or test commands.

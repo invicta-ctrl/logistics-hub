@@ -253,7 +253,7 @@ for (const [label, size, zoom] of [["390 px", { width: 390, height: 844 }, "100%
     await judge(page, "Add person", SAFE);
     await page.keyboard.press("Escape");
     await page.goto("/staff/home");
-    await page.getByRole("navigation", { name: "Sections" }).getByRole("button", { name: "Find" }).click();
+    await page.locator("header.app-bar").getByRole("button", { name: "Search" }).click();
     await judge(page, "Search", SAFE);
     await context.close();
   });

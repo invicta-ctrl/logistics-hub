@@ -407,3 +407,77 @@ test.describe("Attention, from Home", () => {
     await expect(page).not.toHaveURL(/reason=/);
   });
 });
+
+test("coordinator views: Table, Board, and Calendar render live data and switch cleanly on desktop and mobile", async ({ page }) => {
+  const todayStr = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Manila" }).format(new Date());
+  await setup(page, { work: WORK });
+  await page.route("**/api/staff/loans", (route) => route.fulfill({
+    contentType: "application/json",
+    body: JSON.stringify({
+      open: [{ id: "LON-1", itemName: "Projector - portable", borrowerName: "Earl", quantity: 1, unit: "pc", returnBy: todayStr, status: "OUT" }]
+    })
+  }));
+
+  await page.setViewportSize({ width: 1366, height: 900 });
+  await page.goto("/staff/home");
+  await expect(page.locator(".home-row").first()).toBeVisible();
+
+  // Table view
+  await page.getByRole("group", { name: "Home layout" }).getByRole("button", { name: "Table" }).click();
+  await expect(page).toHaveURL(/\?view=table$/);
+  await expect(page.getByRole("heading", { level: 2, name: "Coordinator table" })).toBeVisible();
+  await expect(page.locator("#home-coord table tbody tr").first()).toBeVisible();
+
+  // Board view (tasking board + place checks)
+  await page.getByRole("group", { name: "Home layout" }).getByRole("button", { name: "Board" }).click();
+  await expect(page).toHaveURL(/\?view=board$/);
+  await expect(page.getByRole("heading", { level: 2, name: "Team coordinator tasking board" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 3, name: "Act now" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 3, name: "In progress · Place checks" })).toBeVisible();
+  await expect(page.locator("#home-coord")).toContainText("Check of Storeroom");
+
+  // Calendar view (lazily loads open loans and plots today's return)
+  await page.getByRole("group", { name: "Home layout" }).getByRole("button", { name: "Calendar" }).click();
+  await expect(page).toHaveURL(/\?view=calendar$/);
+  await expect(page.getByRole("heading", { level: 2, name: "Team coordinator calendar" })).toBeVisible();
+  await expect(page.locator(".coord-cal__agenda")).toContainText("Projector - portable");
+  expect(await sideways(page)).toBe(0);
+
+  // Mobile 390px has zero sideways overflow in Board and Calendar
+  await page.setViewportSize({ width: 390, height: 844 });
+  expect(await sideways(page)).toBe(0);
+  await page.getByRole("group", { name: "Home layout" }).getByRole("button", { name: "Board" }).click();
+  expect(await sideways(page)).toBe(0);
+
+  // Back to List
+  await page.getByRole("group", { name: "Home layout" }).getByRole("button", { name: "List" }).click();
+  await expect(page).toHaveURL(/\/staff\/home$/);
+  await expect(page.getByRole("heading", { level: 2, name: "Needs attention" })).toBeVisible();
+});
+
+test("dedicated Scan item opens the intelligent scanner sheet without leaving Home, compares against catalogue, and offers Register as new item", async ({ page }) => {
+  await setup(page);
+  await page.route("**/api/staff/catalogue/photo-name", (route) => route.fulfill({
+    contentType: "application/json",
+    body: JSON.stringify({ name: "3M Micropore Tape", brand: "3M", model: "1530-1", packaging: "Box of 12", outcome: "NAMED" })
+  }));
+  await page.route("**/api/staff/inventory", (route) => route.fulfill({
+    contentType: "application/json",
+    body: JSON.stringify({
+      items: [{ id: "ITM-TAPE", name: "3M Micropore Tape 1in", category: "MEDICAL", unit: "roll", onHand: 10, location: "Cabinet 1" }]
+    })
+  }));
+
+  await page.setViewportSize({ width: 1366, height: 900 });
+  await page.goto("/staff/home");
+  await page.locator("#home-quick-scan").click();
+  await expect(page).toHaveURL(/\/staff\/home$/);
+  await expect(page.locator("#item-scanner-sheet")).toBeVisible();
+
+  const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64");
+  await page.locator("#scanner-pick-input").setInputFiles({ name: "tape.png", mimeType: "image/png", buffer: png });
+  await expect(page.locator("#item-scanner-sheet")).toContainText("3M Micropore Tape");
+  await expect(page.locator("#item-scanner-sheet")).toContainText("Brand: 3M");
+  await expect(page.locator("#item-scanner-sheet .scanner-match")).toContainText("3M Micropore Tape 1in");
+  await expect(page.locator("#scanner-register-new")).toBeVisible();
+});

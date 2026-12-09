@@ -1,11 +1,10 @@
 {
-  "version": "V2.0.1",
-  "sourceCommit": "3977875ef2be8009144a33e49256346ab0f50208",
-  "record": "docs/road-to-v2/releases/v2.0.1.md",
+  "version": "V2.0.2",
+  "sourceCommit": "fd70e5bdab931dc75cd7e3454cf7dc41e3e78421",
+  "record": "docs/road-to-v2/releases/v2.0.2.md",
   "changes": [
-    "Staff Home adds a 1-tap Scan item quick button, borderless greeting hero, inline urgency pills, and a clean warm-paper Light / deep-espresso Dark sidebar shell.",
-    "Home summary cards for Unclassified and Needs a place route directly to their matching Attention queues.",
-    "Photo rotation in the crop editor stays non-destructive until Apply crop is confirmed.",
-    "Offline sync honors retry backoff for poison records while keeping linked returns behind their borrow, and release readiness requires valid performance suite results."
+    "Mobile navigation adds a five-button quick bar with Home, Items, Scan, Loans, and More, and moves Search to the top bar.",
+    "Scan item opens a dedicated intelligent item scanner that reads photos, checks catalogue matches, and pre-fills new items.",
+    "Staff Home adds a quick-jump strip plus List, Table, Tasking Board, and Coordinator Calendar views."
   ]
 }
