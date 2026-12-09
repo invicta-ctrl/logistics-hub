@@ -14,7 +14,7 @@ Results / evidence / unrun checks: `npm run lint`, `npm run build`, and 87/87 Vi
 Next exact action and stop condition: Open PR for `slice/lh-v2-ui-photo`, run hosted CI (`checks`, `worker-e2e`, `CodeQL`), merge to `main` with owner authorization, verify live `V2.0` in Administration > System, and then begin Road-to-V3 (`RTV3-01`).
 Release status: V2.0.1 candidate (`3977875ef2be8009144a33e49256346ab0f50208`). See [V2.0.1](road-to-v2/releases/v2.0.1.md).
 
-- Reviewed unchanged: README.md — V2.0.1 release metadata (3977875) does not alter setup or test commands.
+- Reviewed unchanged: README.md — licenses/assets.json sha256 update for public/theme-boot.js does not alter setup or test commands.
 
 - Reviewed unchanged: QUALITY.md — release gates and evidence rules remain unchanged.
 - Reviewed unchanged: ARCHITECTURE.md — Home dateline, Light/Dark rail tokens, and mobile laters CSS do not alter Worker, D1, or R2 architecture.
