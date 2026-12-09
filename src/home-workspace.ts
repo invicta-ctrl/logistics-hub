@@ -35,9 +35,9 @@ const PER_REASON = 3;
 const QUEUE_KEYS = ["entry", "reason", "source", "urgency", "age"];
 
 /** Home's line under the heading: who is here, then the one answer that matters ("17 things to act on.", or that nothing needs a person). */
-function ledeMarkup(name: string, act: number | null): Html {
-  const summary = act === null ? "" : act ? html`<strong>${plural(act, "thing")}</strong> to act on.` : "Nothing needs a person right now.";
-  return html`<span class="ws-head__hello">${greeting(name)}.</span> <span class="ws-head__summary">${summary}</span>`;
+function ledeMarkup(_name: string, act: number | null): Html {
+  if (act === null) return html`<span class="ws-head__summary">Checking what needs attention…</span>`;
+  return html`<span class="ws-head__summary">${act ? html`<strong>${plural(act, "urgent thing")}</strong> to act on.` : "Nothing needs a person right now."}</span>`;
 }
 
 /* ---------- Needs attention and When there is time ---------- */
@@ -48,9 +48,10 @@ const SKELETON = html`<div class="home-skeleton" aria-hidden="true">${[1, 2, 3].
 const WHEN: Record<string, string> = { NOW: "Now", SOON: "Soon" };
 
 function entryMarkup(entry: Entry): Html {
+  const pill = WHEN[entry.urgency] ? html`<span class="home-pill home-pill--${entry.urgency.toLowerCase()}">${WHEN[entry.urgency]}</span>` : "";
   return html`<li><a class="home-row home-row--entry" href="${entry.href}" data-route>
     <span class="home-pip home-pip--${entry.urgency.toLowerCase()}" aria-hidden="true"></span>
-    <span class="home-row__text"><span class="home-row__title">${entry.title}</span><span class="home-row__meta">${WHEN[entry.urgency] ? html`<span class="home-row__when">${WHEN[entry.urgency]}</span> · ` : ""}${entry.why}</span>${entry.basis ? html`<span class="home-row__basis">${entry.basis}</span>` : ""}</span>
+    <span class="home-row__text"><span class="home-row__title-line"><span class="home-row__title">${entry.title}</span>${pill}</span><span class="home-row__meta">${entry.why}</span>${entry.basis ? html`<span class="home-row__basis">${entry.basis}</span>` : ""}</span>
     <span class="home-row__go">${entry.action}${icon("next")}</span></a></li>`;
 }
 
@@ -65,7 +66,7 @@ function needsMarkup(data: Answer): Html {
     const id = `home-reason-${group.reason}`;
     const entries = data.entries.filter((entry) => entry.reason === group.reason && entry.urgency !== "LATER").slice(0, PER_REASON);
     return html`<section class="home-reason" aria-labelledby="${id}">
-      <div class="home-reason__head"><h3 id="${id}">${group.label}</h3><a class="text-link home-reason__all" href="/staff/attention?reason=${encodeURIComponent(group.reason)}" data-route>View all ${group.total.toLocaleString()}<span class="visually-hidden"> ${group.label.toLowerCase()}</span></a></div>
+      <div class="home-reason__head"><h3 id="${id}">${group.label} (${group.total.toLocaleString()})</h3><a class="text-link home-reason__all" href="/staff/attention?reason=${encodeURIComponent(group.reason)}" data-route>View all ${group.total.toLocaleString()}<span class="visually-hidden"> ${group.label.toLowerCase()}</span></a></div>
       <ul class="home-list">${entries.map(entryMarkup)}</ul>
     </section>`;
   })}`;
@@ -192,9 +193,18 @@ async function homePage(): Promise<void> {
   document.title = "Home · Staff workspace";
   shell(session, "home", html`
     <div class="home">
-      <header class="ws-head">
-        <div class="ws-head__title"><h1>Home</h1><time datetime="${isoDay.format(new Date())}">${today.format(new Date())}</time></div>
-        <p id="home-lede" class="ws-head__lede" aria-live="polite">${ledeMarkup(session.displayName, null)}</p>
+      <header class="home-hero">
+        <div class="home-hero__bar">
+          <p class="home-hero__crumb-wrap"><span>HAU-USC</span><span aria-hidden="true">›</span><span>Department of Logistics</span><span aria-hidden="true">›</span><h1 class="home-hero__crumb">Home</h1></p>
+          <time datetime="${isoDay.format(new Date())}">${today.format(new Date())}</time>
+        </div>
+        <div class="home-hero__main">
+          <div>
+            <p class="home-greeting" id="home-greeting">${greeting(session.displayName)}.</p>
+            <p id="home-lede" class="ws-head__lede" aria-live="polite">${ledeMarkup(session.displayName, null)}</p>
+          </div>
+          <a class="button button--primary" id="home-quick-scan" href="/staff/items?add=1&scan=1" data-route>${icon("camera")}Scan item</a>
+        </div>
       </header>
       <div class="home-kpis" id="home-kpis" aria-label="Operational summary"></div>
       <section class="home-group" aria-labelledby="home-attn-title">
@@ -232,13 +242,13 @@ async function homePage(): Promise<void> {
       const urgentTotal = data.groups.reduce((sum, group) => sum + toAct(group), 0);
       mount(lede, ledeMarkup(session.displayName, urgentTotal));
       const countFor = (pattern: RegExp) => data.groups.filter((g) => pattern.test(g.reason) || pattern.test(g.label)).reduce((sum, g) => sum + g.total, 0);
-      const kpis: Array<{ label: string; value: number; href: string; accent?: boolean }> = [
-        { label: "Urgent actions", value: urgentTotal, href: "/staff/attention", accent: urgentTotal > 0 },
-        { label: "Out of stock", value: countFor(/out.?of.?stock/i), href: "/staff/items?view=out" },
-        { label: "Unclassified", value: countFor(/unclassified|classify|missing.*class/i), href: "/staff/items?view=review" },
-        { label: "Needs a place", value: countFor(/place|location/i), href: "/staff/items?view=unplaced" }
+      const kpis: Array<{ label: string; sub: string; value: number; href: string; accent?: boolean }> = [
+        { label: "Urgent actions", sub: "Needs action now", value: urgentTotal, href: "/staff/attention", accent: urgentTotal > 0 },
+        { label: "Out of stock", sub: "Zero inventory", value: countFor(/out.?of.?stock/i), href: "/staff/items?view=out" },
+        { label: "Unclassified", sub: "Needs classification", value: countFor(/unclassified|classify|missing.*class/i), href: "/staff/items?view=review" },
+        { label: "Needs a place", sub: "Needs physical place", value: countFor(/place|location/i), href: "/staff/items?view=unplaced" }
       ];
-      mount(document.querySelector("#home-kpis")!, html`${kpis.map((kpi) => html`<a class="home-kpi ${kpi.accent ? "home-kpi--accent" : ""}" href="${kpi.href}" data-route><span class="home-kpi__value">${kpi.value.toLocaleString()}</span><span class="home-kpi__label">${kpi.label}</span></a>`)}`);
+      mount(document.querySelector("#home-kpis")!, html`${kpis.map((kpi) => html`<a class="home-kpi ${kpi.accent ? "home-kpi--accent" : ""}" href="${kpi.href}" data-route><span class="home-kpi__value">${kpi.value.toLocaleString()}</span><span class="home-kpi__label">${kpi.label}</span><span class="home-kpi__sub">${kpi.sub}</span></a>`)}`);
       // The date moves on with the greeting, so a Home left open overnight does not keep yesterday.
       const day = new Date();
       if (dateline.dateTime !== isoDay.format(day)) { dateline.dateTime = isoDay.format(day); dateline.textContent = today.format(day); }

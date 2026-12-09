@@ -48,7 +48,7 @@ const countsOf = (list: Entry[]) => list.reduce<Record<string, number>>((out, en
  * its place, Save & next and Finish exactly as the Catalog does, and asks the sheet to draw it again where the Catalog would navigate.
  */
 /** `edits` hands the host the check its sheet asks before it goes: what is entered here differs from the form as drawn or last saved. */
-export type Hosted = { host: HTMLElement; onCleanup: (fn: () => void) => void; edits: (check: () => boolean) => void; session?: { reopen: (id: string) => void } };
+export type Hosted = { host: HTMLElement; autoScan?: boolean; onCleanup: (fn: () => void) => void; edits: (check: () => boolean) => void; session?: { reopen: (id: string) => void } };
 
 export async function captureScreen(who: Signed, sessionId: string, hosted?: Hosted): Promise<void> {
   /** Add items: one item in a sheet, with no session place. Everything else (the Catalog, a session in a sheet) is a cataloguing session. */
@@ -226,6 +226,12 @@ export async function captureScreen(who: Signed, sessionId: string, hosted?: Hos
     const location = $("#cat-place-panel");
     location.hidden = false;
     $("#cat-more").querySelector("summary")!.after(location);
+  }
+  if (hosted?.autoScan) {
+    const status = $("#cat-photo-status");
+    status.hidden = false;
+    status.textContent = "Take or choose a photo to identify this item against the catalogue.";
+    requestAnimationFrame(() => $("#cat-camera-button").focus());
   }
   // A new version of the app waits until nothing is being typed here (pwa.ts).
   whenIdle(() => root.isConnected && !value("cat-name") && !photo && !preparing);

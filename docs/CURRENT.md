@@ -15,8 +15,8 @@ Next exact action and stop condition: Open PR for `slice/lh-v2-ui-photo`, run ho
 Release status: V2.0 candidate (`7fb96d0e1f194619064bd4546a192c92bf32e579`). See [V2.0](road-to-v2/releases/v2.0.md).
 
 - Reviewed unchanged: QUALITY.md — release gates and evidence rules remain unchanged.
-- Reviewed unchanged: ARCHITECTURE.md — HEAD support on location media, SW public-media routing, and linked-return queue ordering preserve existing architecture.
-- Reviewed unchanged: DESIGN.md — no visual or layout changes.
-- Reviewed unchanged: QUALITY.md — no gate or threshold changes.
-- Reviewed unchanged: README.md — V2.0 release metadata update (7fb96d0) does not alter setup or test commands.
+- Reviewed unchanged: ARCHITECTURE.md — Scan item quick button and Home/sidebar visual polish do not alter Worker, D1, or R2 architecture.
+- Reviewed unchanged: DESIGN.md — warm-paper Light / deep-espresso Dark shell and Home KPI/hero layout preserve institutional tokens and WCAG AA contrast.
+- Reviewed unchanged: QUALITY.md — ui-media-theme.spec.ts dark-mode assertions updated to match the approved #140d0c/#18100f tokens.
+- Reviewed unchanged: README.md — visual polish and Scan item quick button do not alter setup or test commands.
 - Reviewed unchanged: TECHNICAL-OVERVIEW.md — runtime stack and bindings remain unchanged.
