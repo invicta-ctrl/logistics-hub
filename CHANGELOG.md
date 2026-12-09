@@ -8,7 +8,7 @@ A concise index of what changed in each product version/revision and accepted sp
 
 ### What's new
 
-- Staff sign-in is centered across desktop and mobile, and Staff Home adds a clean four-card operational summary.
+- Staff sign-in is centered across desktop and mobile, and Staff Home adds a four-card operational summary with refined dark-mode surfaces.
 - Photo editing adds aspect-ratio presets, Auto-frame subject centering, 90-degree rotation, and non-destructive Location cropping.
 - Camera recognition returns brand and packaging hints with visual match thumbnails and a clear Register as new item path.
 - Offline sync, Service Worker navigation fallback, and agent-readable release diagnostics harden constrained-network reliability.

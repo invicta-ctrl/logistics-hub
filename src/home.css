@@ -1,9 +1,10 @@
 /* Home puts urgent work first, with the other groups beside it on wide screens. */
 .home { display: grid; max-width: 78rem; align-items: start; gap: var(--space-6); padding-top: var(--space-6); }
-.home > .ws-head { grid-column: 1 / -1; padding: var(--space-5); border: 1px solid var(--line); border-radius: var(--radius-xl); background: var(--subtle); }
+.home > .ws-head { grid-column: 1 / -1; padding: var(--space-5); border: 1px solid var(--line); border-radius: var(--radius-xl); background: var(--surface); }
 .home-kpis { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--space-3); }
 .home-kpi { display: grid; gap: var(--space-1); padding: var(--space-4); border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--surface); color: inherit; text-decoration: none; transition: border-color var(--dur-1), background-color var(--dur-1), transform var(--dur-1) var(--ease-settle); }
 .home-kpi:hover { border-color: var(--line-strong); background: var(--hover); }
+@media (prefers-reduced-motion: no-preference) { .home-kpi:hover { transform: translateY(-1px); } }
 .home-kpi:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
 .home-kpi--accent { border-color: var(--line-brand); background: var(--brand-tint); }
 .home-kpi__value { font-size: clamp(1.5rem, 2.5vw, 2rem); font-weight: 600; letter-spacing: -.03em; line-height: 1.1; font-variant-numeric: tabular-nums; }

@@ -15,5 +15,7 @@ Next exact action and stop condition: Open PR for `slice/lh-v2-ui-photo`, run ho
 Release status: V2.0 candidate (`9607e65e90e311c2c2e3296febec2e2d4b4913e7`). See [V2.0](road-to-v2/releases/v2.0.md).
 
 - Reviewed unchanged: QUALITY.md — release gates and evidence rules remain unchanged.
-- Reviewed unchanged: README.md — V2.0 release metadata and qualification docs do not alter setup or test commands.
+- Reviewed unchanged: ARCHITECTURE.md — dark-mode CSS tokens and Playwright port override do not alter Worker, D1, or R2 architecture.
+- Reviewed unchanged: DESIGN.md — dark-mode surface tokens preserve --frame and --bg contracts.
+- Reviewed unchanged: README.md — V2.0 dark-mode surface polish and Playwright port override do not alter setup or test commands.
 - Reviewed unchanged: TECHNICAL-OVERVIEW.md — runtime stack and bindings remain unchanged.
