@@ -12,11 +12,11 @@ Visual baseline if applicable: `LH-V2-FINALIZATION` refinement exception; existi
 Acceptance and verification: `npm run lint`, `npm run build`, `npx vitest run tests/photo-frame.test.ts tests/item-media.test.ts tests/locations.test.ts`, `npx playwright test tests/browser/locations.spec.ts tests/browser/ui-media-theme.spec.ts tests/browser/accessibility.spec.ts`, `npm run verify:privacy`, `node scripts/check-governance.mjs`, `node scripts/check-docs.mjs --worktree`, `node scripts/check-release-metadata.mjs`.
 Results / evidence / unrun checks: `npm run lint`, `npm run build`, and 87/87 Vitest unit tests passed; Playwright browser suite running.
 Next exact action and stop condition: Open PR for `slice/lh-v2-ui-photo`, run hosted CI (`checks`, `worker-e2e`, `CodeQL`), merge to `main` with owner authorization, verify live `V2.0` in Administration > System, and then begin Road-to-V3 (`RTV3-01`).
-Release status: V2.0 candidate (`9fd824f9cc229eefb1c1bd8c6c8d69422e17656f`). See [V2.0](road-to-v2/releases/v2.0.md).
+Release status: V2.0 candidate (`7fb96d0e1f194619064bd4546a192c92bf32e579`). See [V2.0](road-to-v2/releases/v2.0.md).
 
 - Reviewed unchanged: QUALITY.md — release gates and evidence rules remain unchanged.
 - Reviewed unchanged: ARCHITECTURE.md — HEAD support on location media, SW public-media routing, and linked-return queue ordering preserve existing architecture.
 - Reviewed unchanged: DESIGN.md — no visual or layout changes.
 - Reviewed unchanged: QUALITY.md — no gate or threshold changes.
-- Reviewed unchanged: README.md — review fixes do not alter setup or test commands.
+- Reviewed unchanged: README.md — V2.0 release metadata update (7fb96d0) does not alter setup or test commands.
 - Reviewed unchanged: TECHNICAL-OVERVIEW.md — runtime stack and bindings remain unchanged.
