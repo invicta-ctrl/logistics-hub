@@ -49,14 +49,14 @@
 .home-pip--now { background: var(--bad); }
 .home-pip--soon { background: var(--gold); }
 @media (forced-colors: active) { .home-pip { border: 1px solid CanvasText; } }
-.home-row__when { color: var(--text); font-weight: 600; }
+.home-row__when { font-weight: 600; }
 .home-row__basis { color: var(--text-3); font-size: .75rem; overflow-wrap: anywhere; }
 /* What can wait: its reasons on one line that wraps; on phones one row that scrolls inside itself (kept from V1.16.3). */
 .home-row__title-line { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
 .home-pill { display: inline-flex; align-items: center; padding: .125rem .5rem; border-radius: var(--radius-pill); font-size: .75rem; font-weight: 600; line-height: 1.3; }
 .home-pill--now { background: var(--bad-tint); color: var(--bad); }
 .home-pill--soon { background: var(--warn-tint); color: var(--warn-ink); }
-.home-laters { display: grid; margin: 0; padding: 0; border-top: 1px solid var(--line); list-style: none; }
+.home-laters { display: grid; flex-wrap: wrap; margin: 0; padding: 0; border-top: 1px solid var(--line); list-style: none; }
 .home-later { display: flex; min-height: var(--target-min); align-items: center; justify-content: space-between; gap: var(--space-3); padding: var(--space-2) var(--space-1); border-bottom: 1px solid var(--line); color: var(--text); font-size: .875rem; font-weight: 500; text-decoration: none; transition: background-color var(--dur-1), color var(--dur-1); }
 .home-later:hover { background: var(--hover); color: var(--brand); }
 .home-later:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
@@ -64,9 +64,9 @@
 /* A finger needs the full target, as every chip has (styles.css, pointer: coarse). */
 @media (pointer: coarse) { .home-later { min-height: var(--target); } }
 @media (max-width: 760px) {
-  .home-laters { flex-wrap: nowrap; margin-inline: calc(-1 * var(--gutter)); padding: 0 var(--gutter) var(--space-1); overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; }
+  .home-laters { display: flex; flex-wrap: nowrap; gap: var(--space-2); border-top: 0; margin-inline: calc(-1 * var(--gutter)); padding: 0 var(--gutter) var(--space-1); overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; }
   .home-laters::-webkit-scrollbar { display: none; }
-  .home-later { flex: none; }
+  .home-later { flex: none; padding: var(--space-2) var(--space-3); border: 1px solid var(--line); border-radius: var(--radius-pill); background: var(--surface); }
   .home .home-laters { margin-inline: calc(-1 * var(--space-2)); padding-inline: var(--space-2); }
   .home .ws-head__title { display: grid; }
 }

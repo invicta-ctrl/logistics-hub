@@ -17,8 +17,7 @@ Release status: V2.0.1 candidate (`bffd9e774806ec4a99d4bd1d63b3bf24a178827c`). S
 - Reviewed unchanged: README.md — V2.0.1 release metadata (bffd9e7) does not alter setup or test commands.
 
 - Reviewed unchanged: QUALITY.md — release gates and evidence rules remain unchanged.
-- Reviewed unchanged: ARCHITECTURE.md — Scan item quick button and Home/sidebar visual polish do not alter Worker, D1, or R2 architecture.
-- Reviewed unchanged: DESIGN.md — warm-paper Light / deep-espresso Dark shell and Home KPI/hero layout preserve institutional tokens and WCAG AA contrast.
-- Reviewed unchanged: QUALITY.md — ui-media-theme.spec.ts dark-mode assertions updated to match the approved #140d0c/#18100f tokens.
-- Reviewed unchanged: README.md — visual polish and Scan item quick button do not alter setup or test commands.
+- Reviewed unchanged: ARCHITECTURE.md — Home dateline, Light/Dark rail tokens, and mobile laters CSS do not alter Worker, D1, or R2 architecture.
+- Reviewed unchanged: DESIGN.md — Light/Dark desktop rail tokens and Home hero/pills preserve institutional design tokens and WCAG AA contrast.
+- Reviewed unchanged: README.md — Home/rail visual polish and bug fixes do not alter setup or test commands.
 - Reviewed unchanged: TECHNICAL-OVERVIEW.md — runtime stack and bindings remain unchanged.

@@ -9,7 +9,7 @@ A concise index of what changed in each product version/revision and accepted sp
 ### What's new
 
 - Staff Home adds a 1-tap Scan item quick button, borderless greeting hero, inline urgency pills, and a clean warm-paper Light / deep-espresso Dark sidebar shell.
-- Home KPI cards for Unclassified and Needs a place route directly to their matching Attention queues.
+- Home summary cards for Unclassified and Needs a place route directly to their matching Attention queues.
 - Photo rotation in the crop editor stays non-destructive until Apply crop is confirmed.
 - Offline sync honors retry backoff for poison records while keeping linked returns behind their borrow, and release readiness requires valid performance suite results.
 

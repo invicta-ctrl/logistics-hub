@@ -37,7 +37,7 @@ const QUEUE_KEYS = ["entry", "reason", "source", "urgency", "age"];
 /** Home's line under the heading: who is here, then the one answer that matters ("17 things to act on.", or that nothing needs a person). */
 function ledeMarkup(_name: string, act: number | null): Html {
   if (act === null) return html`<span class="ws-head__summary">Checking what needs attention…</span>`;
-  return html`<span class="ws-head__summary">${act ? html`<strong>${plural(act, "urgent thing")}</strong> to act on.` : "Nothing needs a person right now."}</span>`;
+  return html`<span class="ws-head__summary">${act ? html`<strong>${plural(act, "thing")}</strong> to act on.` : "Nothing needs a person right now."}</span>`;
 }
 
 /* ---------- Needs attention and When there is time ---------- */
@@ -48,7 +48,7 @@ const SKELETON = html`<div class="home-skeleton" aria-hidden="true">${[1, 2, 3].
 const WHEN: Record<string, string> = { NOW: "Now", SOON: "Soon" };
 
 function entryMarkup(entry: Entry): Html {
-  const pill = WHEN[entry.urgency] ? html`<span class="home-pill home-pill--${entry.urgency.toLowerCase()}">${WHEN[entry.urgency]}</span>` : "";
+  const pill = WHEN[entry.urgency] ? html`<span class="home-row__when home-pill home-pill--${entry.urgency.toLowerCase()}">${WHEN[entry.urgency]}</span>` : "";
   return html`<li><a class="home-row home-row--entry" href="${entry.href}" data-route>
     <span class="home-pip home-pip--${entry.urgency.toLowerCase()}" aria-hidden="true"></span>
     <span class="home-row__text"><span class="home-row__title-line"><span class="home-row__title">${entry.title}</span>${pill}</span><span class="home-row__meta">${entry.why}</span>${entry.basis ? html`<span class="home-row__basis">${entry.basis}</span>` : ""}</span>
@@ -66,7 +66,7 @@ function needsMarkup(data: Answer): Html {
     const id = `home-reason-${group.reason}`;
     const entries = data.entries.filter((entry) => entry.reason === group.reason && entry.urgency !== "LATER").slice(0, PER_REASON);
     return html`<section class="home-reason" aria-labelledby="${id}">
-      <div class="home-reason__head"><h3 id="${id}">${group.label} (${group.total.toLocaleString()})</h3><a class="text-link home-reason__all" href="/staff/attention?reason=${encodeURIComponent(group.reason)}" data-route>View all ${group.total.toLocaleString()}<span class="visually-hidden"> ${group.label.toLowerCase()}</span></a></div>
+      <div class="home-reason__head"><h3 id="${id}">${group.label}</h3><a class="text-link home-reason__all" href="/staff/attention?reason=${encodeURIComponent(group.reason)}" data-route>View all ${group.total.toLocaleString()}<span class="visually-hidden"> ${group.label.toLowerCase()}</span></a></div>
       <ul class="home-list">${entries.map(entryMarkup)}</ul>
     </section>`;
   })}`;
@@ -196,7 +196,7 @@ async function homePage(): Promise<void> {
       <header class="home-hero">
         <div class="home-hero__bar">
           <p class="home-hero__crumb-wrap"><span>HAU-USC</span><span aria-hidden="true">›</span><span>Department of Logistics</span><span aria-hidden="true">›</span><h1 class="home-hero__crumb">Home</h1></p>
-          <time datetime="${isoDay.format(new Date())}">${today.format(new Date())}</time>
+          <time id="home-dateline" datetime="${isoDay.format(new Date())}">${today.format(new Date())}</time>
         </div>
         <div class="home-hero__main">
           <div>
@@ -228,7 +228,7 @@ async function homePage(): Promise<void> {
     </div>`);
 
   const lede = document.querySelector<HTMLElement>("#home-lede")!;
-  const dateline = document.querySelector<HTMLTimeElement>(".ws-head__title time")!;
+  const dateline = document.querySelector<HTMLTimeElement>("#home-dateline");
   const needs = document.querySelector<HTMLElement>("#home-attn")!;
   const later = document.querySelector<HTMLElement>("#home-later")!;
   let loaded = false;
@@ -251,7 +251,7 @@ async function homePage(): Promise<void> {
       mount(document.querySelector("#home-kpis")!, html`${kpis.map((kpi) => html`<a class="home-kpi ${kpi.accent ? "home-kpi--accent" : ""}" href="${kpi.href}" data-route><span class="home-kpi__value">${kpi.value.toLocaleString()}</span><span class="home-kpi__label">${kpi.label}</span><span class="home-kpi__sub">${kpi.sub}</span></a>`)}`);
       // The date moves on with the greeting, so a Home left open overnight does not keep yesterday.
       const day = new Date();
-      if (dateline.dateTime !== isoDay.format(day)) { dateline.dateTime = isoDay.format(day); dateline.textContent = today.format(day); }
+      if (dateline && dateline.dateTime !== isoDay.format(day)) { dateline.dateTime = isoDay.format(day); dateline.textContent = today.format(day); }
       needs.removeAttribute("aria-busy");
       mount(needs, needsMarkup(data));
       const laters = laterMarkup(data.groups);

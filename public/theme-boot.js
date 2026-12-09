@@ -8,7 +8,7 @@
     if (saved !== "dark" && !(saved === "system" && matchMedia("(prefers-color-scheme: dark)").matches)) return;
     document.documentElement.setAttribute("data-theme", "dark");
     var color = document.querySelector('meta[name="theme-color"]');
-    if (color) color.setAttribute("content", "#140609");
+    if (color) color.setAttribute("content", "#140d0c");
     var scheme = document.querySelector('meta[name="color-scheme"]');
     if (scheme) scheme.setAttribute("content", "dark");
   } catch (error) { /* storage blocked: stay light */ }
