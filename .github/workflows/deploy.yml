@@ -7,7 +7,8 @@
 #             `wrangler deploy --dry-run` uploads nothing. Safe to set while Workers Builds still deploys.
 #   true      it deploys. Set it only after Workers Builds stops deploying main, or both would deploy.
 # The manual rollback and the manual (emergency) deploy are the owner's to run either way.
-# Migrations never ride a deploy: the gate refuses while production lacks one, and only production-ops.yml applies them.
+# Migrations: the `migrate` job (scripts/ops/auto-migrate.mjs) applies them before the deploy, with an encrypted backup and a Time Travel
+# bookmark; the gate inside `deploy` still refuses while production lacks one. Pause the automatic step with AUTO_MIGRATE=false.
 # Secrets live in the `production` environment, never in the repository: CLOUDFLARE_API_TOKEN (Workers Scripts: Edit and
 # D1: Read on the account) and CLOUDFLARE_ACCOUNT_ID.
 # This repository's run logs and summaries are public (V116-QH03). Wrangler prints Worker version ids, the account's
@@ -58,12 +59,139 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  deploy:
+  # LH-AUTO-MIGRATE: D1 migrations apply by themselves once a commit on main has passed CI and its exact-source CodeQL, before that commit's
+  # deploy. Nothing pending is a read-only no-op. Otherwise an encrypted backup and a Time Travel bookmark come first, the target is
+  # proven to be this project's own database, and the result is reconciled (scripts/ops/auto-migrate.mjs). Set the repository variable
+  # AUTO_MIGRATE to false to pause it; production-ops.yml stays for R2 buckets and any other manifest-governed change.
+  migrate:
     if: >-
+      vars.AUTO_MIGRATE != 'false' && (
+        (github.event_name == 'workflow_run'
+          && github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push'
+          && github.event.workflow_run.head_branch == 'main' && github.event.workflow_run.head_repository.full_name == github.repository)
+        || (github.event_name == 'workflow_dispatch' && inputs.action == 'deploy'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: production
+    steps:
+      - name: Refuse a dispatch target that is not a commit
+        if: github.event_name == 'workflow_dispatch'
+        run: |
+          target=$(jq -r '.inputs.target // ""' "$GITHUB_EVENT_PATH")
+          [[ "$target" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::target must be a full 40-character commit."; exit 1; }
+          [ "$(jq -r '.inputs.confirm // ""' "$GITHUB_EVENT_PATH")" = "DEPLOY $target" ] || { echo "::error::confirm must be exactly DEPLOY, a space, then the target."; exit 1; }
+      - name: Pick the commit to migrate for
+        id: pick
+        env:
+          EVENT: ${{ github.event_name }}
+          REF: ${{ github.ref }}
+          RUN_SHA: ${{ github.event.workflow_run.head_sha }}
+          TARGET: ${{ inputs.target }}
+        run: |
+          set -euo pipefail
+          if [ "$EVENT" = workflow_dispatch ]; then
+            [ "$REF" = refs/heads/main ] || { echo "::error::Run this workflow from main."; exit 1; }
+            [[ "$TARGET" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::target must be a full 40-character commit."; exit 1; }
+            echo "sha=$TARGET" >> "$GITHUB_OUTPUT"
+          else
+            [[ "$RUN_SHA" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::The CI run named no commit."; exit 1; }
+            echo "sha=$RUN_SHA" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Check out main's migration tooling
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          path: ops
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Check out the commit to migrate for
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ steps.pick.outputs.sha }}
+          path: release
+          persist-credentials: false
+      - name: Only a commit on main, and only while it is main's head
+        id: order
+        working-directory: ops
+        env:
+          EVENT: ${{ github.event_name }}
+          SHA: ${{ steps.pick.outputs.sha }}
+        run: |
+          set -euo pipefail
+          git merge-base --is-ancestor "$SHA" HEAD || { echo "::error::$SHA is not on main."; exit 1; }
+          if [ "$EVENT" = workflow_run ] && [ "$(git rev-parse HEAD)" != "$SHA" ]; then
+            echo "main has moved on to $(git rev-parse HEAD); that commit's own CI run migrates for it. Nothing migrated." | tee -a "$GITHUB_STEP_SUMMARY"
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          fi
+      - name: A manual run needs that commit's CI to have passed, unless overridden
+        if: github.event_name == 'workflow_dispatch' && !inputs.override_ci
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ steps.pick.outputs.sha }}
+        run: |
+          set -euo pipefail
+          passed=$(gh api "repos/$REPO/actions/workflows/ci.yml/runs?head_sha=$SHA&status=success&event=push&per_page=1" --jq '.total_count')
+          [ "$passed" -gt 0 ] || { echo "::error::CI has not passed on $SHA. Fix it, or rerun with override_ci and a reason."; exit 1; }
+      - uses: actions/setup-node@v4
+        if: steps.order.outputs.skip != 'true'
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            ops/package-lock.json
+            release/package-lock.json
+      - name: Install the tooling and the release
+        if: steps.order.outputs.skip != 'true'
+        run: |
+          npm ci --prefix ops
+          npm ci --prefix release
+      - name: Require CodeQL analysis and the combined security check before touching production
+        if: steps.order.outputs.skip != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ steps.pick.outputs.sha }}
+        run: node ops/scripts/ops/deploy-gate.mjs --github-sha "$SHA" --github-repo "$REPO"
+      - name: Apply pending D1 migrations with a backup
+        if: steps.order.outputs.skip != 'true'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          OPS_BACKUP_PUBLIC_KEY: ${{ secrets.OPS_BACKUP_PUBLIC_KEY }}
+          SHA: ${{ steps.pick.outputs.sha }}
+        run: node ops/scripts/ops/auto-migrate.mjs --release-dir release --wrangler release/node_modules/wrangler/bin/wrangler.js --sha "$SHA" --out migrate-out
+      - name: Show the migration report
+        if: always()
+        run: |
+          if [ -f migrate-out/migration-report.md ]; then cat migrate-out/migration-report.md >> "$GITHUB_STEP_SUMMARY"; fi
+      - name: Keep the migration report (no production data in it)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: auto-migrate-report-${{ github.run_id }}
+          path: |
+            migrate-out/migration-report.json
+            migrate-out/migration-report.md
+          if-no-files-found: ignore
+          retention-days: 90
+      - name: Keep the encrypted backup (ciphertext only)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: auto-migrate-backup-${{ github.run_id }}
+          path: migrate-out/backup/*.sql.enc
+          if-no-files-found: ignore
+          retention-days: 90
+
+  deploy:
+    needs: [migrate]
+    if: >-
+      !cancelled() && (needs.migrate.result == 'success' || needs.migrate.result == 'skipped') && (
       (github.event_name == 'workflow_run' && (vars.DEPLOY_FROM_CI == 'true' || vars.DEPLOY_FROM_CI == 'dry-run')
         && github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push'
         && github.event.workflow_run.head_branch == 'main' && github.event.workflow_run.head_repository.full_name == github.repository)
-      || (github.event_name == 'workflow_dispatch' && inputs.action == 'deploy')
+      || (github.event_name == 'workflow_dispatch' && inputs.action == 'deploy'))
     runs-on: ubuntu-latest
     timeout-minutes: 20
     environment: production

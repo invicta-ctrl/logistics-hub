@@ -73,6 +73,8 @@ A concise index of what changed in each product version/revision and accepted sp
 
 ## Unreleased — documentation and governance
 
+- **2026-12-09 · LH-AUTO-MIGRATE:** Pending D1 migrations now apply by themselves after a green CI and exact-source CodeQL on `main` (and on a manual deploy), before the deploy: new `scripts/ops/auto-migrate.mjs` and a `migrate` job in `.github/workflows/deploy.yml`, with strict target validation, an encrypted backup, a Time Travel bookmark, exact reconciliation, a curated public log and an `AUTO_MIGRATE=false` pause switch (`tests/auto-migrate.test.ts`). `deploy-gate.mjs` stays as the independent check. Tooling only: no product version change.
+
 - **2026-12-09 · LH-BUILD-FINGERPRINT-AND-GAPS:** Hash `product-release.json` and `migrations/` into `vite.config.ts` `computeBuildVersion` so every release updates `<meta name="build">` and `sw.js`; add restored-Worker D1+R2 smoke read test (`tests/ops-r2-manifest.test.ts`, Issue #99), AI eval harness latency & modeled cost/task metrics (`scripts/ai-eval-harness.mjs`, `docs/specs/proposed/LH-AI-ASSIST-CONTRACT.md`, Issue #102), and live `304`/status breakdown + local `390×844` lab LCP/CLS telemetry (`docs/evidence/LH-PERF-OBS-01.md`, Issue #92).
 
 - **2026-12-09 · RTV3-01:** Add accepted `RTV3-01` foundation spec (`docs/specs/RTV3-01.md`), `F1` V2 reconciliation (`docs/evidence/RTV3-01-F1.md`), `F4` request correlation (`X-Request-Id`) & typed error classification (`src/measure.ts`, `src/worker.ts`, `tests/observability-contract.test.ts`), and `F5` route inventory (`docs/evidence/RTV3-01-F5-ROUTE-INVENTORY.md`) (Issue #101).
