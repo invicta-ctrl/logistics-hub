@@ -1,6 +1,6 @@
 {
   "version": "V2.0",
-  "sourceCommit": "7fb96d0e1f194619064bd4546a192c92bf32e579",
+  "sourceCommit": "523594d5039a81f01207d0fa868803dd48b00376",
   "record": "docs/road-to-v2/releases/v2.0.md",
   "changes": [
     "Staff sign-in is centered across desktop and mobile, and Staff Home adds a four-card operational summary with refined dark-mode surfaces.",

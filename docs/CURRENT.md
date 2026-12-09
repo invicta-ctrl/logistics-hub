@@ -12,11 +12,11 @@ Visual baseline if applicable: `LH-V2-FINALIZATION` refinement exception; existi
 Acceptance and verification: `npm run lint`, `npm run build`, `npx vitest run tests/photo-frame.test.ts tests/item-media.test.ts tests/locations.test.ts`, `npx playwright test tests/browser/locations.spec.ts tests/browser/ui-media-theme.spec.ts tests/browser/accessibility.spec.ts`, `npm run verify:privacy`, `node scripts/check-governance.mjs`, `node scripts/check-docs.mjs --worktree`, `node scripts/check-release-metadata.mjs`.
 Results / evidence / unrun checks: `npm run lint`, `npm run build`, and 87/87 Vitest unit tests passed; Playwright browser suite running.
 Next exact action and stop condition: Open PR for `slice/lh-v2-ui-photo`, run hosted CI (`checks`, `worker-e2e`, `CodeQL`), merge to `main` with owner authorization, verify live `V2.0` in Administration > System, and then begin Road-to-V3 (`RTV3-01`).
-Release status: V2.0 candidate (`7fb96d0e1f194619064bd4546a192c92bf32e579`). See [V2.0](road-to-v2/releases/v2.0.md).
+Release status: V2.0 candidate (`523594d5039a81f01207d0fa868803dd48b00376`). See [V2.0](road-to-v2/releases/v2.0.md).
 
 - Reviewed unchanged: QUALITY.md — release gates and evidence rules remain unchanged.
 - Reviewed unchanged: ARCHITECTURE.md — Scan item quick button and Home/sidebar visual polish do not alter Worker, D1, or R2 architecture.
 - Reviewed unchanged: DESIGN.md — warm-paper Light / deep-espresso Dark shell and Home KPI/hero layout preserve institutional tokens and WCAG AA contrast.
 - Reviewed unchanged: QUALITY.md — ui-media-theme.spec.ts dark-mode assertions updated to match the approved #140d0c/#18100f tokens.
-- Reviewed unchanged: README.md — visual polish and Scan item quick button do not alter setup or test commands.
+- Reviewed unchanged: README.md — V2.0 release metadata update (523594d) does not alter setup or test commands.
 - Reviewed unchanged: TECHNICAL-OVERVIEW.md — runtime stack and bindings remain unchanged.
