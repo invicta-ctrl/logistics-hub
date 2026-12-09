@@ -1,9 +1,11 @@
 {
-  "version": "V1.16.23",
-  "sourceCommit": "1371154b1909f50466e8012c27bf5349d444e837",
-  "record": "docs/road-to-v2/releases/v1.16.23.md",
+  "version": "V2.0",
+  "sourceCommit": "9607e65e90e311c2c2e3296febec2e2d4b4913e7",
+  "record": "docs/road-to-v2/releases/v2.0.md",
   "changes": [
-    "Every product release and database migration updates the build fingerprint so open staff tabs and installed devices reload to the latest version.",
-    "Backup restore checks now exercise public catalog, staff, and system reads through the restored application worker."
+    "Staff sign-in is centered across desktop and mobile, and Staff Home adds a clean four-card operational summary.",
+    "Photo editing adds aspect-ratio presets, Auto-frame subject centering, 90-degree rotation, and non-destructive Location cropping.",
+    "Camera recognition returns brand and packaging hints with visual match thumbnails and a clear Register as new item path.",
+    "Offline sync, Service Worker navigation fallback, and agent-readable release diagnostics harden constrained-network reliability."
   ]
 }
