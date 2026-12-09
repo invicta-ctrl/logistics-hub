@@ -47,3 +47,8 @@ Release status: V2.0.2 candidate (`214bfc3ba8d263cfce2f2a26e9f4898be522779d`). S
 - Reviewed unchanged: README.md — Design polish does not alter setup or test commands.
 - Reviewed unchanged: TECHNICAL-OVERVIEW.md — runtime stack and bindings remain unchanged.
 - Reviewed unchanged: README.md — V2.0.2 release metadata (214bfc3) does not alter setup or test commands.
+- Reviewed unchanged: ARCHITECTURE.md — Phone touch-target sizing for .home-views does not alter Worker, D1, or R2 architecture.
+- Reviewed unchanged: DESIGN.md — .home-views phone buttons meet 44 px minimum touch target.
+- Reviewed unchanged: QUALITY.md — Touch-target fix preserves all release gates.
+- Reviewed unchanged: README.md — CSS touch-target fix does not alter setup or test commands.
+- Reviewed unchanged: TECHNICAL-OVERVIEW.md — runtime stack and bindings remain unchanged.

@@ -209,8 +209,8 @@ a.home-card__name:hover { color: var(--brand); }
   .coord-cal { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 760px) {
-  .home-views { width: 100%; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
-  .home-views button { padding-inline: var(--space-1); font-size: .75rem; }
+  .home-views { width: 100%; display: flex; flex-wrap: wrap; gap: var(--space-1); }
+  .home-views button { flex: 1 1 auto; min-width: var(--target); min-height: var(--target); padding-inline: var(--space-2); font-size: .75rem; }
   .coord-board { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; padding-bottom: var(--space-2); }
   .coord-col { flex: 0 0 82%; scroll-snap-align: start; }
 }
