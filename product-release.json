@@ -1,9 +1,10 @@
 {
   "version": "V2.0.2",
-  "sourceCommit": "bda362011a4e87d884fb7ea950980b58aff68d77",
+  "sourceCommit": "214bfc3ba8d263cfce2f2a26e9f4898be522779d",
   "record": "docs/road-to-v2/releases/v2.0.2.md",
   "changes": [
-    "Mobile staff navigation adds a five-button bottom quick bar with Home, Items, Scan, Loans, and More, moves Search into the top bar, and opens a dedicated intelligent item scanner from any page.",
-    "Staff Home adds a Loans quick button beside Scan item, a horizontal quick-jump strip below the four summary cards, and List, Table, Tasking Board, and Coordinator Calendar views."
+    "Mobile navigation adds a five-button quick bar with Home, Items, Scan, Loans, and More, and moves Search to the top bar.",
+    "Scan item opens a dedicated intelligent item scanner that reads photos, checks catalogue matches, and pre-fills new items.",
+    "Staff Home adds a quick-jump strip plus List, Table, Tasking Board, and Coordinator Calendar views."
   ]
 }
