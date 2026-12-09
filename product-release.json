@@ -1,6 +1,6 @@
 {
   "version": "V2.0.2",
-  "sourceCommit": "214bfc3ba8d263cfce2f2a26e9f4898be522779d",
+  "sourceCommit": "fd70e5bdab931dc75cd7e3454cf7dc41e3e78421",
   "record": "docs/road-to-v2/releases/v2.0.2.md",
   "changes": [
     "Mobile navigation adds a five-button quick bar with Home, Items, Scan, Loans, and More, and moves Search to the top bar.",
