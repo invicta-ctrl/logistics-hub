@@ -1,9 +1,9 @@
 {
   "version": "V2.0.2",
-  "sourceCommit": "470ec4334160c8c29ca29f4ee49cb1d1ae717f47",
+  "sourceCommit": "d6d0c6efbe52eef8e8e368366d41e0dfa96da42d",
   "record": "docs/road-to-v2/releases/v2.0.2.md",
   "changes": [
     "Mobile staff navigation adds a five-button bottom quick bar with Home, Items, Scan, Loans, and More, and moves Search into the top bar.",
-    "Staff Home adds a Loans quick button beside Scan item and a horizontal quick-jump strip below the four summary cards."
+    "Staff Home adds a Loans quick button beside Scan item, a horizontal quick-jump strip below the four summary cards, and List, Table, Tasking Board, and Coordinator Calendar views."
   ]
 }
