@@ -1,10 +1,9 @@
 {
-  "version": "V2.0.2",
-  "sourceCommit": "fd70e5bdab931dc75cd7e3454cf7dc41e3e78421",
-  "record": "docs/road-to-v2/releases/v2.0.2.md",
+  "version": "V2.0.3",
+  "sourceCommit": "21cbaf6d7b6f72be223744011ce245b55dec4cd0",
+  "record": "docs/road-to-v2/releases/v2.0.3.md",
   "changes": [
-    "Mobile navigation adds a five-button quick bar with Home, Items, Scan, Loans, and More, and moves Search to the top bar.",
-    "Scan item opens a dedicated intelligent item scanner that reads photos, checks catalogue matches, and pre-fills new items.",
-    "Staff Home adds a quick-jump strip plus List, Table, Tasking Board, and Coordinator Calendar views."
+    "The item scanner adds a live viewfinder with Auto Flash, Flip Camera, gold corner reticle, and Capture Frame shutter dock.",
+    "The scanner adds a three-mode switcher for Live Camera, barcode and code lookup, and Upload Photo."
   ]
 }
