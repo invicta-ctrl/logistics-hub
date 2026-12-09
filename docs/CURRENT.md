@@ -20,4 +20,5 @@ Release status: V2.0.1 candidate (`3977875ef2be8009144a33e49256346ab0f50208`). S
 - Reviewed unchanged: ARCHITECTURE.md — Home dateline, Light/Dark rail tokens, and mobile laters CSS do not alter Worker, D1, or R2 architecture.
 - Reviewed unchanged: DESIGN.md — Light/Dark desktop rail tokens and Home hero/pills preserve institutional design tokens and WCAG AA contrast.
 - Reviewed unchanged: README.md — Home/rail visual polish and bug fixes do not alter setup or test commands.
+- Reviewed unchanged: QUALITY.md — V2.0.1 release metadata and Home/rail polish preserve all release gates.
 - Reviewed unchanged: TECHNICAL-OVERVIEW.md — runtime stack and bindings remain unchanged.
