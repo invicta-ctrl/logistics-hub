@@ -2,6 +2,17 @@
 
 A concise index of what changed in each product version/revision and accepted specification amendment. It complements, but does not replace, the authoritative accepted specifications, `docs/PRODUCT_VERSION_GOVERNANCE.md`, and detailed per-version release records. Entries here never independently prove a release was deployed.
 
+## V2.0.1 — Visual Polish, 1-Tap Scan & Reliability Hardening
+
+[Release record](docs/road-to-v2/releases/v2.0.1.md) · V2.0.1 candidate (`bffd9e7`); pending hosted CI qualification.
+
+### What's new
+
+- Staff Home adds a 1-tap Scan item quick button, borderless greeting hero, inline urgency pills, and a clean warm-paper Light / deep-espresso Dark sidebar shell.
+- Home KPI cards for Unclassified and Needs a place route directly to their matching Attention queues.
+- Photo rotation in the crop editor stays non-destructive until Apply crop is confirmed.
+- Offline sync honors retry backoff for poison records while keeping linked returns behind their borrow, and release readiness requires valid performance suite results.
+
 ## V2.0 — Logistics Hub V2.0 Finalization & Release
 
 [Release record](docs/road-to-v2/releases/v2.0.md) · V2.0 candidate (`7fb96d0`); pending hosted CI qualification.
