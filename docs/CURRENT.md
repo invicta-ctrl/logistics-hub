@@ -12,10 +12,10 @@ Visual baseline if applicable: Non-UI build-fingerprint and test/evidence slice;
 Acceptance and verification: `npm run lint`, `npm run build`, `npx vitest run tests/admin-control.test.ts tests/ops-r2-manifest.test.ts tests/ai-assist-adversarial.test.ts tests/v1164-server.test.ts tests/observability-contract.test.ts`, `npm run verify:privacy`, `node scripts/check-governance.mjs`, `node scripts/check-docs.mjs`, `node scripts/check-release-metadata.mjs`, and hosted CI.
 Results / evidence / unrun checks: Local lint, build, privacy scan, and `52/52` Vitest tests passed; hosted CI pending.
 Next exact action and stop condition: Commit `V1.16.23` metadata, open PR, wait for hosted CI green, fast-forward `main` with `scripts/ops/ship.mjs --push`, verify live Workers Build fingerprint, and update GitHub issues.
-Release status: V1.16.23 (`07b3e511c2008ae72b6693b05e068b25fe383699`, candidate on `slice/lh-version-fingerprint-and-gaps`). See [V1.16.23](road-to-v2/releases/v1.16.23.md).
+Release status: V1.16.23 (`1371154b1909f50466e8012c27bf5349d444e837`, candidate on `slice/lh-version-fingerprint-and-gaps`). See [V1.16.23](road-to-v2/releases/v1.16.23.md).
 
 - Reviewed unchanged: ARCHITECTURE.md — `vite.config.ts` build fingerprint hashes existing `product-release.json` and `migrations/` without changing Worker/D1/R2 architecture.
 - Reviewed unchanged: DESIGN.md — no visual or UI changes in `V1.16.23`.
 - Reviewed unchanged: QUALITY.md — `V1.16.23` extends automated build-fingerprint, restored-Worker D1+R2 smoke, and AI harness latency/cost checks without weakening gates.
-- Reviewed unchanged: README.md — setup, test commands, and deployment workflow remain accurate for `V1.16.23` (`07b3e51`).
+- Reviewed unchanged: README.md — setup, test commands, and deployment workflow remain accurate for `V1.16.23` (`1371154`).
 - Reviewed unchanged: TECHNICAL-OVERVIEW.md — build, runtime, and release-governance overview remains accurate for `V1.16.23`.

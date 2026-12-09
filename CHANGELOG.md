@@ -4,7 +4,7 @@ A concise index of what changed in each product version/revision and accepted sp
 
 ## V1.16.23 — Build fingerprint invalidation and restore smoke checks
 
-[Release record](docs/road-to-v2/releases/v1.16.23.md) · V1.16.23 candidate; pending hosted CI qualification and fast-forward `main` integration.
+[Release record](docs/road-to-v2/releases/v1.16.23.md) · V1.16.23 candidate (`1371154`); pending hosted CI qualification and fast-forward `main` integration.
 
 ### What's new
 

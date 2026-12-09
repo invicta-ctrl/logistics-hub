@@ -1,9 +1,9 @@
 {
-  "version": "V1.16.22",
-  "sourceCommit": "33c5e80c248c127bda1e616b13dc10efbb6030a0",
-  "record": "docs/road-to-v2/releases/v1.16.22.md",
+  "version": "V1.16.23",
+  "sourceCommit": "1371154b1909f50466e8012c27bf5349d444e837",
+  "record": "docs/road-to-v2/releases/v1.16.23.md",
   "changes": [
-    "Responses include a request ID header and error logs record a typed failure class for faster support triage.",
-    "Unexpected server errors return a short support request ID without exposing internal details."
+    "Every product release and database migration updates the build fingerprint so open staff tabs and installed devices reload to the latest version.",
+    "Backup restore checks now exercise public catalog, staff, and system reads through the restored application worker."
   ]
 }
