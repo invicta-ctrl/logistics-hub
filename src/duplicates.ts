@@ -56,7 +56,7 @@ export function possibleDuplicates(candidate: Candidate, known: readonly Known[]
     else if (name.length && (sameSet(name, otherName) || item.aliases?.split(",").some((alias) => sameSet(name, words(alias))))) match = { id: item.id, reason: "Same name", strong: true, rank: 1 };
     else if (model.length >= 2 && compact(item.model) === model && category && item.category.trim().toLowerCase() === category) match = { id: item.id, reason: "Same model in the same category", strong: false, rank: 2 };
     else if (candidate.photoHash && item.photoHash && hamming(candidate.photoHash, item.photoHash) <= PHOTO_DISTANCE) match = { id: item.id, reason: "Its photo looks the same", strong: false, rank: 3 };
-    else if (sameModel) match = { id: item.id, reason: "Same model", strong: false, rank: 3 };
+    else if (!category && sameModel) match = { id: item.id, reason: "Same model", strong: false, rank: 3 };
     else if (name.length >= 2) {
       const shared = name.filter((word) => otherName.includes(word)).length;
       // One name inside the other with at most a word more ("Whiteboard marker" and "Whiteboard marker black"); "Acrylic paint" and each of its twelve colours are not twins.
@@ -85,7 +85,7 @@ export function matchSummary(matches: readonly Match[]): { heading: string; guid
   if (!matches.length) return { heading: "", guidance: "", ambiguous: false };
   if (matches.length === 1) {
     return {
-      heading: "This might be an existing item.",
+      heading: matches[0]!.strong ? "This may already be in the catalog." : "This might be an existing item.",
       guidance: matches[0]!.strong
         ? "Review the match below — use the existing record or register this as a new item."
         : "Check if this is already in the catalogue before saving.",

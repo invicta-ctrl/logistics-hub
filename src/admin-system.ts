@@ -105,7 +105,7 @@ function render(status: Status, owner: boolean): Html {
       { name: "Application", value: stateTag("ok", "Running", true), does: build ? html`Build <code>${build.version}</code>` : "This page was served by the application." },
       { name: "Database", value: answering(status.database.ok), does: status.database.ok ? quick(status.database) : "It did not answer within two seconds." },
       ...status.storage.map((bucket) => ({ name: bucket.label, value: answering(bucket.ok), does: bucket.ok ? html`${bucket.holds} <span class="muted">${quick(bucket)}</span>` : "It did not answer within two seconds." })),
-      { name: "Diagnostics", value: stateTag("ok", "Active", true), does: `Probe total ${status.database.ms + status.storage.reduce((sum, b) => sum + b.ms, 0)} ms · API responses include X-Request-Id correlation.` },
+      { name: "Diagnostics", value: stateTag("ok", "Active", true), does: `Probe total ${status.database.ms + status.storage.reduce((sum, b) => sum + b.ms, 0)} ms · Each server reply carries a short support request ID.` },
       { key: "self-service", name: "Self-Service", value: status.selfService === "open" ? stateTag("ok", "Open", true) : status.selfService === "paused" ? stateTag("warn", "Closed for maintenance") : stateTag("warn", "Unknown"),
         does: "Whether people can use their own phones. It is changed in the Self-Service section.",
         action: html`<a class="button button--secondary button--sm" href="/staff/admin/self-service" data-route>${status.selfService === null ? "Open" : "Change"}<span class="visually-hidden"> in Self-Service</span></a>` }

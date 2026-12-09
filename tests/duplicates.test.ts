@@ -35,9 +35,13 @@ describe("matchSummary", () => {
   });
 
   it("uses natural-language singular heading for one match", () => {
-    const summary = matchSummary([{ id: "ITM-0001", reason: "Same name", strong: true }]);
-    expect(summary.heading).toBe("This might be an existing item.");
-    expect(summary.ambiguous).toBe(false);
+    const strongSummary = matchSummary([{ id: "ITM-0001", reason: "Same name", strong: true }]);
+    expect(strongSummary.heading).toBe("This may already be in the catalog.");
+    expect(strongSummary.ambiguous).toBe(false);
+
+    const weakSummary = matchSummary([{ id: "ITM-0001", reason: "Same model", strong: false }]);
+    expect(weakSummary.heading).toBe("This might be an existing item.");
+    expect(weakSummary.ambiguous).toBe(false);
   });
 
   it("marks multiple matches as ambiguous", () => {
