@@ -407,3 +407,50 @@ test.describe("Attention, from Home", () => {
     await expect(page).not.toHaveURL(/reason=/);
   });
 });
+
+test("coordinator views: Table, Board, and Calendar render live data and switch cleanly on desktop and mobile", async ({ page }) => {
+  const todayStr = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Manila" }).format(new Date());
+  await setup(page, { work: WORK });
+  await page.route("**/api/staff/loans", (route) => route.fulfill({
+    contentType: "application/json",
+    body: JSON.stringify({
+      open: [{ id: "LON-1", itemName: "Projector - portable", borrowerName: "Earl", quantity: 1, unit: "pc", returnBy: todayStr, status: "OUT" }]
+    })
+  }));
+
+  await page.setViewportSize({ width: 1366, height: 900 });
+  await page.goto("/staff/home");
+  await expect(page.locator(".home-row").first()).toBeVisible();
+
+  // Table view
+  await page.getByRole("group", { name: "Home layout" }).getByRole("button", { name: "Table" }).click();
+  await expect(page).toHaveURL(/\?view=table$/);
+  await expect(page.getByRole("heading", { level: 2, name: "Coordinator table" })).toBeVisible();
+  await expect(page.locator("#home-coord table tbody tr").first()).toBeVisible();
+
+  // Board view (tasking board + place checks)
+  await page.getByRole("group", { name: "Home layout" }).getByRole("button", { name: "Board" }).click();
+  await expect(page).toHaveURL(/\?view=board$/);
+  await expect(page.getByRole("heading", { level: 2, name: "Team coordinator tasking board" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 3, name: "Act now" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 3, name: "In progress · Place checks" })).toBeVisible();
+  await expect(page.locator("#home-coord")).toContainText("Check of Storeroom");
+
+  // Calendar view (lazily loads open loans and plots today's return)
+  await page.getByRole("group", { name: "Home layout" }).getByRole("button", { name: "Calendar" }).click();
+  await expect(page).toHaveURL(/\?view=calendar$/);
+  await expect(page.getByRole("heading", { level: 2, name: "Team coordinator calendar" })).toBeVisible();
+  await expect(page.locator(".coord-cal__agenda")).toContainText("Projector - portable");
+  expect(await sideways(page)).toBe(0);
+
+  // Mobile 390px has zero sideways overflow in Board and Calendar
+  await page.setViewportSize({ width: 390, height: 844 });
+  expect(await sideways(page)).toBe(0);
+  await page.getByRole("group", { name: "Home layout" }).getByRole("button", { name: "Board" }).click();
+  expect(await sideways(page)).toBe(0);
+
+  // Back to List
+  await page.getByRole("group", { name: "Home layout" }).getByRole("button", { name: "List" }).click();
+  await expect(page).toHaveURL(/\/staff\/home$/);
+  await expect(page.getByRole("heading", { level: 2, name: "Needs attention" })).toBeVisible();
+});

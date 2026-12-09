@@ -29,3 +29,8 @@ Release status: V2.0.2 candidate (`470ec4334160c8c29ca29f4ee49cb1d1ae717f47`). S
 - Reviewed unchanged: README.md — V2.0.2 mobile quick bar and Home quick-jump changes do not alter setup or test commands.
 - Reviewed unchanged: TECHNICAL-OVERVIEW.md — runtime stack and bindings remain unchanged.
 - Reviewed unchanged: README.md — V2.0.2 release metadata (470ec43) does not alter setup or test commands.
+- Reviewed unchanged: ARCHITECTURE.md — Coordinator Table, Board, and Calendar views reuse existing Worker APIs without schema changes.
+- Reviewed unchanged: DESIGN.md — Coordinator Table, Board, and Calendar views preserve institutional tokens and WCAG AA contrast.
+- Reviewed unchanged: QUALITY.md — Coordinator views preserve all release gates and add Playwright coverage.
+- Reviewed unchanged: README.md — Coordinator views do not alter setup or test commands.
+- Reviewed unchanged: TECHNICAL-OVERVIEW.md — runtime stack and bindings remain unchanged.
