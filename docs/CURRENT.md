@@ -10,12 +10,12 @@ Local preview command, URL, owned process and verified state (or reason unavaila
 Current objective and exclusions: Ship the `migrate` job via fast-forward and watch it apply the pending `0032_student_directory.sql`. No product version change; no change to `production-ops.yml`, R2 buckets, secrets or Cloudflare settings.
 Visual baseline if applicable: No visual or UI change.
 Acceptance and verification: `npx vitest run tests/auto-migrate.test.ts tests/deploy-gate.test.ts tests/production-release.test.ts tests/migration.test.ts`, `npm run lint`, `node scripts/check-governance.mjs`, `node scripts/check-docs.mjs`, `node scripts/check-release-metadata.mjs`, `npm run verify:privacy`, hosted CI and the live `Deploy` run on `main`.
-Results / evidence / unrun checks: `auto-migrate`, `deploy-gate` and `migration` suites pass locally (the Linux-only bash tests run in hosted CI); live run pending.
+Results / evidence / unrun checks: `auto-migrate`, `deploy-gate`, `production-release` workflow guard, and `migration` suites pass locally (Linux-only bash tests run in hosted CI); live run pending.
 Next exact action and stop condition: Open PR, wait for hosted CI green, fast-forward `main` with `scripts/ops/ship.mjs --push`, watch the `migrate` and `deploy` jobs, and confirm `0032_student_directory.sql` in production D1.
 Release status: V1.16.23 remains the product version (`1371154b1909f50466e8012c27bf5349d444e837`); this slice adds no product version. See [V1.16.23](road-to-v2/releases/v1.16.23.md).
 
 - Reviewed unchanged: ARCHITECTURE.md — Worker, D1 and R2 architecture is untouched; only the CI migration step changed.
 - Reviewed unchanged: DESIGN.md — no visual or UI changes.
-- Reviewed unchanged: QUALITY.md — gates are extended, none weakened.
-- Reviewed unchanged: README.md — setup and test commands are unchanged; deployment detail lives in docs/DEPLOYMENT.md.
-- Reviewed unchanged: TECHNICAL-OVERVIEW.md — runtime overview is unchanged; migrations still never run from a PC.
+- Reviewed unchanged: QUALITY.md — gates are extended, none weakened (`production-release` guard verified).
+- Reviewed unchanged: README.md — setup and test commands remain unchanged; deployment detail lives in docs/DEPLOYMENT.md.
+- Reviewed unchanged: TECHNICAL-OVERVIEW.md — runtime overview is unchanged; migrations still never run from a PC (`deploy.yml` comment aligned).

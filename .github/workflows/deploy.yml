@@ -59,7 +59,7 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  # LH-AUTO-MIGRATE: D1 migrations apply by themselves once a commit on main has passed CI and its exact-source CodeQL, before that commit's
+  # LH-AUTO-MIGRATE: Pending D1 migrations run automatically once a commit on main has passed CI and its exact-source CodeQL, before that commit's
   # deploy. Nothing pending is a read-only no-op. Otherwise an encrypted backup and a Time Travel bookmark come first, the target is
   # proven to be this project's own database, and the result is reconciled (scripts/ops/auto-migrate.mjs). Set the repository variable
   # AUTO_MIGRATE to false to pause it; production-ops.yml stays for R2 buckets and any other manifest-governed change.
