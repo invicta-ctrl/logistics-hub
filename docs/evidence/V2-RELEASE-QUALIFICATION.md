@@ -1,8 +1,9 @@
 # V2 Release Qualification Packet (Issue #99)
 
-- **Main SHA:** `e1e3e2f3ccf3af8da5b98b9509594749c1d27add` (after PRs #104, #105, #106, #107)
-- **Active product release:** `V1.16.19` (`sourceCommit: b35b2d2c16bbb48e3c6b134de07627cc8530e56e`, [v1.16.19.md](../road-to-v2/releases/v1.16.19.md))
-- **Rollback target:** `V1.16.18` (`83b4aea7f13107e296e568407bdcfe17b1aec969`)
+- **Candidate branch & source:** `slice/lh-v2-ui-photo` (`sourceCommit: 9607e65e90e311c2c2e3296febec2e2d4b4913e7`)
+- **Active product release:** `V2.0` ([v2.0.md](../road-to-v2/releases/v2.0.md))
+- **Rollback target:** `V1.16.23` (`1371154b1909f50466e8012c27bf5349d444e837`)
+- **Road-to-V3 handoff:** Ready to begin `RTV3-01` (`V2.1`) after owner merge/deploy of `V2.0`; no Road-to-V3 implementation started in this packet.
 - **Database schema:** `31` migrations (`0001_core.sql`–`0031_retention_photo_cleanup.sql`)
 - **Live serving check:** `https://logistics.hausc.org/` serves build fingerprint `6116f9e7cb61` (`/assets/main-BfnOUOLM.js`), matching local `dist/build.json` (`6116f9e7cb61`, `V1.16.19`); `/api/public/catalog` returned `HTTP 200`; 7-day Workers analytics show `7,584` requests and `0` errors.
 

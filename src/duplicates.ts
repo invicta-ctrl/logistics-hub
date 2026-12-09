@@ -5,7 +5,7 @@
  */
 
 export type Known = { id: string; name: string; aliases: string | null; category: string; model: string | null; serialNumber: string | null; photoHash: string | null; status: string };
-export type Candidate = { name: string; category?: string; model?: string | null; serialNumber?: string | null; photoHash?: string | null; /** A photo's short object name supplies weak candidates, never identity. */ photoName?: string | null };
+export type Candidate = { name: string; category?: string; model?: string | null; serialNumber?: string | null; photoHash?: string | null; brand?: string | null; /** A photo's short object name supplies weak candidates, never identity. */ photoName?: string | null };
 export type Match = { id: string; reason: string; strong: boolean };
 
 /** Lower-case words without accents or punctuation, with a plural "s" dropped, so "Markers" and "marker" read alike. */
@@ -38,6 +38,7 @@ const sameSet = (a: string[], b: string[]) => a.length === b.length && a.every((
 export function possibleDuplicates(candidate: Candidate, known: readonly Known[], ignore = ""): Match[] {
   const name = words(candidate.name);
   const photoWords = words(candidate.photoName);
+  const brandWords = words(candidate.brand);
   const canReadPhoto = photoWords.some((word) => word.length >= 4 && /\p{L}/u.test(word));
   const serial = compact(candidate.serialNumber);
   const model = compact(candidate.model);
@@ -49,15 +50,24 @@ export function possibleDuplicates(candidate: Candidate, known: readonly Known[]
     // Two serial numbers that differ are two individual things, however alike their names and photos.
     const otherSerial = compact(item.serialNumber);
     if (serial && otherSerial && serial !== otherSerial) continue;
-    const otherName = name.length || canReadPhoto ? words(item.name) : [];
+    const otherName = name.length || canReadPhoto || brandWords.length ? words(item.name) : [];
+    const sameModel = model.length >= 3 && (compact(item.model) === model || otherName.some((word) => compact(word) === model));
     if (serial.length >= 3 && otherSerial === serial) match = { id: item.id, reason: "Same serial number", strong: true, rank: 0 };
     else if (name.length && (sameSet(name, otherName) || item.aliases?.split(",").some((alias) => sameSet(name, words(alias))))) match = { id: item.id, reason: "Same name", strong: true, rank: 1 };
     else if (model.length >= 2 && compact(item.model) === model && category && item.category.trim().toLowerCase() === category) match = { id: item.id, reason: "Same model in the same category", strong: false, rank: 2 };
     else if (candidate.photoHash && item.photoHash && hamming(candidate.photoHash, item.photoHash) <= PHOTO_DISTANCE) match = { id: item.id, reason: "Its photo looks the same", strong: false, rank: 3 };
+    else if (!category && sameModel) match = { id: item.id, reason: "Same model", strong: false, rank: 3 };
     else if (name.length >= 2) {
       const shared = name.filter((word) => otherName.includes(word)).length;
       // One name inside the other with at most a word more ("Whiteboard marker" and "Whiteboard marker black"); "Acrylic paint" and each of its twelve colours are not twins.
       if (shared >= 2 && ((shared === Math.min(name.length, otherName.length) && Math.abs(name.length - otherName.length) <= 1) || shared / new Set([...name, ...otherName]).size >= 0.75)) match = { id: item.id, reason: "Almost the same name", strong: false, rank: 4 };
+    }
+    if (!match && brandWords.length && (canReadPhoto || name.length)) {
+      const coreWords = canReadPhoto ? photoWords : name;
+      const itemTextWords = [...otherName, ...(item.aliases ? item.aliases.split(",").flatMap((alias) => words(alias)) : [])];
+      if (brandWords.some((bw) => bw.length >= 2 && itemTextWords.includes(bw)) && coreWords.some((cw) => cw.length >= 3 && itemTextWords.includes(cw))) {
+        match = { id: item.id, reason: "Matches brand and item read from the photo", strong: false, rank: 4 };
+      }
     }
     if (!match && canReadPhoto) {
       if (photoWords.every((word) => otherName.includes(word)) || item.aliases?.split(",").some((alias) => {
@@ -68,4 +78,23 @@ export function possibleDuplicates(candidate: Candidate, known: readonly Known[]
     if (match) found.push(match);
   }
   return found.sort((a, b) => a.rank - b.rank || a.id.localeCompare(b.id)).slice(0, MAX_MATCHES).map(({ rank: _rank, ...match }) => match);
+}
+
+/** Natural-language summary and ambiguity guidance for possible catalogue matches. */
+export function matchSummary(matches: readonly Match[]): { heading: string; guidance: string; ambiguous: boolean } {
+  if (!matches.length) return { heading: "", guidance: "", ambiguous: false };
+  if (matches.length === 1) {
+    return {
+      heading: matches[0]!.strong ? "This may already be in the catalog." : "This might be an existing item.",
+      guidance: matches[0]!.strong
+        ? "Review the match below — use the existing record or register this as a new item."
+        : "Check if this is already in the catalogue before saving.",
+      ambiguous: false
+    };
+  }
+  return {
+    heading: "This might be one of these existing items.",
+    guidance: "Compare the possible matches below — use an existing record or register a new item.",
+    ambiguous: true
+  };
 }

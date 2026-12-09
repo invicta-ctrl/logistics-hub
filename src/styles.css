@@ -140,15 +140,15 @@
    fill. Item photos keep their light stone print (--stage) in both themes. */
 :root[data-theme="dark"] {
   --bg: #140609;
-  --surface: #1d0f13;
-  --subtle: rgb(255 236 214 / 6%);
-  --hover: rgb(255 236 214 / 8%);
-  --line: rgb(255 226 196 / 13%);
-  --line-strong: rgb(255 226 196 / 24%);
-  --line-field: rgb(255 226 196 / 52%);
-  --text: #f7ece1;
-  --text-2: rgb(247 236 225 / 78%);
-  --text-3: rgb(247 236 225 / 64%);
+  --surface: #1c1412;
+  --subtle: rgb(255 236 220 / 5%);
+  --hover: rgb(255 236 220 / 8%);
+  --line: rgb(255 232 214 / 12%);
+  --line-strong: rgb(255 232 214 / 22%);
+  --line-field: rgb(255 232 214 / 52%);
+  --text: #f7f1eb;
+  --text-2: rgb(247 241 235 / 78%);
+  --text-3: rgb(247 241 235 / 62%);
   --brand: #e0646f;
   --brand-hover: #ec7d87;
   --brand-tint: rgb(224 100 111 / 15%);
@@ -635,11 +635,10 @@ input[type=checkbox], input[type=radio] { width: 1rem; height: 1rem; margin: 0; 
 /* ==========================================================================
    Staff sign-in over the HAU campus photograph from the legacy login page
    ========================================================================== */
-.auth { position: relative; isolation: isolate; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 28rem); align-content: center; gap: var(--space-4); min-height: 100dvh; padding: clamp(1.5rem, 6vh, 4rem) clamp(var(--gutter), 8vw, 8rem); background: var(--brand-dark); color: var(--on-dark); }
-.auth::before { position: absolute; inset: 0 18% 0 0; z-index: -2; background: url("/brand/hau-campus-dusk.webp") 46% 50% / cover no-repeat; content: ""; }
-.auth::after { position: absolute; inset: 0; z-index: -1; background: linear-gradient(90deg, transparent, var(--brand-dark) 84%), linear-gradient(0deg, var(--photo-veil), transparent 72%); content: ""; }
-.auth__panel, .auth__back { grid-column: -2; }
-.auth__panel { container-type: inline-size; min-width: 0; padding: clamp(1.25rem, 4vw, 2.5rem); border-radius: var(--radius-xl); background: var(--surface); color: var(--text); box-shadow: var(--shadow-md); }
+.auth { position: relative; isolation: isolate; display: grid; grid-template-columns: minmax(0, 27rem); justify-content: center; align-content: center; gap: var(--space-4); min-height: 100dvh; padding: clamp(1.5rem, 6vh, 4rem) var(--gutter); background: var(--brand-dark); color: var(--on-dark); }
+.auth::before { position: absolute; inset: 0; z-index: -2; background: url("/brand/hau-campus-dusk.webp") center / cover no-repeat; content: ""; }
+.auth::after { position: absolute; inset: 0; z-index: -1; background: radial-gradient(ellipse at 50% 42%, color-mix(in srgb, var(--brand-dark) 52%, transparent), var(--brand-dark) 88%), linear-gradient(180deg, rgb(24 6 8 / .34), rgb(24 6 8 / .62)); content: ""; }
+.auth__panel { container-type: inline-size; min-width: 0; padding: clamp(1.25rem, 4vw, 2.5rem); border-radius: var(--radius-xl); background: var(--surface); color: var(--text); box-shadow: var(--shadow-lg, var(--shadow-md)), 0 0 0 1px rgb(255 255 255 / .08); }
 .auth__brand { display: flex; width: fit-content; max-width: 100%; align-items: center; gap: var(--space-3); margin-bottom: var(--space-6); border-radius: var(--radius); color: var(--brand); font-size: var(--text-base); font-weight: 600; line-height: 1.25; text-decoration: none; overflow-wrap: anywhere; }
 .auth__brand .mark { height: 3rem; flex: none; }
 .auth__affiliation { display: block; margin-top: .25rem; color: var(--text-3); font-size: var(--text-sm); font-weight: 400; }
@@ -653,9 +652,7 @@ input[type=checkbox], input[type=radio] { width: 1rem; height: 1rem; margin: 0; 
   .auth__brand { display: grid; gap: var(--space-2); }
 }
 @media (max-width: 760px) {
-  .auth { grid-template-columns: minmax(0, 26rem); justify-content: center; padding-inline: var(--gutter); }
-  .auth::before { inset: 0; }
-  .auth::after { background: var(--photo-veil); }
+  .auth { grid-template-columns: minmax(0, 26rem); padding-inline: var(--gutter); }
 }
 
 /* ==========================================================================
@@ -1725,8 +1722,8 @@ dialog.sheet:focus-visible { outline: 2px solid var(--brand); outline-offset: -2
 .place-row--d2 { --depth: 1; } .place-row--d3 { --depth: 2; } .place-row--d4 { --depth: 3; } .place-row--d5 { --depth: 4; }
 .place-row__main { display: flex; flex: 1 1 min(16rem, 100%); align-items: center; gap: var(--space-3); min-width: 0; min-height: var(--target); padding: var(--space-1) var(--space-2); border: 0; border-radius: var(--radius); background: none; color: inherit; text-align: left; }
 .place-row__main:focus-visible { outline: 2px solid var(--brand); outline-offset: -2px; }
-.place-row__thumb { display: grid; flex: none; width: 2.75rem; height: 2.75rem; place-items: center; overflow: hidden; border-radius: var(--radius); background: var(--subtle); box-shadow: inset 0 0 0 1px var(--line); color: var(--text-3); }
-.place-row__thumb img { width: 100%; height: 100%; object-fit: cover; }
+.place-row__thumb { display: grid; flex: none; width: 2.75rem; height: 2.75rem; place-items: center; overflow: hidden; border-radius: var(--radius); background: var(--stage); box-shadow: inset 0 0 0 1px var(--line); color: var(--text-3); }
+.place-row__thumb img { width: 100%; height: 100%; object-fit: contain; }
 .place-row__thumb--none .icon { --icon-size: var(--icon-md); color: var(--line-strong); }
 .place-row__text { display: grid; min-width: 0; }
 .place-row__name { font-weight: 500; overflow-wrap: anywhere; }
@@ -2080,10 +2077,12 @@ dialog.sheet:focus-visible { outline: 2px solid var(--brand); outline-offset: -2
 .cat-dup:empty { display: none; }
 .cat-dup__card.is-armed { border-color: var(--warn); box-shadow: 0 0 0 2px var(--line-warn); }
 .cat-dup__list { display: grid; gap: var(--space-2); margin-top: var(--space-2); }
-.cat-dup__row { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--space-1) var(--space-3); }
-.cat-dup__text { display: grid; min-width: 0; }
+.cat-dup__row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-1) var(--space-3); }
+.cat-dup__thumb { flex: none; width: 2.25rem; height: 2.25rem; border-radius: var(--radius); background: var(--stage); box-shadow: inset 0 0 0 1px var(--line); object-fit: contain; }
+.cat-dup__text { display: grid; flex: 1 1 12rem; min-width: 0; }
 .cat-dup__text span { color: var(--text-2); }
 .cat-dup__actions { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-4); }
+.cat-dup__footer { margin-top: var(--space-2); }
 .cat-behaviour { display: grid; gap: var(--space-2); min-width: 0; margin: 0; padding: 0; border: 0; }
 .cat-behaviour legend { padding: 0; color: var(--text); font-size: var(--text-sm); font-weight: 500; }
 .cat-behaviour.is-invalid .cat-choice { border-color: var(--bad); }
@@ -2241,10 +2240,16 @@ input.visually-hidden { width: 1px; min-height: 1px; padding: 0; border: 0; }
 .loan-row.is-focus, .loan-row.is-focus.is-overdue { background: var(--brand-tint); box-shadow: inset 0 0 0 2px var(--brand); }
 
 .photo-crop { min-width: 0; border: 0; border-radius: var(--radius); padding: 0; }
+.photo-crop__toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2); margin-top: var(--space-2); }
+.photo-crop__presets, .photo-crop__tools { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1); }
+.photo-crop__presets .button[aria-pressed="true"] { background: var(--brand-tint); color: var(--brand); box-shadow: inset 0 0 0 1px var(--line-brand); font-weight: 600; }
 .photo-crop__stage { display: flex; justify-content: center; margin-block: var(--space-2); padding: 1.5rem; overflow: hidden; background: #202020; border-radius: var(--radius); }
 .photo-crop__image { position: relative; width: min(100%, calc(38dvh * var(--photo-ratio, 1)), calc(24rem * var(--photo-ratio, 1))); aspect-ratio: var(--photo-ratio, 1); }
 .photo-crop__image img { display: block; width: 100%; height: 100%; object-fit: contain; user-select: none; -webkit-user-select: none; }
 .photo-crop__frame { position: absolute; border: 1px solid #fff; box-shadow: 0 0 0 100vmax rgb(0 0 0 / .55); touch-action: none; }
+@media (prefers-reduced-motion: no-preference) {
+  .photo-crop__frame:not(.is-dragging) { transition: left var(--dur-1) var(--ease), top var(--dur-1) var(--ease), width var(--dur-1) var(--ease), height var(--dur-1) var(--ease); }
+}
 .photo-crop__frame[hidden] { display: none; }
 .photo-crop__move, .photo-crop__handle { position: absolute; margin: 0; padding: 0; border: 0; border-radius: 0; background: transparent; color: #fff; touch-action: none; }
 .photo-crop__move { inset: 0; width: 100%; height: 100%; cursor: move; }

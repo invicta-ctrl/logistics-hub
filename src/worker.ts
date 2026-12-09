@@ -456,7 +456,10 @@ async function staffApi(request: Request, env: Env, url: URL, ctx?: ExecutionCon
   }
   if (place?.[2] === "/photo" && method === "DELETE") return json(await removeLocationPhoto(env.DB, env.CATALOG_MEDIA, account, place[1]!, url.searchParams.get("expected")));
   const picture = LOCATION_MEDIA_PATH.exec(path);
-  if (picture && method === "GET") return locationPicture(env.CATALOG_MEDIA, picture[1]!, picture[2]!);
+  if (picture && (method === "GET" || method === "HEAD")) {
+    const response = await locationPicture(env.CATALOG_MEDIA, picture[1]!, picture[2]!, request.headers.get("if-none-match"));
+    return method === "HEAD" ? new Response(null, { status: response.status, headers: response.headers }) : response;
+  }
   const resolving = REPORT_PATH.exec(path);
   if (resolving && method === "POST") return json(await resolveReport(env.DB, account, resolving[1]!, await body()));
   if (path === "/api/staff/kits" && method === "GET") return revisioned(request, env.DB, () => kitList(env.DB), officeDay());
@@ -496,7 +499,7 @@ async function staffApi(request: Request, env: Env, url: URL, ctx?: ExecutionCon
     if (!size) throw new InputError(411, "Missing content length.");
     if (size > MAX_PHOTO_BYTES) throw new InputError(413, "That photo is too large.");
     const { name, reading, outcome } = await photoName(env.DB, env.AI, new Uint8Array(await request.arrayBuffer()), "USER");
-    return json({ name, model: reading?.model ?? null, outcome }, 200, { "cache-control": "private, no-store" });
+    return json({ name, brand: reading?.brand ?? null, model: reading?.model ?? null, packaging: reading?.packaging ?? null, outcome }, 200, { "cache-control": "private, no-store" });
   }
   if (path === "/api/staff/catalogue/sessions" && method === "POST") { const started = await startSession(env.DB, account, await body()); return json(started, started.resumed ? 200 : 201); }
   const session = CATALOGUE_PATH.exec(path);

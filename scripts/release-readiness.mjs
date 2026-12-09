@@ -78,7 +78,10 @@ function runChecks(selected) {
     execute(name, ['run', name]);
     if (reports[name] && report.checks.at(-1).status === 'pass') {
       try {
-        readJsonSafe(resolve(evidenceDir, reports[name]));
+        const evidence = readJsonSafe(resolve(evidenceDir, reports[name]));
+        if (name === 'test:perf' && 'results' in evidence && (!Array.isArray(evidence.results) || evidence.results.length === 0 || !evidence.results.every((r) => r && r.exitCode === 0 && r.report))) {
+          throw Error('Incomplete performance suite results');
+        }
       } catch (error) {
         report.checks.at(-1).status = 'fail';
         report.checks.at(-1).detail = 'Missing or invalid evidence ' + reports[name] + ': ' + error.message;
@@ -118,7 +121,10 @@ function finalizeCollected(collectedRoot) {
       }
       if (reports[name] && entry.status === 'pass') {
         try {
-          readJsonSafe(resolve(collected, group.dir, reports[name]));
+          const evidence = readJsonSafe(resolve(collected, group.dir, reports[name]));
+          if (name === 'test:perf' && 'results' in evidence && (!Array.isArray(evidence.results) || evidence.results.length === 0 || !evidence.results.every((r) => r && r.exitCode === 0 && r.report))) {
+            throw Error('Incomplete performance suite results');
+          }
         } catch (error) {
           collectedMap.set(name, { ...entry, status: 'fail', detail: `Missing or invalid evidence ${group.dir}/${reports[name]}: ${error.message}` });
           continue;

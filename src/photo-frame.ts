@@ -1,3 +1,4 @@
+import type { PhotoCrop } from "./catalog-draft";
 import { subjectCrop } from "./cutout-share";
 
 /*
@@ -103,4 +104,66 @@ export function seatOnPedestal(image: HTMLImageElement): void {
     box.style.setProperty(name, name.startsWith("--item") ? `${value}%` : String(value));
   }
   box.classList.add("is-seated");
+}
+
+/**
+ * Estimates a centered subject crop from an RGBA pixel buffer by comparing interior pixels against the
+ * perimeter backdrop color. Returns null when the image is blank/uniform, too small, or already well-framed.
+ */
+export function detectSubjectCrop(pixels: Uint8ClampedArray, width: number, height: number): PhotoCrop | null {
+  if (width < 8 || height < 8 || pixels.length < width * height * 4) return null;
+  const border: Array<[number, number, number]> = [];
+  for (let x = 0; x < width; x += 1) {
+    for (const y of [0, height - 1]) {
+      const at = (y * width + x) * 4;
+      if (pixels[at + 3]! >= 128) border.push([pixels[at]!, pixels[at + 1]!, pixels[at + 2]!]);
+    }
+  }
+  for (let y = 1; y < height - 1; y += 1) {
+    for (const x of [0, width - 1]) {
+      const at = (y * width + x) * 4;
+      if (pixels[at + 3]! >= 128) border.push([pixels[at]!, pixels[at + 1]!, pixels[at + 2]!]);
+    }
+  }
+  if (border.length < 8) return null;
+  const mean = [0, 1, 2].map((c) => border.reduce((sum, p) => sum + p[c]!, 0) / border.length);
+  const dist = (at: number) => Math.hypot(pixels[at]! - mean[0]!, pixels[at + 1]! - mean[1]!, pixels[at + 2]! - mean[2]!);
+  const borderSpread = Math.sqrt(border.reduce((sum, p) => sum + (p[0]! - mean[0]!) ** 2 + (p[1]! - mean[1]!) ** 2 + (p[2]! - mean[2]!) ** 2, 0) / border.length);
+  const threshold = Math.max(24, Math.min(68, borderSpread * 1.9 + 18));
+
+  const rowHits = new Uint16Array(height);
+  const colHits = new Uint16Array(width);
+  for (let y = 0; y < height; y += 1) {
+    for (let x = 0; x < width; x += 1) {
+      const at = (y * width + x) * 4;
+      if (pixels[at + 3]! >= 128 && dist(at) > threshold) {
+        rowHits[y]! += 1;
+        colHits[x]! += 1;
+      }
+    }
+  }
+  const minRowHits = Math.max(2, Math.floor(width * 0.04));
+  const minColHits = Math.max(2, Math.floor(height * 0.04));
+  let top = 0;
+  let bottom = height - 1;
+  let left = 0;
+  let right = width - 1;
+  while (top < height && rowHits[top]! < minRowHits) top += 1;
+  while (bottom > top && rowHits[bottom]! < minRowHits) bottom -= 1;
+  while (left < width && colHits[left]! < minColHits) left += 1;
+  while (right > left && colHits[right]! < minColHits) right -= 1;
+
+  if (top >= bottom || left >= right) return null;
+  const boxW = ((right - left + 1) / width) * 100;
+  const boxH = ((bottom - top + 1) / height) * 100;
+  if (boxW < 15 || boxH < 15) return null;
+  if (boxW >= 94 && boxH >= 94) return null;
+
+  const padX = Math.max(4, boxW * 0.08);
+  const padY = Math.max(4, boxH * 0.08);
+  const x = Math.max(0, Math.round((left / width) * 100 - padX));
+  const y = Math.max(0, Math.round((top / height) * 100 - padY));
+  const maxRight = Math.min(100, Math.round(((right + 1) / width) * 100 + padX));
+  const maxBottom = Math.min(100, Math.round(((bottom + 1) / height) * 100 + padY));
+  return { x, y, width: Math.max(15, maxRight - x), height: Math.max(15, maxBottom - y) };
 }

@@ -8,7 +8,7 @@ export const VARIANTS = { display: { edge: 1600, bytes: 1_000_000 }, thumb: { ed
 export type Variant = keyof typeof VARIANTS;
 const DETAIL = { edge: 960, bytes: 400_000 } as const;
 
-function cropOf(value: unknown): PhotoCrop | undefined {
+export function cropOf(value: unknown): PhotoCrop | undefined {
   if (value === null || value === undefined) return;
   let crop: PhotoCrop | null = null;
   try { if (typeof value === "string") crop = JSON.parse(value || "null") as PhotoCrop | null; }
@@ -20,7 +20,7 @@ function cropOf(value: unknown): PhotoCrop | undefined {
   return { x: crop.x, y: crop.y, width: crop.width, height: crop.height };
 }
 
-function cropMetadata(form: FormData): Record<string, string> | undefined {
+export function cropMetadata(form: FormData): Record<string, string> | undefined {
   const crop = cropOf(form.get("cropRect"));
   return crop ? { cropRect: JSON.stringify(crop) } : undefined;
 }
@@ -164,6 +164,8 @@ export async function dropObjects(bucket: R2Bucket, mediaId: string, folder: "it
   // An item photo may also have a cleaned picture (src/item-cutout.ts); it goes with the photo.
   if (folder === "items") {
     for (const name of ["detail", "cutout", "cutout-pending", "cutout-thumb", "cutout-detail"]) await bucket.delete(`items/${mediaId}/${name}`).catch(() => { console.error("media_cleanup_failed", { mediaId, variant: name }); });
+  } else if (folder === "locations") {
+    await bucket.delete(`locations/${mediaId}/detail`).catch(() => { console.error("media_cleanup_failed", { mediaId, variant: "detail" }); });
   }
   await Promise.all((Object.keys(VARIANTS) as Variant[]).map((variant) => bucket.delete(key(mediaId, variant, folder)).catch(() => {
     console.error("media_cleanup_failed", { mediaId, variant });

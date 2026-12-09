@@ -84,10 +84,11 @@ self.addEventListener("message", (event) => {
 self.addEventListener("fetch", (event) => {
   const { request } = event;
   const url = new URL(request.url);
-  if (request.method !== "GET" || url.origin !== self.location.origin || url.pathname.startsWith("/api/")) return;
+  const publicMedia = url.pathname.startsWith("/api/public/media/") || url.pathname.startsWith("/api/public/location-media/");
+  if (request.method !== "GET" || url.origin !== self.location.origin || (url.pathname.startsWith("/api/") && !publicMedia)) return;
   if (request.mode === "navigate") event.respondWith(page(request, url));
   else if (precached.has(url.pathname)) event.respondWith(cacheFirst(request));
-  else if (url.pathname.startsWith("/brand/") || url.pathname.startsWith("/qr/")) event.respondWith(staleWhileRevalidate(request, event));
+  else if (url.pathname.startsWith("/brand/") || url.pathname.startsWith("/qr/") || url.pathname.startsWith("/api/public/media/") || url.pathname.startsWith("/api/public/location-media/")) event.respondWith(staleWhileRevalidate(request, event));
 });
 
 /**
@@ -96,6 +97,9 @@ self.addEventListener("fetch", (event) => {
  * Worker's session check still decides who sees staff pages. Offline, they get the shell, which
  * explains or shows what it can.
  */
+const NAV_TIMEOUT_MS = 4500;
+const MAX_MEDIA_ENTRIES = 120;
+
 async function page(request: Request, url: URL): Promise<Response> {
   const cached = await caches.match(PAGE, { cacheName: SHELL });
   if (url.pathname.startsWith("/self-service")) return cached ?? fetch(request);
@@ -103,10 +107,15 @@ async function page(request: Request, url: URL): Promise<Response> {
   // On a device that catalogues offline, the Catalogue opens from what it saved, so a shelf with no signal still works.
   if (catalogue && await catalogueKept()) return catalogue;
   // The original request keeps the browser's own redirect handling (the Worker may redirect to sign-in).
+  const fallback = catalogue ?? cached;
   try {
-    return await fetch(request);
+    if (!fallback) return await fetch(request);
+    return await Promise.race([
+      fetch(request),
+      new Promise<Response>((resolve) => setTimeout(() => resolve(fallback.clone()), NAV_TIMEOUT_MS))
+    ]);
   } catch {
-    return catalogue ?? cached ?? Response.error();
+    return fallback ?? Response.error();
   }
 }
 
@@ -117,8 +126,14 @@ async function cacheFirst(request: Request): Promise<Response> {
 async function staleWhileRevalidate(request: Request, event: FetchEvent): Promise<Response> {
   const cache = await caches.open(MEDIA);
   const cached = await cache.match(request);
-  const fresh = fetch(request).then((response) => {
-    if (response.ok) void cache.put(request, response.clone());
+  const fresh = fetch(request).then(async (response) => {
+    if (response.ok) {
+      await cache.put(request, response.clone());
+      const keys = await cache.keys();
+      if (keys.length > MAX_MEDIA_ENTRIES) {
+        await Promise.all(keys.slice(0, keys.length - MAX_MEDIA_ENTRIES).map((k) => cache.delete(k)));
+      }
+    }
     return response;
   });
   event.waitUntil(fresh.catch(() => undefined));

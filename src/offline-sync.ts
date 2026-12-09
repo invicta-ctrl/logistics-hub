@@ -143,14 +143,14 @@ async function drain(force: boolean): Promise<SyncReport> {
     } catch {
       offline = true;
     }
-    if (!response?.ok) {
-      // Offline, busy (429) or a server error: everything stays on the phone for the next try.
+    const body = response?.ok ? await response.json().catch(() => null) as { revision: number; results: ServerResult[] } | null : null;
+    if (!body || !Array.isArray(body.results)) {
+      // Offline, busy (429), non-JSON captive portal, or a server error: everything stays on the phone for the next try.
       const message = response?.status === 429 ? "Waiting: the server is busy." : response ? "Waiting to try again." : undefined;
       await store.putEvents(retryAll(before, ids, Date.now(), message).filter((event, index) => event !== before[index]));
       announce({ type: "changed" });
       break;
     }
-    const body = await response.json() as { revision: number; results: ServerResult[] };
     const after = applyResults(before, body.results, body.revision, Date.now());
     await store.putEvents(after.filter((event, index) => event !== before[index]));
     // A photo stays only until the server has answered for its borrow.
