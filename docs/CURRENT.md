@@ -12,7 +12,7 @@ Visual baseline if applicable: `LH-V2-FINALIZATION` refinement exception; existi
 Acceptance and verification: `npm run lint`, `npm run build`, `npx vitest run tests/photo-frame.test.ts tests/item-media.test.ts tests/locations.test.ts`, `npx playwright test tests/browser/locations.spec.ts tests/browser/ui-media-theme.spec.ts tests/browser/accessibility.spec.ts`, `npm run verify:privacy`, `node scripts/check-governance.mjs`, `node scripts/check-docs.mjs --worktree`, `node scripts/check-release-metadata.mjs`.
 Results / evidence / unrun checks: `npm run lint`, `npm run build`, and 87/87 Vitest unit tests passed; Playwright browser suite running.
 Next exact action and stop condition: Open PR for `slice/lh-v2-ui-photo`, run hosted CI (`checks`, `worker-e2e`, `CodeQL`), merge to `main` with owner authorization, verify live `V2.0` in Administration > System, and then begin Road-to-V3 (`RTV3-01`).
-Release status: V2.0.2 candidate (`d6d0c6efbe52eef8e8e368366d41e0dfa96da42d`). See [V2.0.2](road-to-v2/releases/v2.0.2.md).
+Release status: V2.0.2 candidate (`bda362011a4e87d884fb7ea950980b58aff68d77`). See [V2.0.2](road-to-v2/releases/v2.0.2.md).
 
 - Reviewed unchanged: README.md — licenses/assets.json sha256 update for public/theme-boot.js does not alter setup or test commands.
 
@@ -40,3 +40,4 @@ Release status: V2.0.2 candidate (`d6d0c6efbe52eef8e8e368366d41e0dfa96da42d`). S
 - Reviewed unchanged: QUALITY.md — Dedicated item scanner and mobile Search test updates preserve all release gates.
 - Reviewed unchanged: README.md — Dedicated item scanner does not alter setup or test commands.
 - Reviewed unchanged: TECHNICAL-OVERVIEW.md — runtime stack and bindings remain unchanged.
+- Reviewed unchanged: README.md — V2.0.2 release metadata (bda3620) does not alter setup or test commands.

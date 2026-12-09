@@ -4,7 +4,7 @@ A concise index of what changed in each product version/revision and accepted sp
 
 ## V2.0.2 — Mobile 5-Button Quick Bar & Home Quick-Jump Baseline
 
-[Release record](docs/road-to-v2/releases/v2.0.2.md) · V2.0.2 candidate (`d6d0c6e`); pending hosted CI qualification.
+[Release record](docs/road-to-v2/releases/v2.0.2.md) · V2.0.2 candidate (`bda3620`); pending hosted CI qualification.
 
 ### What's new
 
