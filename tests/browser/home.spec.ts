@@ -468,12 +468,26 @@ test("dedicated Scan item opens the intelligent scanner sheet without leaving Ho
     })
   }));
 
-  await page.setViewportSize({ width: 1366, height: 900 });
+  await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/staff/home");
   await page.locator("#home-quick-scan").click();
   await expect(page).toHaveURL(/\/staff\/home$/);
   await expect(page.locator("#item-scanner-sheet")).toBeVisible();
+  await expect(page.locator("#scanner-flash")).toBeVisible();
+  await expect(page.locator("#scanner-flip")).toBeVisible();
+  await expect(page.locator("#scanner-capture-frame")).toBeVisible();
+  await expect(page.getByRole("group", { name: "Scanner mode" }).getByRole("button")).toHaveCount(3);
+  expect(await sideways(page)).toBe(0);
 
+  // Barcode / QR mode lookup
+  await page.getByRole("button", { name: "Barcode / QR" }).click();
+  await page.locator("#scanner-barcode-input").fill("3M Micropore");
+  await page.getByRole("button", { name: "Look up" }).click();
+  await expect(page.locator("#item-scanner-sheet .scanner-match")).toContainText("3M Micropore Tape 1in");
+
+  // Scan another -> Upload Photo
+  await page.locator("#scanner-again").click();
+  await page.getByRole("button", { name: "Upload Photo" }).click();
   const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64");
   await page.locator("#scanner-pick-input").setInputFiles({ name: "tape.png", mimeType: "image/png", buffer: png });
   await expect(page.locator("#item-scanner-sheet")).toContainText("3M Micropore Tape");

@@ -53,3 +53,8 @@ Release status: V2.0.2 candidate (`fd70e5bdab931dc75cd7e3454cf7dc41e3e78421`). S
 - Reviewed unchanged: README.md — CSS touch-target fix does not alter setup or test commands.
 - Reviewed unchanged: TECHNICAL-OVERVIEW.md — runtime stack and bindings remain unchanged.
 - Reviewed unchanged: README.md — V2.0.2 release metadata (fd70e5b) does not alter setup or test commands.
+- Reviewed unchanged: ARCHITECTURE.md — Scanner viewfinder, reticle, and barcode lookup reuse existing APIs without schema changes.
+- Reviewed unchanged: DESIGN.md — Scanner viewfinder, frosted pills, gold reticle, and shutter dock preserve institutional tokens and WCAG AA contrast.
+- Reviewed unchanged: QUALITY.md — Scanner UI/UX upgrade preserves all release gates and expands Playwright coverage.
+- Reviewed unchanged: README.md — Scanner UI/UX upgrade does not alter setup or test commands.
+- Reviewed unchanged: TECHNICAL-OVERVIEW.md — runtime stack and bindings remain unchanged.
