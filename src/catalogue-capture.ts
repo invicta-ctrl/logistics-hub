@@ -6,7 +6,7 @@ import { type Detail, type Entry, type SessionRecord, type Snapshot, type Snapsh
 import { type PlaceList, bindNewPlace, newPlaceForm, placeList, placeOptions, refreshParents, rememberPlace } from "./catalogue-places";
 import { onSyncChange, savedItem, signedOut, syncNow } from "./catalogue-sync";
 import { formatItemName, BEHAVIOURS, BEHAVIOUR_LABELS, type Behaviour, UNSORTED_CATEGORY, WHOLE_DOMAINS, readWhole } from "./catalog-policy";
-import { type Known as DuplicateKnown, type Match, possibleDuplicates } from "./duplicates";
+import { type Known as DuplicateKnown, type Match, matchSummary, possibleDuplicates } from "./duplicates";
 import { cropEditor, preparePhoto, photoUrl, type Prepared } from "./item-photo";
 import { whenIdle } from "./pwa";
 import { catalogueShell } from "./catalogue-shell";
@@ -128,6 +128,8 @@ export async function captureScreen(who: Signed, sessionId: string, hosted?: Hos
    * (offline, or the check failed) is marked on its capture, and the server checks it once after it syncs.
    */
   let photoName: string | null = null;
+  let photoBrand: string | null = null;
+  let photoPackaging: string | null = null;
   let photoChecked = false;
   let photoOutcome: PhotoOutcome | "CHECKING" | null = null;
   let nameFromPhoto = false;
@@ -370,16 +372,18 @@ export async function captureScreen(who: Signed, sessionId: string, hosted?: Hos
   const matchRows = (): Html => html`${matches.map((match) => {
     const item = everything().find((entry) => entry.id === match.id);
     const pending = match.id.startsWith("pending:");
-    return html`<li class="cat-dup__row"><span class="cat-dup__text"><strong>${item?.name ?? match.id}</strong><span>${item && !pending ? `${item.id} · ${label(item.status)} · ` : ""}${match.reason}${item ? ` · ${item.onHand} ${units(item.onHand, item.unit)}` : ""}${item?.locationId ? ` · ${list.paths.get(item.locationId) ?? ""}` : ""}</span></span>
+    return html`<li class="cat-dup__row">${item?.photoId && !pending ? html`<img class="cat-dup__thumb" src="${photoUrl(item.photoId, "thumb")}" alt="" width="36" height="36" loading="lazy" decoding="async" />` : ""}<span class="cat-dup__text"><strong>${item?.name ?? match.id}</strong><span>${item && !pending ? `${item.id} · ${label(item.status)} · ` : ""}${match.reason}${item ? ` · ${item.onHand} ${units(item.onHand, item.unit)}` : ""}${item?.locationId ? ` · ${list.paths.get(item.locationId) ?? ""}` : ""}</span></span>
       ${pending ? html`<span class="muted">Just added</span>` : html`<span class="cat-dup__actions"><a class="text-link" href="/staff/items?item=${match.id}" target="_blank" rel="noopener">Open<span class="visually-hidden"> ${item?.name ?? match.id} (opens in a new tab)</span></a><a class="text-link" href="/staff/items?item=${match.id}" target="_blank" rel="noopener" data-use-existing="${item?.name ?? ""}">Use existing<span class="visually-hidden"> ${item?.name ?? match.id} instead of adding this one (opens in a new tab)</span></a></span>`}</li>`;
   })}`;
 
   const drawMatches = () => {
     const host = $("#cat-dup");
     if (!matches.length) { mount(host, html``); return; }
+    const summary = matchSummary(matches);
     mount(host, html`<div class="callout cat-dup__card ${armed ? "is-armed" : ""}" role="group" aria-label="Possible matches">${icon("info")}<div>
-      <p><strong>${matches.some((match) => match.strong) ? "This may already be in the catalog." : "This may be one you already have."}</strong> ${armed ? "If this is a different one, press Save again." : "Check before you save. Two of the same thing are fine."}</p>
-      <ul class="cat-dup__list">${matchRows()}</ul></div></div>`);
+      <p><strong>${summary.heading}</strong> ${armed ? "If this is a different one, press Save again." : summary.guidance}</p>
+      <ul class="cat-dup__list">${matchRows()}</ul>
+      ${armed ? "" : html`<p class="cat-dup__footer"><button type="button" class="button button--ghost button--sm" data-register-new>Register as new item</button></p>`}</div></div>`);
   };
 
   /** A tappable suggestion: `kind` names the field it fills ("category" or "unit") and `value` is what it puts there, escaped as an attribute value. */
@@ -392,7 +396,8 @@ export async function captureScreen(who: Signed, sessionId: string, hosted?: Hos
     $("#cat-expiry-field").hidden = $<HTMLSelectElement>("#cat-stock").value !== "Pantry";
     const name = value("cat-name");
     const items = everything();
-    const raw = suggest(name, items, recent());
+    const suggestName = photoPackaging && name && !name.toLowerCase().includes(photoPackaging.toLowerCase()) ? `${name} ${photoPackaging}`.trim() : name;
+    const raw = suggest(suggestName, items, recent());
     // A confident catalogue match fills an empty Category or Counted in; a field the person has touched, or holds anything we did not write, is never changed. When the name changes and the match goes, only what we wrote is taken back.
     for (const kind of ["category", "unit"] as const) {
       const current = value(`cat-${kind}`);
@@ -403,11 +408,11 @@ export async function captureScreen(who: Signed, sessionId: string, hosted?: Hos
     }
     const conflicting = (["behaviour", "category", "unit"] as const).filter((field) => raw[field]?.tier === "CONFLICTING");
     suggestions = { ...raw, behaviour: settled(raw.behaviour), category: settled(raw.category), unit: settled(raw.unit) };
-    // Possible matches, judged as the person types, against what is already known (and what was just added).
-    matches = name || value("cat-serial") ? possibleDuplicates({ name, category: value("cat-category"), model: value("cat-model"), serialNumber: value("cat-serial"), photoHash: photo?.hash ?? null }, items as DuplicateKnown[]) : [];
+    // Possible matches, judged as the person types or captures a photo, against what is already known (and what was just added).
+    matches = name || value("cat-serial") || value("cat-model") || photo?.hash || photoBrand ? possibleDuplicates({ name, category: value("cat-category"), model: value("cat-model"), serialNumber: value("cat-serial"), photoHash: photo?.hash ?? null, brand: photoBrand }, items as DuplicateKnown[]) : [];
     // What the photo looks like, when that differs from the typed name: the same rule, said as the photo's.
     if (photoName) {
-      for (const match of possibleDuplicates({ name: photoName, photoName, serialNumber: value("cat-serial") }, items as DuplicateKnown[])) {
+      for (const match of possibleDuplicates({ name: photoName, photoName, brand: photoBrand, serialNumber: value("cat-serial") }, items as DuplicateKnown[])) {
         if (matches.length < 3 && !matches.some((each) => each.id === match.id)) matches.push({ ...match, reason: "Looks like it in the photo" });
       }
     }
@@ -483,7 +488,7 @@ export async function captureScreen(who: Signed, sessionId: string, hosted?: Hos
     own("expiry", value("cat-expiry"));
     own("reorder", value("cat-reorder"));
     if (behaviour) own("behaviour", behaviour);
-    const draft = composeDraft({ revision: photoRevision, typed, edited, suggestions: raw, photo: { name: photoName, model: modelFromPhoto ? value("cat-model") : null }, session: {}, defaultQuantity: 1 });
+    const draft = composeDraft({ revision: photoRevision, typed, edited, suggestions: raw, photo: { name: photoName, brand: photoBrand, model: modelFromPhoto ? value("cat-model") : null, packaging: photoPackaging }, session: {}, defaultQuantity: 1 });
     // Only what nothing has been offered for: a suggestion or a split is already named above ("Maybe: …", "Choose one"), and category and unit are optional under "Review later".
     const optional = behaviour === "REVIEW_LATER";
     const still = needsAttention(draft).filter((name) => DRAFT_LABELS[name] && draft[name].state === "unknown" && !(optional && (name === "category" || name === "unit"))).map((name) => DRAFT_LABELS[name]!);
@@ -507,6 +512,7 @@ export async function captureScreen(who: Signed, sessionId: string, hosted?: Hos
     // this capture is dropped, so the match never becomes a duplicate. Nothing about the existing item changes from here.
     const existing = target.closest<HTMLAnchorElement>("[data-use-existing]");
     if (existing) { const name = existing.dataset.useExisting; clear(false); toast(name ? `Not added. ${name} is open in a new tab to update.` : "Not added."); return; }
+    if (target.closest("[data-register-new]")) { armed = true; draw(); $("#cat-save").focus(); return; }
     const button = target.closest<HTMLElement>("[data-behaviour], [data-fill], [data-step], #cat-use-all");
     if (!button) return;
     invalidateReview();
@@ -586,7 +592,7 @@ export async function captureScreen(who: Signed, sessionId: string, hosted?: Hos
     const source = originalPhoto ?? photo;
     const revision = photoRevision;
     const host = $("#cat-crop"); host.hidden = false;
-    cropEditor(host, source, (cropped) => { if (revision !== photoRevision || !root.isConnected) return; photo = cropped; host.hidden = true; drawPhoto(); $("#cat-crop-button").focus(); }, () => { host.hidden = true; $("#cat-crop-button").focus(); });
+    cropEditor(host, source, (cropped) => { if (revision !== photoRevision || !root.isConnected) return; photo = cropped; host.hidden = true; drawPhoto(); $("#cat-crop-button").focus(); }, () => { host.hidden = true; $("#cat-crop-button").focus(); }, { allowRotate: true, onRotate: (rotated) => { if (revision === photoRevision) originalPhoto = photo = rotated; } });
   });
   const selectPhoto = async (chooser: HTMLInputElement) => {
     const chosen = chooser.files?.[0];
@@ -608,6 +614,8 @@ export async function captureScreen(who: Signed, sessionId: string, hosted?: Hos
     if (!prepared) { drawPhoto(); scheduleReview(); return; }
     armed = false;
     photoName = null;
+    photoBrand = null;
+    photoPackaging = null;
     photoChecked = false;
     photoOutcome = null;
     if (nameFromPhoto) { field("cat-name").value = ""; nameFromPhoto = false; }
@@ -625,11 +633,13 @@ export async function captureScreen(who: Signed, sessionId: string, hosted?: Hos
     photoOutcome = "CHECKING";
     drawPhoto();
     try {
-      const answer = await api<{ name: string | null; model?: string | null; outcome?: PhotoOutcome }>("/api/staff/catalogue/photo-name", { method: "POST", body: taken.thumb, headers: { "content-type": "image/jpeg" }, ...(typeof AbortSignal.timeout === "function" ? { signal: AbortSignal.timeout(15_000) } : {}) });
+      const answer = await api<{ name: string | null; brand?: string | null; model?: string | null; packaging?: string | null; outcome?: PhotoOutcome }>("/api/staff/catalogue/photo-name", { method: "POST", body: taken.thumb, headers: { "content-type": "image/jpeg" }, ...(typeof AbortSignal.timeout === "function" ? { signal: AbortSignal.timeout(15_000) } : {}) });
       if (revision !== photoRevision || photo?.display !== taken.display) return;
       photoOutcome = answer.outcome ?? (answer.name ? "NAMED" : "NO_NAME");
       photoChecked = photoOutcome === "NAMED" || photoOutcome === "NO_NAME";
       photoName = answer.name;
+      photoBrand = answer.brand ?? null;
+      photoPackaging = answer.packaging ?? null;
       if (answer.name && !nameEdited && !value("cat-name")) {
         field("cat-name").value = answer.name;
         nameFromPhoto = true;
@@ -688,6 +698,8 @@ export async function captureScreen(who: Signed, sessionId: string, hosted?: Hos
     preparing = false;
     photo = null;
     photoName = null;
+    photoBrand = null;
+    photoPackaging = null;
     photoChecked = false;
     photoOutcome = null;
     nameFromPhoto = false;

@@ -196,6 +196,7 @@ async function homePage(): Promise<void> {
         <div class="ws-head__title"><h1>Home</h1><time datetime="${isoDay.format(new Date())}">${today.format(new Date())}</time></div>
         <p id="home-lede" class="ws-head__lede" aria-live="polite">${ledeMarkup(session.displayName, null)}</p>
       </header>
+      <div class="home-kpis" id="home-kpis" aria-label="Operational summary"></div>
       <section class="home-group" aria-labelledby="home-attn-title">
         <div class="home-group__head">
           <h2 id="home-attn-title">Needs attention</h2>
@@ -228,7 +229,16 @@ async function homePage(): Promise<void> {
     onData: (data) => {
       loaded = true;
       supplyAttention(data.groups);
-      mount(lede, ledeMarkup(session.displayName, data.groups.reduce((sum, group) => sum + toAct(group), 0)));
+      const urgentTotal = data.groups.reduce((sum, group) => sum + toAct(group), 0);
+      mount(lede, ledeMarkup(session.displayName, urgentTotal));
+      const countFor = (pattern: RegExp) => data.groups.filter((g) => pattern.test(g.reason) || pattern.test(g.label)).reduce((sum, g) => sum + g.total, 0);
+      const kpis: Array<{ label: string; value: number; href: string; accent?: boolean }> = [
+        { label: "Urgent actions", value: urgentTotal, href: "/staff/attention", accent: urgentTotal > 0 },
+        { label: "Out of stock", value: countFor(/out.?of.?stock/i), href: "/staff/items?view=out" },
+        { label: "Unclassified", value: countFor(/unclassified|classify|missing.*class/i), href: "/staff/items?view=review" },
+        { label: "Needs a place", value: countFor(/place|location/i), href: "/staff/items?view=unplaced" }
+      ];
+      mount(document.querySelector("#home-kpis")!, html`${kpis.map((kpi) => html`<a class="home-kpi ${kpi.accent ? "home-kpi--accent" : ""}" href="${kpi.href}" data-route><span class="home-kpi__value">${kpi.value.toLocaleString()}</span><span class="home-kpi__label">${kpi.label}</span></a>`)}`);
       // The date moves on with the greeting, so a Home left open overnight does not keep yesterday.
       const day = new Date();
       if (dateline.dateTime !== isoDay.format(day)) { dateline.dateTime = isoDay.format(day); dateline.textContent = today.format(day); }

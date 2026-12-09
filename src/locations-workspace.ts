@@ -197,6 +197,7 @@ export async function locationsWorkspace(): Promise<void> {
       </div>
       ${tabPanel("overview", html`<div class="place-profile">
           <p class="profile__meta profile__meta--place">${icon("pin")}<span>${paths.get(row.id)}</span></p>
+          ${row.directions ? html`<p class="profile__meta">${row.directions}</p>` : ""}
           <p class="profile__meta profile__meta--fresh">${icon("clock")}<span>${row.lastCheckedAt ? `Last checked ${ageOf(row.lastCheckedAt)}` : "Not checked yet"}</span></p>
           ${row.openReports ? html`<p class="profile__meta profile__meta--finding">${icon("alert")}<span>${plural(row.openReports, "open report")} about items here</span></p>` : ""}
           ${row.active ? html`<p class="where__buttons"><button type="button" class="button button--secondary button--sm" data-check-place>${icon("check")}Check this place</button></p>
@@ -428,7 +429,10 @@ export async function locationsWorkspace(): Promise<void> {
     bindTabs(row);
     void showKept(row);
     photoPanel(sheetElement.querySelector<HTMLElement>("#place-photo")!, {
-      id: row.id, name: row.name, photo: row.photo, noun: "picture", endpoint: `/api/staff/locations/${row.id}/photo`, thumbUrl: (id) => `/api/staff/location-media/${id}/thumb`,
+      id: row.id, name: row.name, photo: row.photo, noun: "picture", endpoint: `/api/staff/locations/${row.id}/photo`,
+      thumbUrl: (id) => `/api/staff/location-media/${id}/thumb`,
+      detailUrl: (id) => `/api/staff/location-media/${id}/detail`,
+      displayUrl: (id) => `/api/staff/location-media/${id}/display`,
       hintAdd: "One picture shows where to look; every item kept here shares it. Show the cabinet or shelf, not people or documents.",
       hintHas: "Every item kept here shares this picture. Self-Service shows it only if this place is shared.",
       removeNote: "Items keep their place.",

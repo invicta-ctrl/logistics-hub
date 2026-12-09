@@ -2,6 +2,7 @@ import { cutoutProblem, cutoutShares, subjectCrop } from "./cutout-share";
 import type { PhotoCleanup, PhotoCrop } from "./catalog-draft";
 export type { PhotoCleanup } from "./catalog-draft";
 import type { VisualItem } from "./item-icons";
+import { detectSubjectCrop } from "./photo-frame";
 import { ApiError, type Html, api, bindRowActionMenus, dataUrl, failure, html, icon, jpegOf, itemVisual, itemThumbnailUrl, refreshItemThumbnail, mount, toast } from "./ui";
 export { openViewer } from "./item-viewer";
 
@@ -113,18 +114,73 @@ export async function cropPhoto(source: Prepared, rect: PhotoCrop): Promise<Prep
   } finally { bitmap.close(); clean?.close(); }
 }
 
+/** Rotate a staged photo 90° clockwise, re-encoding EXIF-free variants and updating its dhash. */
+export async function rotatePhoto(source: Prepared, quarterTurns = 1): Promise<Prepared> {
+  const turns = ((quarterTurns % 4) + 4) % 4;
+  if (turns === 0) return source;
+  const bitmap = await createImageBitmap(source.display);
+  try {
+    const swap = turns % 2 === 1;
+    const canvas = Object.assign(document.createElement("canvas"), {
+      width: swap ? bitmap.height : bitmap.width,
+      height: swap ? bitmap.width : bitmap.height
+    });
+    const ctx = canvas.getContext("2d")!;
+    ctx.translate(canvas.width / 2, canvas.height / 2);
+    ctx.rotate((turns * Math.PI) / 2);
+    ctx.drawImage(bitmap, -bitmap.width / 2, -bitmap.height / 2);
+    const rotated = await createImageBitmap(canvas);
+    try {
+      let display = await jpegOf(rotated, EDGES.display, QUALITIES[0]!);
+      for (const quality of QUALITIES.slice(1)) if (display.size > 900_000) display = await jpegOf(rotated, EDGES.display, quality);
+      const thumb = await jpegOf(rotated, EDGES.thumb, 0.8);
+      const detail = await thumbnailOf(rotated, FULL_CROP, EDGES.detail);
+      return { display, thumb, detail, crop: { ...FULL_CROP }, preview: await dataUrl(thumb), hash: dhashOf(rotated) };
+    } finally { rotated.close(); }
+  } finally { bitmap.close(); }
+}
+
+/** Suggest a centered subject crop for a staged photo without changing its stored pixels. */
+export async function autoFramePrepared(source: Prepared): Promise<PhotoCrop | null> {
+  const bitmap = await createImageBitmap(source.cleanDisplay ?? source.display);
+  try {
+    const scale = Math.min(1, 96 / Math.max(bitmap.width, bitmap.height));
+    const width = Math.max(8, Math.round(bitmap.width * scale));
+    const height = Math.max(8, Math.round(bitmap.height * scale));
+    const canvas = Object.assign(document.createElement("canvas"), { width, height });
+    const ctx = canvas.getContext("2d", { willReadFrequently: true });
+    if (!ctx) return null;
+    ctx.drawImage(bitmap, 0, 0, width, height);
+    const pixels = ctx.getImageData(0, 0, width, height).data;
+    return source.cleanDisplay ? subjectCrop(pixels, width, height, FULL_CROP) : detectSubjectCrop(pixels, width, height);
+  } finally { bitmap.close(); }
+}
+
 /** Drag the frame or its corners; Apply changes the thumbnail while retaining the full photo. */
-export function cropEditor(host: HTMLElement, source: Prepared, apply: (photo: Prepared) => void, cancel: () => void): void {
+export function cropEditor(host: HTMLElement, source: Prepared, apply: (photo: Prepared) => void, cancel: () => void, options: { initialCrop?: PhotoCrop; allowRotate?: boolean; onRotate?: (rotated: Prepared) => void } = {}): void {
+  let activeSource = source;
   let closed = false;
   let preparing = false;
   let ready = false;
-  let rect = { x: 0, y: 0, width: 100, height: 100 };
+  let rect: PhotoCrop = { ...(options.initialCrop ?? source.crop ?? FULL_CROP) };
+  type AspectKey = "free" | "1:1" | "4:3" | "16:10";
+  const ASPECTS: Record<AspectKey, number | null> = { free: null, "1:1": 1, "4:3": 4 / 3, "16:10": 16 / 10 };
+  let aspect: AspectKey = "free";
   type Handle = "move" | "nw" | "ne" | "sw" | "se";
   type Rect = typeof rect;
   let drag: { pointer: number; handle: Handle; x: number; y: number; rect: Rect; bounds: DOMRect } | null = null;
   const hintId = `photo-crop-hint-${crypto.randomUUID()}`;
   mount(host, html`<fieldset class="photo-crop"><legend>Crop thumbnail</legend>
     <p id="${hintId}" class="visually-hidden">Drag a corner to crop. Drag inside the frame to move it. Arrow keys adjust the focused control. Hold Shift for a larger step.</p>
+    <div class="photo-crop__toolbar">
+      <div class="photo-crop__presets" role="group" aria-label="Crop aspect ratio">
+        ${(["free", "1:1", "4:3", "16:10"] as const).map((key) => html`<button type="button" class="button button--ghost button--sm" data-aspect="${key}" aria-pressed="${key === "free" ? "true" : "false"}">${key === "free" ? "Free" : key}</button>`)}
+      </div>
+      <div class="photo-crop__tools">
+        <button type="button" class="button button--secondary button--sm" data-auto-frame disabled>${icon("sparkle")}Auto-frame</button>
+        ${options.allowRotate ? html`<button type="button" class="button button--secondary button--sm" data-rotate-photo disabled>${icon("refresh")}Rotate 90°</button>` : ""}
+      </div>
+    </div>
     <div class="photo-crop__stage"><div class="photo-crop__image"><img alt="Full photo with the selected crop frame" draggable="false" />
       <div class="photo-crop__frame" hidden><button type="button" class="photo-crop__move" data-crop-handle="move" aria-label="Move crop frame" aria-describedby="${hintId}"><span class="photo-crop__grid" aria-hidden="true"></span></button>
         ${(["nw", "ne", "sw", "se"] as const).map((handle) => html`<button type="button" class="photo-crop__handle photo-crop__handle--${handle}" data-crop-handle="${handle}" aria-label="Resize crop from ${{ nw: "top left", ne: "top right", sw: "bottom left", se: "bottom right" }[handle]}" aria-describedby="${hintId}"></button>`)}
@@ -136,16 +192,30 @@ export function cropEditor(host: HTMLElement, source: Prepared, apply: (photo: P
   const image = editor.querySelector<HTMLElement>(".photo-crop__image")!;
   const frame = editor.querySelector<HTMLElement>(".photo-crop__frame")!;
   const move = editor.querySelector<HTMLButtonElement>("[data-crop-handle=move]")!;
+  const summary = editor.querySelector<HTMLOutputElement>("[data-crop-summary]")!;
   const controls = [...editor.querySelectorAll<HTMLButtonElement>("button:not([data-cancel-crop])")];
   for (const button of controls) button.disabled = true;
   const valid = () => !closed && editor.isConnected && host.contains(editor);
-  const draw = () => {
+  const draw = (announcement?: string) => {
     Object.assign(frame.style, { left: `${rect.x}%`, top: `${rect.y}%`, width: `${rect.width}%`, height: `${rect.height}%` });
-    editor.querySelector<HTMLOutputElement>("[data-crop-summary]")!.value = `${Math.round(rect.width)}% wide, ${Math.round(rect.height)}% high, ${Math.round(rect.x)}% from the left and ${Math.round(rect.y)}% from the top.`;
+    summary.value = announcement ?? `${Math.round(rect.width)}% wide, ${Math.round(rect.height)}% high, ${Math.round(rect.x)}% from the left and ${Math.round(rect.y)}% from the top.`;
   };
   const showError = () => { const alert = editor.querySelector<HTMLElement>("[role=alert]")!; alert.hidden = false; alert.textContent = "The crop could not be prepared. Your photo is unchanged."; };
-  const endDrag = () => { const pointer = drag?.pointer; drag = null; if (pointer !== undefined && frame.hasPointerCapture(pointer)) frame.releasePointerCapture(pointer); };
+  const endDrag = () => { frame.classList.remove("is-dragging"); const pointer = drag?.pointer; drag = null; if (pointer !== undefined && frame.hasPointerCapture(pointer)) frame.releasePointerCapture(pointer); };
   const clamp = (value: number, low: number, high: number) => Math.max(low, Math.min(high, value));
+  const setAspect = (next: AspectKey) => {
+    aspect = next;
+    editor.querySelectorAll<HTMLButtonElement>("[data-aspect]").forEach((btn) => btn.setAttribute("aria-pressed", String(btn.dataset.aspect === next)));
+    const targetRatio = ASPECTS[next];
+    if (!targetRatio || !preview.naturalWidth || !preview.naturalHeight) return;
+    const imgRatio = preview.naturalWidth / preview.naturalHeight;
+    const normRatio = targetRatio / imgRatio;
+    let width = Math.min(100, normRatio >= 1 ? 100 : 100 * normRatio);
+    let height = width / normRatio;
+    if (height > 100) { height = 100; width = height * normRatio; }
+    rect = { x: (100 - width) / 2, y: (100 - height) / 2, width, height };
+    draw(`Aspect ratio set to ${next}.`);
+  };
   const adjust = (from: Rect, handle: Handle, dx: number, dy: number, bounds: DOMRect) => {
     if (handle === "move") rect = { ...from, x: clamp(from.x + dx, 0, 100 - from.width), y: clamp(from.y + dy, 0, 100 - from.height) };
     else {
@@ -156,7 +226,17 @@ export function cropEditor(host: HTMLElement, source: Prepared, apply: (photo: P
       else right = clamp(right + dx, left + minWidth, 100);
       if (handle.startsWith("n")) top = clamp(top + dy, 0, bottom - minHeight);
       else bottom = clamp(bottom + dy, top + minHeight, 100);
-      rect = { x: left, y: top, width: right - left, height: bottom - top };
+      let width = right - left;
+      let height = bottom - top;
+      const targetRatio = ASPECTS[aspect];
+      if (targetRatio && preview.naturalWidth && preview.naturalHeight) {
+        const normRatio = targetRatio / (preview.naturalWidth / preview.naturalHeight);
+        height = clamp(width / normRatio, minHeight, handle.startsWith("n") ? bottom : 100 - top);
+        width = height * normRatio;
+        if (handle.endsWith("w")) left = clamp(right - width, 0, right - minWidth);
+        if (handle.startsWith("n")) top = clamp(bottom - height, 0, bottom - minHeight);
+      }
+      rect = { x: left, y: top, width, height };
     }
     draw();
   };
@@ -166,6 +246,7 @@ export function cropEditor(host: HTMLElement, source: Prepared, apply: (photo: P
     if (!button) return;
     const bounds = image.getBoundingClientRect(); if (!bounds.width || !bounds.height) return;
     event.preventDefault(); button.focus({ preventScroll: true });
+    frame.classList.add("is-dragging");
     drag = { pointer: event.pointerId, handle: button.dataset.cropHandle as Handle, x: event.clientX, y: event.clientY, rect: { ...rect }, bounds };
     frame.setPointerCapture(event.pointerId);
   });
@@ -181,12 +262,54 @@ export function cropEditor(host: HTMLElement, source: Prepared, apply: (photo: P
     event.preventDefault(); const step = event.shiftKey ? 5 : 1;
     adjust(rect, handle, event.key === "ArrowLeft" ? -step : event.key === "ArrowRight" ? step : 0, event.key === "ArrowUp" ? -step : event.key === "ArrowDown" ? step : 0, image.getBoundingClientRect());
   });
-  editor.querySelector("[data-reset]")!.addEventListener("click", () => { endDrag(); rect = { x: 0, y: 0, width: 100, height: 100 }; draw(); move.focus({ preventScroll: true }); });
+  editor.querySelectorAll<HTMLButtonElement>("[data-aspect]").forEach((btn) => btn.addEventListener("click", () => { if (ready && !preparing) setAspect(btn.dataset.aspect as AspectKey); }));
+  editor.querySelector("[data-auto-frame]")!.addEventListener("click", async () => {
+    if (!valid() || !ready || preparing) return;
+    const suggested = await autoFramePrepared(activeSource);
+    if (!valid()) return;
+    if (suggested) {
+      aspect = "free";
+      editor.querySelectorAll<HTMLButtonElement>("[data-aspect]").forEach((btn) => btn.setAttribute("aria-pressed", String(btn.dataset.aspect === "free")));
+      rect = suggested;
+      draw("Auto-framed around the subject.");
+    } else {
+      draw("Photo is already well framed.");
+    }
+  });
+  editor.querySelector("[data-rotate-photo]")?.addEventListener("click", async () => {
+    if (!valid() || !ready || preparing) return;
+    preparing = true; for (const button of controls) button.disabled = true;
+    try {
+      const rotated = await rotatePhoto(activeSource, 1);
+      if (!valid()) return;
+      activeSource = rotated;
+      options.onRotate?.(rotated);
+      rect = { ...FULL_CROP };
+      aspect = "free";
+      editor.querySelectorAll<HTMLButtonElement>("[data-aspect]").forEach((btn) => btn.setAttribute("aria-pressed", String(btn.dataset.aspect === "free")));
+      const url = await dataUrl(rotated.display);
+      if (!valid()) return;
+      preview.addEventListener("load", () => {
+        if (!valid() || !preview.naturalWidth || !preview.naturalHeight) return;
+        image.style.setProperty("--photo-ratio", String(preview.naturalWidth / preview.naturalHeight));
+        preparing = false; for (const button of controls) button.disabled = false;
+        draw("Rotated 90 degrees.");
+      }, { once: true });
+      preview.src = url;
+    } catch {
+      if (valid()) { preparing = false; for (const button of controls) button.disabled = false; showError(); }
+    }
+  });
+  editor.querySelector("[data-reset]")!.addEventListener("click", () => {
+    endDrag(); aspect = "free";
+    editor.querySelectorAll<HTMLButtonElement>("[data-aspect]").forEach((btn) => btn.setAttribute("aria-pressed", String(btn.dataset.aspect === "free")));
+    rect = { x: 0, y: 0, width: 100, height: 100 }; draw("Crop reset."); move.focus({ preventScroll: true });
+  });
   editor.querySelector("[data-cancel-crop]")!.addEventListener("click", () => { if (!valid()) return; closed = true; endDrag(); cancel(); });
   editor.querySelector("[data-apply]")!.addEventListener("click", async () => {
     if (!valid() || !ready || preparing) return;
     endDrag(); preparing = true; for (const button of controls) button.disabled = true;
-    try { const next = await cropPhoto(source, { ...rect }); if (valid()) { closed = true; apply(next); } }
+    try { const next = await cropPhoto(activeSource, { ...rect }); if (valid()) { closed = true; apply(next); } }
     catch { if (valid()) showError(); }
     finally { preparing = false; if (valid()) for (const button of controls) button.disabled = false; }
   });
@@ -263,7 +386,7 @@ export type PhotoPanel = { render: (photo: Photo | null) => void };
 /** What a photo panel says and where it saves: an item's photo or a place's picture. */
 export type PhotoSubject = {
   /** The route that saves (PUT) and removes (DELETE) the picture, e.g. /api/staff/items/ITM-0001/photo. */
-  endpoint: string; thumbUrl: (id: string) => string; noun: "photo" | "picture";
+  endpoint: string; thumbUrl: (id: string) => string; displayUrl?: (id: string) => string; detailUrl?: (id: string) => string; noun: "photo" | "picture";
   hintAdd: string; hintHas: string; removeNote: string;
 };
 
@@ -386,7 +509,11 @@ export function photoPanel(host: HTMLElement, options: PhotoSubject & { id: stri
         staged = next; cropping = false; draw();
         if (cropExisting) host.querySelector<HTMLButtonElement>("[data-save]")?.click();
         else focus("[data-save]");
-      }, () => { cropping = false; draw(); focus("[data-crop-photo]"); });
+      }, () => { cropping = false; draw(); focus("[data-crop-photo]"); }, {
+        initialCrop: staged?.crop ?? photo?.crop,
+        allowRotate: !cropExisting,
+        onRotate: (rotated) => { if (revision === selection) staged = originalStaged = rotated; }
+      });
       return;
     }
     if (staged) {
@@ -411,14 +538,14 @@ export function photoPanel(host: HTMLElement, options: PhotoSubject & { id: stri
       // A cleaned picture stands on a pedestal (LH-IP02-S03): the transparent cut-out, cropped to the item, on a plinth (photo-frame.ts).
       ? html`<button type="button" class="photo-tile photo-tile--pedestal" ${opens ? menuTrigger(`Photo of ${name}, background removed: view, change, crop or restore it`) : html`data-view aria-label="View ${noun} of ${name}, background removed"`}><span class="pedestal" aria-hidden="true"><i class="pedestal__plinth"></i><span class="pedestal__item"><img src="${tileUrl(photo.id)}" alt="" data-pedestal data-fallback="${photoUrl(photo.id, "thumb")}" decoding="async" /></span></span></button>`
       // The whole photo stands in the stage, and the same picture, blurred, fills the stage around it (V1.16.7): nothing of the item is cropped.
-      : html`<button type="button" class="photo-tile" ${opens ? menuTrigger(`Photo of ${name}: view, change, crop${options.cleanup ? " or remove its background" : " or remove it"}`) : html`data-view aria-label="View ${noun} of ${name}"`}><img class="photo-tile__ambient" src="${tileUrl(photo.id)}" alt="" aria-hidden="true" decoding="async" />${options.visual ? itemVisual({ ...options.visual(), photoId: photo.id }, tileUrl, "profile-visual", true) : html`<img src="${tileUrl(photo.id)}" alt="" width="160" height="160" />`}</button>`,
+      : html`<button type="button" class="photo-tile" ${opens ? menuTrigger(`Photo of ${name}: view, change, crop${options.cleanup ? " or remove its background" : " or remove it"}`) : html`data-view aria-label="View ${noun} of ${name}"`}><img class="photo-tile__ambient" src="${tileUrl(photo.id)}" alt="" aria-hidden="true" decoding="async" />${options.visual ? itemVisual({ ...options.visual(), photoId: photo.id }, tileUrl, "profile-visual", true) : html`<img src="${options.detailUrl ? options.detailUrl(photo.id) : tileUrl(photo.id)}" alt="" width="160" height="160" />`}</button>`,
       opens
         ? html`${photoMenu()}${confirming ? html`<div class="inline-confirm" role="group" aria-label="Confirm"><p>Remove this ${noun}? ${options.removeNote}</p>
             <div class="inline-confirm__actions"><button type="button" class="button button--danger button--sm" data-remove-confirmed ${busy() ? "disabled" : ""}>${state === "removing" ? "Removing…" : `Remove ${noun}`}</button><button type="button" class="button button--ghost button--sm" data-keep>Keep</button></div></div>` : ""}${state === "cleaning" ? html`<p class="field__hint" role="status">Working…</p>` : ""}${cleanupTask ? html`<p class="field__hint" role="status">Removing background…</p>` : ""}${cleanupHint()}${alert}`
         : html`${confirming
         ? html`<div class="inline-confirm" role="group" aria-label="Confirm"><p>Remove this ${noun}? ${options.removeNote}</p>
             <div class="inline-confirm__actions"><button type="button" class="button button--danger button--sm" data-remove-confirmed ${busy() ? "disabled" : ""}>${state === "removing" ? "Removing…" : `Remove ${noun}`}</button><button type="button" class="button button--ghost button--sm" data-keep>Keep</button></div></div>`
-        : html`<div class="photo-actions"><button type="button" class="button button--secondary button--sm" data-pick>${icon("camera")}Change<span class="visually-hidden"> ${noun}</span></button><button type="button" class="button button--ghost button--sm" data-camera>Take photo</button><button type="button" class="button button--ghost button--sm" data-remove>Remove</button></div>`}${alert}`);
+        : html`<div class="photo-actions"><button type="button" class="button button--secondary button--sm" data-pick>${icon("camera")}Change<span class="visually-hidden"> ${noun}</span></button><button type="button" class="button button--ghost button--sm" data-camera>Take photo</button><button type="button" class="button button--ghost button--sm" data-crop-existing>${icon("crop")}Crop</button><button type="button" class="button button--ghost button--sm" data-remove>Remove</button></div>`}${alert}`);
     // The Worker says whether a photo is a cut-out; the tile never guesses it from the picture's edge (V1.16.4 §4.4, photo-frame.ts).
     tile.querySelector("img[data-item-photo]")?.setAttribute("data-cutout", photo.cutout ? "1" : "0");
   };
@@ -575,9 +702,15 @@ export function photoPanel(host: HTMLElement, options: PhotoSubject & { id: stri
       stopCleanup();
       const version = options.updatedAt?.(); const revision = ++selection; state = "preparing"; draw();
       try {
-        const response = await fetch(photoUrl(photo.id, "display"), { credentials: "same-origin" });
+        const response = await fetch(options.displayUrl ? options.displayUrl(photo.id) : photoUrl(photo.id, "display"), { credentials: "same-origin" });
         if (!response.ok) throw new Error("The full photo could not be loaded. Your photo is unchanged.");
         const display = await response.blob(); let prepared = await preparePhoto(new File([display], "original.jpg", { type: "image/jpeg" }));
+        if (photo.crop) prepared = { ...prepared, crop: photo.crop };
+        else if (options.detailUrl) {
+          const head = await fetch(options.detailUrl(photo.id), { method: "HEAD", credentials: "same-origin" }).catch(() => null);
+          const rawCrop = head?.headers.get("x-photo-crop");
+          if (rawCrop) try { prepared = { ...prepared, crop: JSON.parse(rawCrop) as PhotoCrop }; } catch { /* ignore */ }
+        }
         if (photo.cutout) {
           const clean = await fetch(shownUrl(photo, "display"), { credentials: "same-origin", cache: "no-store" });
           if (!clean.ok) throw new Error("The cleaned photo could not be loaded. Your photo is unchanged.");
@@ -598,7 +731,7 @@ export function photoPanel(host: HTMLElement, options: PhotoSubject & { id: stri
       const form = new FormData();
       form.set("display", staged.display, "display.jpg");
       form.set("thumb", staged.thumb, "thumb.jpg");
-      if (noun === "photo" && staged.detail) form.set("detail", staged.detail, "detail.jpg");
+      if (staged.detail) form.set("detail", staged.detail, "detail.jpg");
       form.set("expected", photo?.id ?? "");
       form.set("hash", staged.hash);
       if (staged.crop) form.set("cropRect", JSON.stringify(staged.crop));

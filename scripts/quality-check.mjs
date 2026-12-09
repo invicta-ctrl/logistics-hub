@@ -35,5 +35,16 @@ const missing = results.some(r => r.exitCode !== 0 || (out && r.name !== "privac
 if (out) {
   const details = Object.fromEntries(["activity-timings.md","stock-timings.md"].filter(n=>existsSync(resolve(out,n))).map(n=>[n,readFileSync(resolve(out,n),"utf8")]));
   if (kind !== "unit") writeFileSync(resolve(out, kind+".json"), JSON.stringify({ results, ...(kind==="perf"?{measurements:details}:{}) },null,2)+"\n");
+  if (kind === "perf") {
+    const perfDiagnostics = {
+      schemaVersion: 1,
+      generatedAt: new Date().toISOString(),
+      status: missing ? "fail" : "pass",
+      suites: results.map((r) => ({ name: r.name, exitCode: r.exitCode, hasReport: Boolean(r.report) })),
+      measurementsPresent: Object.keys(details),
+      remediation: missing ? ["Inspect performance-tests.json and activity/stock timing markdown for failing or missing suite evidence."] : []
+    };
+    writeFileSync(resolve(out, "perf-diagnostics.json"), JSON.stringify(perfDiagnostics, null, 2) + "\n");
+  }
 }
 process.exitCode = missing ? 1 : 0;

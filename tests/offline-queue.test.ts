@@ -81,4 +81,11 @@ describe("the phone's queue", () => {
     expect(forgettable(events, NOW - RETENTION_MS)).toEqual([]);
     expect(forgettable(events, NOW - RETENTION_MS, true)).toEqual([closed.id, giveBack.id]);
   });
+
+  it("deprioritizes repeatedly failing poison records behind fresher pending events", () => {
+    const poisoned = local("TAKE", { seq: 1, attempts: 5, nextAttemptAt: 0 });
+    const fresh = local("TAKE", { seq: 2, attempts: 0, nextAttemptAt: 0 });
+    const batch = nextBatch([poisoned, fresh], NOW);
+    expect(batch.map((e) => e.id)).toEqual([fresh.id, poisoned.id]);
+  });
 });

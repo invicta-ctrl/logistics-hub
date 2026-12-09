@@ -2,6 +2,12 @@
 
 A concise index of what changed in each product version/revision and accepted specification amendment. It complements, but does not replace, the authoritative accepted specifications, `docs/PRODUCT_VERSION_GOVERNANCE.md`, and detailed per-version release records. Entries here never independently prove a release was deployed.
 
+## Unreleased — V2.0 Finalization Slices 1 & 2 (`slice/lh-v2-ui-photo`)
+
+- **Staff Sign-In (Slice 1):** Centered the sign-in panel across desktop, tablet, and mobile over the full-bleed HAU campus dusk backdrop.
+- **Locations & Photo Editor (Slice 1):** Added non-destructive cropping, `960px` `detail` variant, `ETag`/`304`/`x-photo-crop` parity for Location pictures, `object-fit: contain` Location row thumbnails, and upgraded `cropEditor` with `Free`/`1:1`/`4:3`/`16:10` aspect presets, `Auto-frame` subject detection, and 90° rotation for staged photos.
+- **Intelligent Camera & Recognition (Slice 2):** Exposed `brand` and `packaging` from `/api/staff/catalogue/photo-name`, strengthened `possibleDuplicates` (visual `photoHash` before typing, `model` without category, `brand + photoName`), added natural-language `matchSummary` ("This might be an existing item."), visual match thumbnails, and an explicit `Register as new item` action.
+
 ## V1.16.23 — Build fingerprint invalidation and restore smoke checks
 
 [Release record](docs/road-to-v2/releases/v1.16.23.md) · V1.16.23 candidate (`1371154`); pending hosted CI qualification and fast-forward `main` integration.

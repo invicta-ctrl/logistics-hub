@@ -27,3 +27,7 @@ The public catalog reads the existing posted movement ledger by index for each e
 ## Request correlation and error classification (`RTV3-01-F4`)
 
 `src/measure.ts` (`newRequestId`, `classifyError`, `costLine`) and `src/worker.ts` attach an opaque 12-hex `X-Request-Id` header on `/api/*` responses, record `requestId` and typed `errorClass` in `staff_request` and `request_failed` logs without PII or raw query parameters, and return `{ error, requestId }` on unexpected 500 responses.
+
+## Location media crop & detail parity (`LH-V2-FINALIZATION` Slice 1)
+
+`src/location-media.ts` and `src/item-media.ts` store an optional `960px` `detail` variant and `customMetadata.cropRect` in R2 for location pictures, support non-destructive `crop=1` re-cropping against the preserved `display` object, and serve `GET /api/staff/location-media/:id/detail` and `/api/public/location-media/:id/detail` with `ETag`/`304` and `thumb` fallback for legacy location photos.
