@@ -4,7 +4,7 @@ A concise index of what changed in each product version/revision and accepted sp
 
 ## V2.0.1 — Visual Polish, 1-Tap Scan & Reliability Hardening
 
-[Release record](docs/road-to-v2/releases/v2.0.1.md) · V2.0.1 candidate (`bffd9e7`); pending hosted CI qualification.
+[Release record](docs/road-to-v2/releases/v2.0.1.md) · V2.0.1 candidate (`3977875`); pending hosted CI qualification.
 
 ### What's new
 

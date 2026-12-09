@@ -12,9 +12,9 @@ Visual baseline if applicable: `LH-V2-FINALIZATION` refinement exception; existi
 Acceptance and verification: `npm run lint`, `npm run build`, `npx vitest run tests/photo-frame.test.ts tests/item-media.test.ts tests/locations.test.ts`, `npx playwright test tests/browser/locations.spec.ts tests/browser/ui-media-theme.spec.ts tests/browser/accessibility.spec.ts`, `npm run verify:privacy`, `node scripts/check-governance.mjs`, `node scripts/check-docs.mjs --worktree`, `node scripts/check-release-metadata.mjs`.
 Results / evidence / unrun checks: `npm run lint`, `npm run build`, and 87/87 Vitest unit tests passed; Playwright browser suite running.
 Next exact action and stop condition: Open PR for `slice/lh-v2-ui-photo`, run hosted CI (`checks`, `worker-e2e`, `CodeQL`), merge to `main` with owner authorization, verify live `V2.0` in Administration > System, and then begin Road-to-V3 (`RTV3-01`).
-Release status: V2.0.1 candidate (`bffd9e774806ec4a99d4bd1d63b3bf24a178827c`). See [V2.0.1](road-to-v2/releases/v2.0.1.md).
+Release status: V2.0.1 candidate (`3977875ef2be8009144a33e49256346ab0f50208`). See [V2.0.1](road-to-v2/releases/v2.0.1.md).
 
-- Reviewed unchanged: README.md — V2.0.1 release metadata (bffd9e7) does not alter setup or test commands.
+- Reviewed unchanged: README.md — V2.0.1 release metadata (3977875) does not alter setup or test commands.
 
 - Reviewed unchanged: QUALITY.md — release gates and evidence rules remain unchanged.
 - Reviewed unchanged: ARCHITECTURE.md — Home dateline, Light/Dark rail tokens, and mobile laters CSS do not alter Worker, D1, or R2 architecture.
