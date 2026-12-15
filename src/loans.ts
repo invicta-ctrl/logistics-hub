@@ -81,12 +81,36 @@ export function loanDetails(get: (key: string) => unknown, today: string, legacy
 export type Photo = { bytes: Uint8Array; contentType: string };
 
 /** An uploaded hand-over photo, checked by size and by its own bytes (JPEG, PNG or WebP). */
+function stripJpegAppMetadata(bytes: Uint8Array): Uint8Array {
+  if (bytes.length < 4 || bytes[0] !== 0xff || bytes[1] !== 0xd8) return bytes;
+  const out: Uint8Array[] = [Uint8Array.of(0xff, 0xd8)];
+  let at = 2;
+  while (at + 1 < bytes.length) {
+    if (bytes[at] !== 0xff) { out.push(bytes.subarray(at)); break; }
+    const marker = bytes[at + 1]!;
+    if (marker === 0xda || marker === 0xd9) { out.push(bytes.subarray(at)); break; }
+    if (marker === 0x00 || marker === 0x01 || (marker >= 0xd0 && marker <= 0xd7)) { out.push(bytes.subarray(at, at + 2)); at += 2; continue; }
+    if (at + 4 > bytes.length) { out.push(bytes.subarray(at)); break; }
+    const len = (bytes[at + 2]! << 8) | bytes[at + 3]!;
+    const end = at + 2 + len;
+    if (len < 2 || end > bytes.length) { out.push(bytes.subarray(at)); break; }
+    if ((marker < 0xe0 || marker > 0xef) && marker !== 0xfe) out.push(bytes.subarray(at, end));
+    at = end;
+  }
+  const total = out.reduce((s, p) => s + p.length, 0);
+  const result = new Uint8Array(total);
+  let offset = 0;
+  for (const part of out) { result.set(part, offset); offset += part.length; }
+  return result;
+}
+
 export async function readPhoto(value: unknown): Promise<Photo> {
   if (!(value instanceof File) || value.size === 0) throw new InputError(400, "A photo is required.");
   if (value.size > MAX_PHOTO_BYTES) throw new InputError(400, "The photo is too large. Use one under 8 MB.");
-  const bytes = new Uint8Array(await value.arrayBuffer());
-  const contentType = photoType(bytes);
+  const raw = new Uint8Array(await value.arrayBuffer());
+  const contentType = photoType(raw);
   if (!contentType) throw new InputError(400, "The photo must be a JPEG, PNG or WebP image.");
+  const bytes = contentType === "image/jpeg" ? stripJpegAppMetadata(raw) : raw;
   return { bytes, contentType };
 }
 
@@ -106,8 +130,8 @@ export function lendStatements(db: D1Database, write: LendWrite): D1PreparedStat
     db.prepare(`INSERT OR IGNORE INTO inventory_movements(id, created_at, movement_type, direction, item_id, quantity, unit, signed_quantity,
         related_entity_type, related_entity_id, actor_user_id, idempotency_key, status)
       SELECT ?1, ?2, 'LOAN_OUT', 'OUT', i.id, ?3, i.unit, -?3, 'LOAN', ?4, ?5, ?6, ${write.countAware ? countAwareStatus("i.id", "?2") : "'POSTED'"}
-      FROM items i JOIN ${balanceOf("?7")} b ON b.id = i.id WHERE i.id = ?7 AND ${currentItemSQL()}${write.allowShort ? "" : " AND b.on_hand >= ?3"}`)
-      .bind(write.movementId, write.at, details.quantity, write.id, write.actorId, write.key, write.itemId),
+      FROM items i JOIN ${balanceOf("?7")} b ON b.id = i.id WHERE i.id = ?7 AND ${currentItemSQL()}${write.allowShort ? "" : " AND i.item_type = 'Loanable' AND i.status <> 'INACTIVE' AND (i.lending_audience <> 'USC_STAFF_ONLY' OR ?8 = 'USC') AND b.on_hand >= ?3"}`)
+      .bind(write.movementId, write.at, details.quantity, write.id, write.actorId, write.key, write.itemId, ...(write.allowShort ? [] : [details.purpose])),
     db.prepare(`INSERT INTO loans(id, item_id, quantity, purpose, borrower_name, student_id, reason, photo_key, return_by, movement_id, created_at, created_by)
       SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ? WHERE EXISTS (SELECT 1 FROM inventory_movements WHERE id = ?)`)
       .bind(write.id, write.itemId, details.quantity, details.purpose, details.borrowerName, details.studentId, details.reason, write.photoKey,
@@ -296,7 +320,7 @@ export async function loanPhoto(db: D1Database, bucket: R2Bucket, id: string): P
   const key = await db.prepare("SELECT photo_key AS photoKey FROM loans WHERE id = ?").bind(id).first<string>("photoKey");
   const object = key ? await bucket.get(key) : null;
   if (!object) throw new InputError(404, "Photo not found.");
-  return new Response(object.body, { headers: { "content-type": object.httpMetadata?.contentType ?? "application/octet-stream", "cache-control": "private, no-store" } });
+  return new Response(object.body, { headers: { "content-type": object.httpMetadata?.contentType ?? "application/octet-stream", "cache-control": "private, no-store", "cross-origin-resource-policy": "same-origin", "content-disposition": "inline" } });
 }
 
 /**
@@ -313,7 +337,7 @@ export async function loanThumb(db: D1Database, bucket: R2Bucket, id: string): P
   if (!object || (object.customMetadata && Object.keys(object.customMetadata).length > 0) || object.httpMetadata?.contentType !== "image/jpeg") {
     throw new InputError(404, "Thumbnail not found.");
   }
-  return new Response(object.body, { headers: { "content-type": "image/jpeg", "cache-control": "private, no-store" } });
+  return new Response(object.body, { headers: { "content-type": "image/jpeg", "cache-control": "private, no-store", "cross-origin-resource-policy": "same-origin", "content-disposition": "inline" } });
 }
 
 /** Saves the thumbnail a staff browser drew from the loan's own photo: a small JPEG, once; a thumbnail already saved is kept. */

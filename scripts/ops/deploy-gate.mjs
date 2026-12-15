@@ -60,7 +60,7 @@ export function codeqlTimeoutMessage(runs, checks, sha, repo) {
   if (run?.status === "completed" && run.conclusion === "success" && !check) {
     return "CodeQL passed on this exact source, but GitHub's combined CodeQL check is absent: GitHub adds it only to "
       + "pull-request heads, so a merge-button commit never gets one and a rerun will not help. Nothing deployed. "
-      + "Production deploys from Workers Builds until the V1.17 switch (.codex/CURRENT.md).";
+      + "Use a fast-forward merge from a qualified PR head (docs/CURRENT.md).";
   }
   return "CodeQL qualification is missing or unfinished. Nothing deployed; rerun after it passes.";
 }

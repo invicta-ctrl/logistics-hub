@@ -33,11 +33,15 @@ export function startTesting(): void {
  * service worker, so each listener hears a message exactly once.
  */
 function announce(message: SyncMessage): void {
-  channel ??= new BroadcastChannel(CHANNEL);
-  channel.postMessage(message);
+  if (typeof BroadcastChannel !== "function") return;
+  try {
+    channel ??= new BroadcastChannel(CHANNEL);
+    channel.postMessage(message);
+  } catch { /* BroadcastChannel unavailable */ }
 }
 
 export function onSyncMessage(listener: (message: SyncMessage) => void): () => void {
+  if (typeof BroadcastChannel !== "function") return () => {};
   const channelForListener = new BroadcastChannel(CHANNEL);
   channelForListener.onmessage = (event: MessageEvent<SyncMessage>) => listener(event.data);
   return () => channelForListener.close();
@@ -151,8 +155,9 @@ async function drain(force: boolean): Promise<SyncReport> {
       announce({ type: "changed" });
       break;
     }
-    const after = applyResults(before, body.results, body.revision, Date.now());
-    await store.putEvents(after.filter((event, index) => event !== before[index]));
+    const latest = await store.events();
+    const after = applyResults(latest, body.results, body.revision, Date.now());
+    await store.putEvents(after.filter((event, index) => event !== latest[index]));
     // A photo stays only until the server has answered for its borrow.
     await store.deletePhotos(after.filter((event) => ids.has(event.id) && event.state !== "pending").map((event) => event.id));
     recorded ||= body.results.some((result) => result.outcome === "accepted" || result.outcome === "review");

@@ -10,14 +10,18 @@ type ScanAnswer = {
   outcome?: string;
 };
 
+type ScannerItem = DuplicateKnown & { photoId?: string | null };
+
 type InventoryReply = {
-  items?: DuplicateKnown[];
+  items?: ScannerItem[];
 };
 
 type ScanMode = "camera" | "barcode" | "upload";
 
 const SCAN_DRAFT_KEY = "hub-scan-draft";
 const KICKER = html`<span class="scanner-kicker-dot" aria-hidden="true"></span>Scanner`;
+let scannerController: ReturnType<typeof createSheet> | null = null;
+let onScannerClose: (() => void) | null = null;
 
 /**
  * Dedicated Intelligent Item Scanner (V2.0.3):
@@ -34,53 +38,72 @@ export function openItemScanner(opener?: HTMLElement | null): void {
     dialog.className = "sheet scanner-sheet";
     dialog.setAttribute("aria-labelledby", "scanner-title");
     document.body.appendChild(dialog);
+    scannerController = createSheet(dialog, { onClose: () => onScannerClose?.() });
   }
+  const controller = scannerController ?? (scannerController = createSheet(dialog, { onClose: () => onScannerClose?.() }));
 
   let mode: ScanMode = "camera";
   let facingMode: "environment" | "user" = "environment";
   let torchOn = false;
   let stream: MediaStream | null = null;
   let barcodeTimer: number | null = null;
+  let closed = false;
+  let cameraReqId = 0;
 
   const stopBarcodeLoop = () => {
     if (barcodeTimer !== null) {
-      window.clearInterval(barcodeTimer);
+      window.clearTimeout(barcodeTimer);
       barcodeTimer = null;
     }
   };
 
   const stopStream = () => {
     stopBarcodeLoop();
+    cameraReqId += 1;
     stream?.getTracks().forEach((track) => track.stop());
     stream = null;
     torchOn = false;
   };
 
-  const controller = createSheet(dialog, {
-    onClose: () => {
+  const onVisibility = () => {
+    if (document.hidden && stream) {
       stopStream();
-      if (opener && opener.isConnected) opener.focus();
+      if (!closed) renderCapture();
     }
-  });
+  };
+  document.addEventListener("visibilitychange", onVisibility);
+  onScannerClose = () => {
+    closed = true;
+    document.removeEventListener("visibilitychange", onVisibility);
+    stopStream();
+    if (opener && opener.isConnected) opener.focus();
+  };
+
+  const hasBarcodeDetector = () => Boolean((window as unknown as { BarcodeDetector?: unknown }).BarcodeDetector);
 
   const startBarcodeLoop = (video: HTMLVideoElement, detectPill: HTMLElement) => {
     stopBarcodeLoop();
     const Detector = (window as unknown as { BarcodeDetector?: new (opts?: { formats: string[] }) => { detect: (src: HTMLVideoElement) => Promise<Array<{ rawValue?: string }>> } }).BarcodeDetector;
     if (!Detector) return;
     const detector = new Detector({ formats: ["qr_code", "ean_13", "ean_8", "code_128", "upc_a", "upc_e"] });
-    barcodeTimer = window.setInterval(async () => {
-      if (!stream || video.readyState < 2 || mode !== "barcode") return;
-      try {
-        const codes = await detector.detect(video);
-        const value = codes.find((c) => c.rawValue)?.rawValue?.trim();
-        if (value) {
-          stopStream();
-          detectPill.hidden = false;
-          detectPill.textContent = `Detected code: ${value}`;
-          void lookupByQuery(value);
-        }
-      } catch { /* ignore transient frame decode errors */ }
-    }, 450);
+    const tick = async () => {
+      if (closed || !stream || mode !== "barcode") return;
+      if (video.readyState >= 2) {
+        try {
+          const codes = await detector.detect(video);
+          const value = codes.find((c) => c.rawValue)?.rawValue?.trim();
+          if (value && !closed && stream && mode === "barcode") {
+            stopStream();
+            detectPill.hidden = false;
+            detectPill.textContent = `Detected code: ${value}`;
+            void lookupByQuery(value);
+            return;
+          }
+        } catch { /* ignore transient frame decode errors */ }
+      }
+      if (!closed && stream && mode === "barcode") barcodeTimer = window.setTimeout(() => { void tick(); }, 450);
+    };
+    barcodeTimer = window.setTimeout(() => { void tick(); }, 450);
   };
 
   const lookupByQuery = async (query: string) => {
@@ -117,7 +140,7 @@ export function openItemScanner(opener?: HTMLElement | null): void {
     model: string;
     packaging: string;
     previewUrl: string;
-    items: DuplicateKnown[];
+    items: ScannerItem[];
     matches: ReturnType<typeof possibleDuplicates>;
   }) => {
     const { detectedName, brand, model, packaging, previewUrl, items, matches } = opts;
@@ -144,7 +167,7 @@ export function openItemScanner(opener?: HTMLElement | null): void {
             const item = items.find((entry) => entry.id === match.id);
             return html`<li>
               <a class="scanner-match" href="/staff/items?item=${encodeURIComponent(match.id)}" data-route data-scanner-open>
-                <img class="scanner-match__thumb" src="${photoUrl(match.id, "thumb")}" alt="" loading="lazy" />
+                ${item?.photoId ? html`<img class="scanner-match__thumb" src="${photoUrl(item.photoId, "thumb")}" alt="" loading="lazy" />` : html`<span class="scanner-match__thumb scanner-match__thumb--icon" aria-hidden="true">${icon("box")}</span>`}
                 <span class="scanner-match__text">
                   <span class="scanner-match__name">${item?.name ?? match.id}</span>
                   <span class="scanner-match__meta">${match.reason}${item?.category ? ` · ${item.category}` : ""}</span>
@@ -179,7 +202,7 @@ export function openItemScanner(opener?: HTMLElement | null): void {
     const showStage = mode !== "upload";
     const isStreaming = Boolean(stream);
     const stageStatus = mode === "barcode"
-      ? (isStreaming ? "Point at barcode or QR code" : "Barcode & QR lookup ready")
+      ? (!hasBarcodeDetector() ? "Auto-scan unavailable in this browser — enter code below" : isStreaming ? "Point at barcode or QR code" : "Barcode & QR lookup ready")
       : (isStreaming ? "Align item within frame · Scanning…" : "Camera preview ready");
 
     mount(dialog!, sheetContent(KICKER, "Scan item", html`
@@ -211,8 +234,8 @@ export function openItemScanner(opener?: HTMLElement | null): void {
           <p class="scanner-upload-card__title">Upload an item photo</p>
           <p class="muted scanner-lede">Choose an existing image or take a new photo to match against the catalogue.</p>
           <div class="scanner-actions">
-            <label class="button button--primary" for="scanner-take-input">Take photo</label>
-            <label class="button button--secondary" for="scanner-pick-input">Choose photo</label>
+            <button type="button" class="button button--primary" id="scanner-upload-take">Take photo</button>
+            <button type="button" class="button button--secondary" id="scanner-upload-pick">Choose photo</button>
           </div>
         </div>`}
 
@@ -230,7 +253,7 @@ export function openItemScanner(opener?: HTMLElement | null): void {
 
         ${showStage ? html`<div class="scanner-dock">
           <div class="scanner-dock__item">
-            <label class="scanner-dock__btn" for="scanner-pick-input" aria-label="Choose photo">${icon("box")}</label>
+            <button type="button" class="scanner-dock__btn" id="scanner-dock-pick" aria-label="Choose photo">${icon("box")}</button>
             <span class="scanner-dock__label">Choose photo</span>
           </div>
           <div class="scanner-dock__item">
@@ -246,8 +269,8 @@ export function openItemScanner(opener?: HTMLElement | null): void {
         </div>` : ""}
 
         <p class="scanner-tip">Tip: Keep the item centered under clear lighting for faster matching.</p>
-        <input class="visually-hidden" id="scanner-take-input" type="file" accept="image/*" capture="environment" />
-        <input class="visually-hidden" id="scanner-pick-input" type="file" accept="image/*" />
+        <input class="visually-hidden" id="scanner-take-input" type="file" accept="image/*" capture="environment" tabindex="-1" />
+        <input class="visually-hidden" id="scanner-pick-input" type="file" accept="image/*" tabindex="-1" />
       </div>
     `, "scanner-title"));
 
@@ -255,24 +278,33 @@ export function openItemScanner(opener?: HTMLElement | null): void {
     const detectPill = dialog!.querySelector<HTMLElement>("#scanner-detect");
     if (video && stream) {
       video.srcObject = stream;
+      void video.play().catch(() => {});
       if (mode === "barcode" && detectPill) startBarcodeLoop(video, detectPill);
     }
 
     const startCamera = async (quiet = false) => {
       if (!navigator.mediaDevices?.getUserMedia) {
-        if (!quiet) renderCapture("Live camera is unavailable in this browser. Use Choose photo or Upload Photo.");
+        if (!quiet && !closed) renderCapture("Live camera is unavailable in this browser. Use Choose photo or Upload Photo.");
         return;
       }
+      const reqId = ++cameraReqId;
       try {
-        stopStream();
-        stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode }, audio: false });
+        stream?.getTracks().forEach((track) => track.stop());
+        stream = null;
+        torchOn = false;
+        const nextStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode }, audio: false });
+        if (closed || mode === "upload" || reqId !== cameraReqId) {
+          nextStream.getTracks().forEach((track) => track.stop());
+          return;
+        }
+        stream = nextStream;
         renderCapture();
       } catch {
-        if (!quiet) renderCapture("Camera access was not granted. Use Choose photo or Upload Photo instead.");
+        if (!quiet && !closed && reqId === cameraReqId) renderCapture("Camera access was not granted. Use Choose photo or Upload Photo instead.");
       }
     };
 
-    if (autoStart && showStage && !stream) void startCamera(true);
+    if (autoStart && showStage && !stream && (mode !== "barcode" || hasBarcodeDetector())) void startCamera(true);
 
     dialog!.querySelectorAll<HTMLButtonElement>("[data-scan-mode]").forEach((btn) => {
       btn.addEventListener("click", () => {
@@ -295,7 +327,8 @@ export function openItemScanner(opener?: HTMLElement | null): void {
       void startCamera(false);
     });
 
-    dialog!.querySelector("#scanner-flash")?.addEventListener("click", async () => {
+    const flashBtn = dialog!.querySelector<HTMLButtonElement>("#scanner-flash");
+    flashBtn?.addEventListener("click", async () => {
       const track = stream?.getVideoTracks()[0];
       if (!track) {
         if (detectPill) { detectPill.hidden = false; detectPill.textContent = "Start camera to toggle flash."; }
@@ -305,7 +338,8 @@ export function openItemScanner(opener?: HTMLElement | null): void {
         const nextTorch = !torchOn;
         await track.applyConstraints({ advanced: [{ torch: nextTorch } as MediaTrackConstraintSet] });
         torchOn = nextTorch;
-        renderCapture();
+        flashBtn.setAttribute("aria-pressed", String(torchOn));
+        flashBtn.textContent = torchOn ? "Flash On" : "Auto Flash";
       } catch {
         if (detectPill) { detectPill.hidden = false; detectPill.textContent = "Flash control is not supported on this camera."; }
       }
@@ -343,6 +377,9 @@ export function openItemScanner(opener?: HTMLElement | null): void {
         void analyzeFile(file);
       }
     };
+    dialog!.querySelector("#scanner-upload-take")?.addEventListener("click", () => dialog!.querySelector<HTMLInputElement>("#scanner-take-input")?.click());
+    dialog!.querySelector("#scanner-upload-pick")?.addEventListener("click", () => dialog!.querySelector<HTMLInputElement>("#scanner-pick-input")?.click());
+    dialog!.querySelector("#scanner-dock-pick")?.addEventListener("click", () => dialog!.querySelector<HTMLInputElement>("#scanner-pick-input")?.click());
     dialog!.querySelector("#scanner-take-input")?.addEventListener("change", onFile);
     dialog!.querySelector("#scanner-pick-input")?.addEventListener("change", onFile);
   };

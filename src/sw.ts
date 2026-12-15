@@ -111,7 +111,7 @@ async function page(request: Request, url: URL): Promise<Response> {
   try {
     if (!fallback) return await fetch(request);
     return await Promise.race([
-      fetch(request),
+      fetch(request).catch(() => fallback.clone()),
       new Promise<Response>((resolve) => setTimeout(() => resolve(fallback.clone()), NAV_TIMEOUT_MS))
     ]);
   } catch {

@@ -98,7 +98,7 @@ export async function openReorder(db: D1Database, actor: Actor, body: unknown) {
   try {
     await db.batch([
       db.prepare(`INSERT INTO reorders(id, item_id, status, desired_quantity, note, created_at, created_by, updated_at, updated_by)
-        VALUES(?1, CASE WHEN ${currentItemSQL("?2")} THEN ?2 ELSE NULL END, 'NEEDS_RESTOCK', ?3, ?4, ?5, ?6, ?7, ?8)`).bind(id, itemId, quantity, note, now, actor.accountId, now, actor.accountId),
+        VALUES(?1, CASE WHEN ${currentItemSQL("?2")} AND EXISTS (SELECT 1 FROM items WHERE id = ?2 AND status <> 'INACTIVE') THEN ?2 ELSE NULL END, 'NEEDS_RESTOCK', ?3, ?4, ?5, ?6, ?7, ?8)`).bind(id, itemId, quantity, note, now, actor.accountId, now, actor.accountId),
       audit(db, actor.accountId, "REORDER_OPENED", "ITEM", itemId, { desiredQuantity: quantity, note }),
       db.prepare(BUMP_REVISION)
     ]);

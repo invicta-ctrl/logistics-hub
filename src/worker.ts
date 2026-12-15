@@ -127,8 +127,8 @@ function secureHeaders(response: Response, url: URL, requestId?: string): Respon
   headers.set("Referrer-Policy", "strict-origin-when-cross-origin");
   // Only this site may frame a page: Administration shows Self-Service in a test panel.
   headers.set("X-Frame-Options", "SAMEORIGIN");
-  headers.set("Permissions-Policy", "camera=(), microphone=(), geolocation=()");
-  headers.set("Content-Security-Policy", "default-src 'self'; style-src 'self'; font-src 'self'; script-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'");
+  headers.set("Permissions-Policy", "camera=(self), microphone=(), geolocation=()");
+  headers.set("Content-Security-Policy", "default-src 'self'; style-src 'self'; font-src 'self'; script-src 'self'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'");
   if (url.protocol === "https:") headers.set("Strict-Transport-Security", "max-age=31536000; includeSubDomains");
   if (url.pathname.startsWith("/staff") || url.pathname.startsWith("/api/")) headers.set("X-Robots-Tag", "noindex, nofollow");
   if (requestId && url.pathname.startsWith("/api/")) headers.set("X-Request-Id", requestId);
@@ -148,7 +148,7 @@ function leaseCookie(value: string, maxAge: number, secure: boolean): string {
   return `${LEASE_NAME}=${value}; Path=/api/staff/; HttpOnly; SameSite=Strict; Max-Age=${maxAge}${secure ? "; Secure" : ""}`;
 }
 
-const clientKey = (request: Request, purpose: string) => `${purpose}:${request.headers.get("CF-Connecting-IP") ?? "local"}`;
+const clientKey = (request: Request, purpose: string) => `${purpose}:${networkOf(request)}`;
 
 /**
  * Activity has no catalog revision to go by (it also reads the audit log and renames), so its ETag is a
@@ -302,11 +302,13 @@ async function login(request: Request, env: Env, url: URL): Promise<Response> {
   const id = crypto.randomUUID();
   const expiresAt = Date.now() + SESSION_DURATION_MS;
   const token = await createSession({ id, subject: account.id, role: account.role, exp: expiresAt }, env.SESSION_SECRET);
+  const priorSession = await verifySession(readCookie(request, SESSION_NAME), env.SESSION_SECRET);
   await env.DB.batch([
+    ...(priorSession ? [endSession(env.DB, priorSession.id)] : []),
     env.DB.prepare("INSERT INTO staff_sessions (id, expires_at, account_id) VALUES (?, ?, ?)").bind(id, expiresAt, account.id),
     env.DB.prepare("UPDATE staff_accounts SET last_login_at = ? WHERE id = ?").bind(new Date().toISOString(), account.id)
   ]);
-  await clearThrottle(env.DB, clientKey(request, "login"), userKey);
+  await clearThrottle(env.DB, userKey);
   await sweepStale(env.DB);
   const secure = url.protocol === "https:";
   const response = json({ ok: true, mustChangePassword: account.mustChangePassword === 1 }, 200, { "set-cookie": cookie(token, SESSION_DURATION_MS / 1000, secure) });
@@ -347,7 +349,7 @@ function runningBuild(env: Env, origin: string): Promise<string | null> {
 }
 
 async function staffApi(request: Request, env: Env, url: URL, ctx?: ExecutionContext): Promise<Response> {
-  const mutating = request.method !== "GET";
+  const mutating = request.method !== "GET" && request.method !== "HEAD";
   if (mutating && !sameOrigin(request, url)) return json({ error: "Invalid request origin." }, 403);
   const path = url.pathname;
   const method = request.method;
@@ -365,9 +367,10 @@ async function staffApi(request: Request, env: Env, url: URL, ctx?: ExecutionCon
 
   if (path === "/api/staff/session" && method === "GET") {
     const { accountId, sessionId, group, expiresAt, ...profile } = account;
+    const fullView = !account.mustChangePassword && hubAccess(account);
     // Every staff page starts here, so its reads go together rather than one after another (V1.16.4 §4.8).
-    const [reviews, recovery, state, directory, build] = await Promise.all([selfServiceToCheck(env.DB), recoveryStatus(env.DB, account), selfServiceState(env.DB), linkedPerson(env.DB, accountId), runningBuild(env, url.origin)]);
-    return json({ authenticated: true, id: accountId, ...profile, access: accessOf(account.role, group), hub: hubAccess(account), recovery, selfServiceReviews: reviews, selfServiceClosed: state === "paused", directory, build });
+    const [reviews, recovery, state, directory, build] = await Promise.all([fullView ? selfServiceToCheck(env.DB) : Promise.resolve(0), recoveryStatus(env.DB, account), fullView ? selfServiceState(env.DB) : Promise.resolve("open"), linkedPerson(env.DB, accountId), runningBuild(env, url.origin)]);
+    return json({ authenticated: true, id: accountId, ...profile, access: accessOf(account.role, group), hub: hubAccess(account), recovery, selfServiceReviews: reviews, ...(fullView ? { selfServiceClosed: state === "paused" } : {}), directory, build });
   }
   if (path === "/api/staff/me" && method === "PATCH") return json(await updateSelf(env.DB, account, await body()));
   if (path === "/api/staff/me/password" && method === "POST") return json(await changeOwnPassword(env.DB, account, await body()));
@@ -430,6 +433,7 @@ async function staffApi(request: Request, env: Env, url: URL, ctx?: ExecutionCon
   }
 
   if (path === "/api/staff/student-directory/lookup" && method === "GET") {
+    if (await throttled(env.DB, `student-lookup:${account.accountId}`, 60, 10 * 60_000)) return json({ error: "Too many student lookups. Please wait a few minutes." }, 429);
     const result = await lookupStudentBorrower(env.DB, url.searchParams.get("id"));
     return json(result, result.ok ? 200 : 400, { "cache-control": "private, no-store" });
   }
@@ -449,7 +453,9 @@ async function staffApi(request: Request, env: Env, url: URL, ctx?: ExecutionCon
   }
   if (place?.[2] === "/move-items" && method === "POST") return json(await moveItems(env.DB, account, place[1]!, await body()));
   if (place?.[2] === "/photo" && method === "PUT") {
-    if (Number(request.headers.get("content-length")) > MAX_PHOTO_BODY) throw new InputError(413, "That photo is too large.");
+    const size = Number(request.headers.get("content-length"));
+    if (!Number.isFinite(size) || size <= 0) throw new InputError(411, "Missing content length.");
+    if (size > MAX_PHOTO_BODY) throw new InputError(413, "That photo is too large.");
     const form = await request.formData().catch(() => null);
     if (!form) throw new InputError(400, "Invalid photo form.");
     return json(await putLocationPhoto(env.DB, env.CATALOG_MEDIA, account, place[1]!, form));
@@ -470,7 +476,9 @@ async function staffApi(request: Request, env: Env, url: URL, ctx?: ExecutionCon
   if (kit && !kit[2] && method === "PATCH") return json(await updateKit(env.DB, account, kit[1]!, await body()));
   if (kit?.[2] === "/checks" && method === "POST") { const checked = await checkKit(env.DB, account, kit[1]!, await body()); return json(checked, checked.replayed ? 200 : 201); }
   if (kit?.[2] === "/photo" && method === "PUT") {
-    if (Number(request.headers.get("content-length")) > MAX_PHOTO_BODY) throw new InputError(413, "That photo is too large.");
+    const size = Number(request.headers.get("content-length"));
+    if (!Number.isFinite(size) || size <= 0) throw new InputError(411, "Missing content length.");
+    if (size > MAX_PHOTO_BODY) throw new InputError(413, "That photo is too large.");
     const form = await request.formData().catch(() => null);
     if (!form) throw new InputError(400, "Invalid photo form.");
     return json(await putKitPhoto(env.DB, env.CATALOG_MEDIA, account, kit[1]!, form));
@@ -492,11 +500,15 @@ async function staffApi(request: Request, env: Env, url: URL, ctx?: ExecutionCon
   if (path === "/api/staff/catalogue/offline" && method === "DELETE") return disableOffline(request, env, url, account, leased);
   if (path === "/api/staff/catalogue/snapshot" && method === "GET") return revisioned(request, env.DB, () => catalogueSnapshot(env.DB));
   const offerSession = /^\/api\/staff\/catalogue\/sessions\/(CS-[0-9a-f-]{36})\/ai-offer$/.exec(path);
-  if (offerSession && method === "POST") return json(await offerReview(env.DB, env.AI, account, offerSession[1]!, await body()), 200, { "cache-control": "private, no-store" });
+  if (offerSession && method === "POST") {
+    if (await throttled(env.DB, `ai-offer:${account.accountId}`, 60, 60 * 60_000)) return json({ error: "Too many suggestion requests. Please try again later." }, 429);
+    return json(await offerReview(env.DB, env.AI, account, offerSession[1]!, await body()), 200, { "cache-control": "private, no-store" });
+  }
   if (path === "/api/staff/catalogue/photo-name" && method === "POST") {
+    if (await throttled(env.DB, `ai-photo:${account.accountId}`, 60, 60 * 60_000)) return json({ error: "Too many photo scans. Please wait a little before scanning more." }, 429);
     // One catalogue photo, as the device prepared it: refuse anything larger before reading it.
     const size = Number(request.headers.get("content-length"));
-    if (!size) throw new InputError(411, "Missing content length.");
+    if (!Number.isFinite(size) || size <= 0) throw new InputError(411, "Missing content length.");
     if (size > MAX_PHOTO_BYTES) throw new InputError(413, "That photo is too large.");
     const { name, reading, outcome } = await photoName(env.DB, env.AI, new Uint8Array(await request.arrayBuffer()), "USER");
     return json({ name, brand: reading?.brand ?? null, model: reading?.model ?? null, packaging: reading?.packaging ?? null, outcome }, 200, { "cache-control": "private, no-store" });
@@ -598,7 +610,9 @@ async function staffApi(request: Request, env: Env, url: URL, ctx?: ExecutionCon
   if (match?.[2] === "/location-report" && method === "POST") return json(await reportLocation(env.DB, account, match[1]!, await body()), 201);
   if (match?.[2] === "/photo" && method === "PUT") {
     // Refuse an oversized bundle of display and selected-crop JPEGs before reading it.
-    if (Number(request.headers.get("content-length")) > MAX_PHOTO_BODY) throw new InputError(413, "That photo is too large.");
+    const size = Number(request.headers.get("content-length"));
+    if (!Number.isFinite(size) || size <= 0) throw new InputError(411, "Missing content length.");
+    if (size > MAX_PHOTO_BODY) throw new InputError(413, "That photo is too large.");
     const form = await request.formData().catch(() => null);
     if (!form) throw new InputError(400, "Invalid photo form.");
     // On a lease, only the first photo of an item this account catalogued.
@@ -615,7 +629,9 @@ async function staffApi(request: Request, env: Env, url: URL, ctx?: ExecutionCon
     let form: FormData | undefined;
     let input: { expected?: unknown; accept?: unknown } | null;
     if (request.headers.get("content-type")?.startsWith("multipart/form-data")) {
-      if (Number(request.headers.get("content-length")) > 600_000) throw new InputError(413, "Those thumbnails are too large.");
+      const size = Number(request.headers.get("content-length"));
+      if (!Number.isFinite(size) || size <= 0) throw new InputError(411, "Missing content length.");
+      if (size > 600_000) throw new InputError(413, "Those thumbnails are too large.");
       form = await request.formData().catch(() => undefined);
       if (!form) throw new InputError(400, "Invalid thumbnail form.");
       input = { expected: form.get("expected"), accept: form.get("accept") === "1" };
@@ -626,11 +642,15 @@ async function staffApi(request: Request, env: Env, url: URL, ctx?: ExecutionCon
       return json(await acceptCutout(env.DB, env.CATALOG_MEDIA, account, match[1]!, input.expected, form));
     }
     if (form) throw new InputError(400, "Confirm the cleaned thumbnail before saving it.");
+    if (await throttled(env.DB, `cutout:${account.accountId}`, 30, 24 * 60 * 60_000)) return json({ error: "Daily picture cleanup limit reached for your account." }, 429);
     return json(await makeCutout(env.DB, env.CATALOG_MEDIA, env.IMAGES, account, match[1]!, input?.expected));
   }
   if (match?.[2] === "/cutout" && method === "DELETE") return json(await removeCutout(env.DB, env.CATALOG_MEDIA, account, match[1]!, url.searchParams.get("expected"), url.searchParams.get("pending")));
   if (match?.[2] === "/open-units" && method === "POST") return json(await openUnitAction(env.DB, account, match[1]!, await body()));
   if (match?.[2] === "/loans" && method === "POST") {
+    const size = Number(request.headers.get("content-length"));
+    if (!Number.isFinite(size) || size <= 0) throw new InputError(411, "Missing content length.");
+    if (size > 9 * 1024 * 1024) throw new InputError(413, "That loan form is too large.");
     const form = await request.formData().catch(() => null);
     if (!form) throw new InputError(400, "Invalid loan form.");
     return json(await createLoan(env.DB, env.EVIDENCE, account, match[1]!, form), 201);
@@ -638,7 +658,7 @@ async function staffApi(request: Request, env: Env, url: URL, ctx?: ExecutionCon
   const relation = RELATION_PATH.exec(path);
   if (relation && !relation[2] && method === "POST") return json(await linkItems(env.DB, account, relation[1]!, await body()), 201);
   if (relation?.[2] && method === "DELETE") return json(await unlinkItems(env.DB, account, relation[1]!, relation[2]));
-  const known = match || keeping || relation || kit || kitMedia || template || session || media || reorder || loan || review || place || picture || resolving || ["/api/staff/session", "/api/staff/inventory", "/api/staff/stock", "/api/staff/loans", "/api/staff/self-service", "/api/staff/self-service/records", "/api/staff/activity", "/api/staff/activity/export", "/api/staff/reorders", "/api/staff/attention", "/api/staff/attention/summary", "/api/staff/home", "/api/staff/home/insights", "/api/staff/items", "/api/staff/items/bulk", "/api/staff/catalogue", "/api/staff/catalogue/offline", "/api/staff/catalogue/snapshot", "/api/staff/catalogue/sessions", "/api/staff/catalogue/photo-name", "/api/staff/locations", "/api/staff/search", "/api/staff/kits", "/api/staff/kit-recent", "/api/staff/kit-templates", "/api/staff/me", "/api/staff/me/password", "/api/staff/me/sessions/revoke", "/api/staff/me/recovery-key"].includes(path);
+  const known = match || keeping || relation || kit || kitMedia || template || session || media || reorder || loan || review || place || picture || resolving || check || settling || offerSession || ["/api/staff/session", "/api/staff/inventory", "/api/staff/stock", "/api/staff/loans", "/api/staff/self-service", "/api/staff/self-service/records", "/api/staff/activity", "/api/staff/activity/export", "/api/staff/reorders", "/api/staff/attention", "/api/staff/attention/summary", "/api/staff/home", "/api/staff/home/insights", "/api/staff/items", "/api/staff/items/bulk", "/api/staff/catalogue", "/api/staff/catalogue/offline", "/api/staff/catalogue/snapshot", "/api/staff/catalogue/sessions", "/api/staff/catalogue/photo-name", "/api/staff/audits", "/api/staff/student-directory/lookup", "/api/staff/locations", "/api/staff/search", "/api/staff/kits", "/api/staff/kit-recent", "/api/staff/kit-templates", "/api/staff/me", "/api/staff/me/password", "/api/staff/me/sessions/revoke", "/api/staff/me/recovery-key"].includes(path);
   return json({ error: known ? "Method not allowed." : "Not found." }, known ? 405 : 404);
 }
 
@@ -819,6 +839,6 @@ export default {
   },
   async scheduled(_controller: ScheduledController, env: Env): Promise<void> {
     if (!env.STUDENT_DIRECTORY_SOURCE_URL?.trim()) return;
-    await syncStudentDirectory(env.DB, null, { env }).catch(() => undefined);
+    await syncStudentDirectory(env.DB, null, { env }).catch((error: unknown) => { console.error("scheduled_student_directory_sync_failed", { errorClass: classifyError(error) }); });
   }
 } satisfies ExportedHandler<Env>;

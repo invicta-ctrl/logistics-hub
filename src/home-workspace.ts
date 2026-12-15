@@ -199,7 +199,7 @@ async function homePage(): Promise<void> {
     <div class="home">
       <header class="home-hero">
         <div class="home-hero__bar">
-          <p class="home-hero__crumb-wrap"><span>HAU-USC</span><span aria-hidden="true">›</span><span>Department of Logistics</span><span aria-hidden="true">›</span><h1 class="home-hero__crumb">Home</h1></p>
+          <div class="home-hero__crumb-wrap"><span>HAU-USC</span><span aria-hidden="true">›</span><span>Department of Logistics</span><span aria-hidden="true">›</span><h1 class="home-hero__crumb">Home</h1></div>
           <time id="home-dateline" datetime="${isoDay.format(new Date())}">${today.format(new Date())}</time>
         </div>
         <div class="home-hero__main">
@@ -274,7 +274,7 @@ async function homePage(): Promise<void> {
     if (currentView === "list") return;
     const view = currentView;
     void import("./home-views").then(({ renderCoordinatorView }) => {
-      if (currentView !== view) return;
+      if (!coordBox.isConnected || currentView !== view) return;
       renderCoordinatorView(
         coordBox,
         latestAnswer?.entries ?? [],
@@ -306,6 +306,7 @@ async function homePage(): Promise<void> {
       if (view === "calendar" && !loansLoaded) {
         loansLoaded = true;
         api<{ open?: CalendarLoan[] }>("/api/staff/loans").then((res) => {
+          if (!coordBox.isConnected) return;
           calendarLoans = res.open ?? [];
           if (currentView === "calendar") renderCoord();
         }).catch(() => { /* calendar still shows dated attention entries and place checks */ });

@@ -6,6 +6,7 @@ import {
 import { throttled } from "./accounts";
 import { ancestry, pathOf, placesOf } from "./location-tree";
 import { sharedPlaces } from "./locations";
+import { classifyError } from "./http";
 import { type Actor, BUMP_REVISION, COUNT_TOLERANCE_DAYS, HISTORY_ORDER, InputError, catalogRevision, countAwareStatus, guarded, currentItemSQL, onHandOf, requireCurrentItem } from "./inventory";
 import { LOAN_ID, type LoanDetails, SELF_SERVICE_ACTOR, cleanText, closeStatements, dropUnusedPhoto, lendStatements, loanDetails, officeDay, readPhoto } from "./loans";
 
@@ -294,7 +295,7 @@ async function context(db: D1Database, itemId: string, at: string, receivedAt: s
  * reachable; otherwise the phone keeps it and tries again later.
  */
 async function failed(db: D1Database, bucket: R2Bucket, event: SelfServiceEvent, batch: Batch, error: unknown, photoKey: string | null = null): Promise<SyncResult> {
-  console.error("self_service_event_failed", { type: event.type, message: error instanceof Error ? error.message : "unknown" });
+  console.error("self_service_event_failed", { type: event.type, errorClass: classifyError(error) });
   const kept = await hold(db, event, batch, "ERROR", { photoKey }).catch(() => null);
   if (photoKey && (!kept || kept.duplicate)) await dropUnusedPhoto(db, bucket, photoKey);
   return kept ?? { id: event.id, outcome: "retry" };
@@ -313,7 +314,7 @@ async function uploadPhoto(bucket: R2Bucket, event: SelfServiceEvent, photoPart:
   try {
     await bucket.put(key, photo.bytes, { httpMetadata: { contentType: photo.contentType } });
   } catch (error) {
-    console.error("self_service_photo_failed", { message: error instanceof Error ? error.message : "unknown" });
+    console.error("self_service_photo_failed", { errorClass: classifyError(error) });
     return { id: event.id, outcome: "retry", message: "The photo could not be uploaded yet." };
   }
   return { key };
@@ -607,15 +608,19 @@ export async function resolveReview(db: D1Database, bucket: R2Bucket, actor: Act
       return { resolved: true };
     }
     const loanId = loanIdFor(event.id);
-    await run(event.type === "TAKE"
-      ? [resolve("applied = 1, movement_id = ?5, ", movementId), takeStatement(db, movementId, event.id, event.itemId, event.quantity, event.occurredAt)]
-      : [
-        resolve("applied = 1, movement_id = ?5, loan_id = ?6, ", movementId, loanId),
+    if (event.type === "TAKE") {
+      await run([resolve("applied = 1, movement_id = ?5, ", movementId), takeStatement(db, movementId, event.id, event.itemId, event.quantity, event.occurredAt)]);
+    } else {
+      const results = await run([
         ...lendStatements(db, {
           id: loanId, itemId: event.itemId, photoKey: event.photoKey!, movementId, key: `ss:${event.id}`, actorId: SELF_SERVICE_ACTOR, at: event.occurredAt, allowShort: true, countAware: true,
           details: { purpose: event.purpose ?? "INDIVIDUAL", borrowerName: event.personName, studentId: event.studentId, reason: event.reason, quantity: event.quantity, returnBy: event.returnBy }
-        })
+        }),
+        db.prepare(`UPDATE self_service_events SET applied = 1, movement_id = ?5, loan_id = ?6, resolved_at = ?1, resolved_by = ?2, resolution_note = ?3 WHERE id = ?4 AND EXISTS (SELECT 1 FROM loans WHERE id = ?6)`)
+          .bind(...resolution, id, movementId, loanId)
       ]);
+      if (!results.at(-2)!.meta.changes) throw new InputError(409, "This item was merged. Refresh to see the latest.");
+    }
     return { resolved: true };
   }
 
@@ -649,5 +654,5 @@ export async function heldPhoto(db: D1Database, bucket: R2Bucket, id: string): P
   const key = await db.prepare("SELECT photo_key AS photoKey FROM self_service_events WHERE id = ?").bind(id).first<string>("photoKey");
   const object = key ? await bucket.get(key) : null;
   if (!object) throw new InputError(404, "Photo not found.");
-  return new Response(object.body, { headers: { "content-type": object.httpMetadata?.contentType ?? "application/octet-stream", "cache-control": "private, no-store" } });
+  return new Response(object.body, { headers: { "content-type": object.httpMetadata?.contentType ?? "application/octet-stream", "cache-control": "private, no-store", "cross-origin-resource-policy": "same-origin", "content-disposition": "inline" } });
 }
