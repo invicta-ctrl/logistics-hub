@@ -4,7 +4,7 @@ A concise index of what changed in each product version/revision and accepted sp
 
 ## V2.0.5 — Printing, Operations & Foundation Hardening
 
-[Release record](docs/road-to-v2/releases/v2.0.5.md) · V2.0.5 candidate (`7ecb001`); pending hosted CI qualification.
+[Release record](docs/road-to-v2/releases/v2.0.5.md) · V2.0.5 candidate (`9272f46`); pending hosted CI qualification.
 
 ### What's new
 

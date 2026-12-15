@@ -1,6 +1,6 @@
 {
   "version": "V2.0.5",
-  "sourceCommit": "7ecb0015a1d38be393a887d0fc6dc0b0feb5dd54",
+  "sourceCommit": "9272f4699fcd03e43913b69c224d0f869584fa27",
   "record": "docs/road-to-v2/releases/v2.0.5.md",
   "changes": [
     "Enforces cash-only printing payments across `/print`, `/staff/operations`, and `recordPrintPayment`, with SQL aggregate `printingSummary` and atomic retry claim guards.",
