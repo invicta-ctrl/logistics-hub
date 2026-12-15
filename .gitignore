@@ -15,3 +15,6 @@ data/private/*
 
 # Local Astral Bridge recovery receipts; never commit runtime state.
 .astral-bridge/resilience/
+# Gemini CLI workflow artifacts
+.gemini/
+gha-creds-*.json
