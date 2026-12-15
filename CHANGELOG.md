@@ -2,6 +2,15 @@
 
 A concise index of what changed in each product version/revision and accepted specification amendment. It complements, but does not replace, the authoritative accepted specifications, `docs/PRODUCT_VERSION_GOVERNANCE.md`, and detailed per-version release records. Entries here never independently prove a release was deployed.
 
+## V2.1.0 — RTV3-01 Foundation and Operability
+
+[Release record](docs/road-to-v2/releases/v2.1.0.md) · V2.1.0 candidate (`a184787`); pending hosted CI qualification.
+
+### What's new
+
+- Completes RTV3-01 Foundation and Operability verification (F2/F3/F4/F7) with X-Request-Id and AI-disabled graceful degradation tests.
+- Adds Matt Pocock agent skills configuration in `docs/agents/` (`issue-tracker.md`, `triage-labels.md`, `domain.md`) and `AGENTS.md`.
+
 ## V2.0.5 — Printing, Operations & Foundation Hardening
 
 [Release record](docs/road-to-v2/releases/v2.0.5.md) · V2.0.5 candidate (`7ecb001`); pending hosted CI qualification.

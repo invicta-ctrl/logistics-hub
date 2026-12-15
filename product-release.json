@@ -1,10 +1,9 @@
 {
-  "version": "V2.0.5",
-  "sourceCommit": "7ecb0015a1d38be393a887d0fc6dc0b0feb5dd54",
-  "record": "docs/road-to-v2/releases/v2.0.5.md",
+  "version": "V2.1.0",
+  "sourceCommit": "a18478710894c1afaef47e5c95deadae9f3608a9",
+  "record": "docs/road-to-v2/releases/v2.1.0.md",
   "changes": [
-    "Enforces cash-only printing payments across `/print`, `/staff/operations`, and `recordPrintPayment`, with SQL aggregate `printingSummary` and atomic retry claim guards.",
-    "Fixes partial-payment job sheet re-render race, `/print` 320px horizontal overflow, and WCAG 2.2 AA focus, disabled, and tabular-numeral polish.",
-    "Extracts `src/routes/admin.ts` and `src/api-contracts.ts` from `src/worker.ts`, bounds `listReorders` (`LIMIT 200`), and records accepted spec `LH-RTV3-01-FOUNDATION.md`."
+    "Completes RTV3-01 Foundation and Operability verification (F2/F3/F4/F7) with X-Request-Id and AI-disabled graceful degradation tests.",
+    "Adds Matt Pocock agent skills configuration in `docs/agents/` (`issue-tracker.md`, `triage-labels.md`, `domain.md`) and `AGENTS.md`."
   ]
 }
