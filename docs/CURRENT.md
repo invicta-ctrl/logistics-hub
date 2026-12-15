@@ -12,7 +12,7 @@ Visual baseline if applicable: `LH-V2-FINALIZATION` refinement exception; existi
 Acceptance and verification: `npm run lint`, `npm run build`, `npx vitest run tests/photo-frame.test.ts tests/item-media.test.ts tests/locations.test.ts`, `npx playwright test tests/browser/locations.spec.ts tests/browser/ui-media-theme.spec.ts tests/browser/accessibility.spec.ts`, `npm run verify:privacy`, `node scripts/check-governance.mjs`, `node scripts/check-docs.mjs --worktree`, `node scripts/check-release-metadata.mjs`.
 Results / evidence / unrun checks: `npm run lint`, `npm run build`, and 87/87 Vitest unit tests passed; Playwright browser suite running.
 Next exact action and stop condition: Open PR for `slice/lh-v2-ui-photo`, run hosted CI (`checks`, `worker-e2e`, `CodeQL`), merge to `main` with owner authorization, verify live `V2.0` in Administration > System, and then begin Road-to-V3 (`RTV3-01`).
-Release status: V2.0.4 candidate (`eef8cc0e10de179f8b3957c969058b3e0ff39987`). See [V2.0.4](road-to-v2/releases/v2.0.4.md).
+Release status: V2.0.4 candidate (`6e47bbfb2ffd8d7120ccbe7df3fa3e60ce6c2f26`). See [V2.0.4](road-to-v2/releases/v2.0.4.md).
 
 - Reviewed unchanged: README.md — licenses/assets.json sha256 update for public/theme-boot.js does not alter setup or test commands.
 
@@ -59,3 +59,8 @@ Release status: V2.0.4 candidate (`eef8cc0e10de179f8b3957c969058b3e0ff39987`). S
 - Reviewed unchanged: README.md — Scanner UI/UX upgrade does not alter setup or test commands.
 - Reviewed unchanged: TECHNICAL-OVERVIEW.md — runtime stack and bindings remain unchanged.
 - Reviewed unchanged: README.md — V2.0.3 release metadata (21cbaf6) does not alter setup or test commands.
+- Reviewed unchanged: ARCHITECTURE.md — V2.0.4 security, D1 index (0033), and sync/scanner fixes preserve the existing Worker, D1, and R2 architecture.
+- Reviewed unchanged: DESIGN.md — V2.0.4 scanner 44 px touch targets and mobile coordinator alignment preserve institutional tokens and WCAG AA contrast.
+- Reviewed unchanged: QUALITY.md — V2.0.4 SHA-pinned workflows, deploy-gate compatibility, and hardening regression tests preserve all release gates.
+- Reviewed unchanged: README.md — V2.0.4 security, QA, and UX fixes do not alter setup, preview, or test commands.
+- Reviewed unchanged: TECHNICAL-OVERVIEW.md — V2.0.4 hardening and index migration keep the runtime stack and Cloudflare bindings unchanged.
