@@ -14,7 +14,7 @@ const cli = fileURLToPath(new URL("../node_modules/@playwright/test/cli.js", imp
 fs.rmSync(stateDir, { recursive: true, force: true });
 fs.mkdirSync(stateDir, { recursive: true });
 try {
-  fs.writeFileSync(`${stateDir}/.env`, `SESSION_SECRET=${randomBytes(32).toString("base64url")}\n`, { mode: 0o600 });
+  fs.writeFileSync(`${stateDir}/.env`, `SESSION_SECRET=${randomBytes(32).toString("base64url")}\nPRINT_EMAIL_MODE=mock\n`, { mode: 0o600 });
   const migrate = spawnSync(process.execPath, [wrangler, "d1", "migrations", "apply", "DB", "--local", "--persist-to", stateDir], { stdio: "inherit" });
   if (migrate.status !== 0) throw new Error("local e2e migration failed");
   // This controlled local fixture is the reviewed, fully classified evidence for the PWA's Whiteboard suggestion proof.

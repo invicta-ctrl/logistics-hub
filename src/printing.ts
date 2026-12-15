@@ -1,0 +1,729 @@
+import { type Actor, BUMP_REVISION, InputError, audit } from "./inventory";
+import { cleanText } from "./loans";
+import {
+  ALLOWED_PRINT_MIMES,
+  MAX_PRINT_FILE_BYTES,
+  MAX_PRINT_PAGES,
+  PRINT_CATEGORIES,
+  PRINT_CATEGORY_LABELS,
+  PRINT_DESTINATION_DEFAULT,
+  PRINT_FULFILLMENT_STATUSES,
+  PRINT_STUDENT_ID_PATTERN,
+  type PrintCategory,
+  type PrintEmailStatus,
+  type PrintFulfillmentStatus,
+  type PrintPaymentStatus,
+  calculatePrintTotal,
+  derivePaymentStatus,
+  formatPesos,
+  hasAllowedPrintExtension,
+  isPrintCategory
+} from "./printing-policy";
+
+export const PRINT_JOB_ID = /^PRN-[0-9a-f-]{36}$/;
+const PRINT_REFERENCE_PATTERN = /^PR-[0-9A-HJ-NP-TV-Z]{4}-[0-9A-HJ-NP-TV-Z]{4}$/;
+const IDEMPOTENCY_KEY = /^[A-Za-z0-9-]{8,80}$/;
+const TEMP_PREFIX = "printing-tmp/";
+const TEMP_TTL_MS = 24 * 60 * 60 * 1000;
+const REFERENCE_ALPHABET = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
+
+export type PrintEmailEnv = {
+  RESEND_API_KEY?: string;
+  PRINT_EMAIL_FROM?: string;
+  PRINT_EMAIL_TO?: string;
+  PRINT_EMAIL_MODE?: string;
+  PRINT_EMAIL_MOCK_FAIL?: string;
+};
+
+export type PrintJobReceipt = {
+  id: string;
+  reference: string;
+  personName: string;
+  studentId: string;
+  category: PrintCategory;
+  categoryLabel: string;
+  pages: number;
+  rateCentavos: number;
+  totalCentavos: number;
+  fileName: string;
+  fileMime: string;
+  fileSize: number;
+  emailStatus: PrintEmailStatus;
+  emailError: string | null;
+  emailSentAt: string | null;
+  fulfillmentStatus: PrintFulfillmentStatus;
+  createdAt: string;
+  alreadySubmitted?: boolean;
+};
+
+type JobRow = {
+  id: string;
+  reference: string;
+  idempotencyKey: string;
+  personName: string;
+  studentId: string;
+  category: PrintCategory;
+  pages: number;
+  rateCentavos: number;
+  totalCentavos: number;
+  fileName: string;
+  fileMime: string;
+  fileSize: number;
+  fileSha256: string;
+  tempR2Key: string | null;
+  tempExpiresAt: string | null;
+  emailStatus: PrintEmailStatus;
+  emailProviderId: string | null;
+  emailAttempts: number;
+  emailLastError: string | null;
+  emailSentAt: string | null;
+  fulfillmentStatus: PrintFulfillmentStatus;
+  createdAt: string;
+};
+
+const ascii = (bytes: Uint8Array, from: number, to: number) => String.fromCharCode(...bytes.subarray(from, to));
+
+/** Checks whether ZIP bytes contain `[Content_Types].xml`, required for valid OOXML (.docx/.pptx/.xlsx) packages. */
+function hasOoxmlContentTypes(bytes: Uint8Array): boolean {
+  if (bytes.length < 30 || bytes[0] !== 0x50 || bytes[1] !== 0x4b || bytes[2] !== 0x03 || bytes[3] !== 0x04) return false;
+  const marker = "[Content_Types].xml";
+  // Scan the ZIP bytes (local headers and central directory both hold the filename in ASCII).
+  const limit = Math.min(bytes.length, 2 * 1024 * 1024);
+  const first = marker.charCodeAt(0);
+  for (let i = 0; i <= limit - marker.length; i++) {
+    if (bytes[i] !== first) continue;
+    let matched = true;
+    for (let j = 1; j < marker.length; j++) {
+      if (bytes[i + j] !== marker.charCodeAt(j)) { matched = false; break; }
+    }
+    if (matched) return true;
+  }
+  return false;
+}
+
+/** Validates file format using actual byte signatures matched against the filename extension. */
+export function detectPrintFileType(bytes: Uint8Array, fileName: string): string | null {
+  if (bytes.length === 0 || bytes.length > MAX_PRINT_FILE_BYTES) return null;
+  const lower = fileName.trim().toLowerCase();
+  if (!hasAllowedPrintExtension(lower)) return null;
+
+  if (lower.endsWith(".pdf")) {
+    return bytes.length >= 5 && ascii(bytes, 0, 5) === "%PDF-" ? "application/pdf" : null;
+  }
+  if (lower.endsWith(".png")) {
+    return bytes.length >= 8 && ascii(bytes, 0, 8) === "\x89PNG\r\n\x1a\n" ? "image/png" : null;
+  }
+  if (lower.endsWith(".jpg") || lower.endsWith(".jpeg")) {
+    return bytes.length >= 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff ? "image/jpeg" : null;
+  }
+  if (lower.endsWith(".webp")) {
+    return bytes.length >= 12 && ascii(bytes, 0, 4) === "RIFF" && ascii(bytes, 8, 12) === "WEBP" ? "image/webp" : null;
+  }
+  if (lower.endsWith(".docx") && hasOoxmlContentTypes(bytes)) {
+    return "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+  }
+  if (lower.endsWith(".pptx") && hasOoxmlContentTypes(bytes)) {
+    return "application/vnd.openxmlformats-officedocument.presentationml.presentation";
+  }
+  if (lower.endsWith(".xlsx") && hasOoxmlContentTypes(bytes)) {
+    return "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+  }
+  return null;
+}
+
+/** Safe, ASCII-sanitized attachment filename capped for email headers. */
+function sanitizeFileName(rawName: string): string {
+  const base = rawName.split(/[\\/]/).pop() ?? "document";
+  const cleaned = base.replace(/[\p{Cc}\p{Cf}"\\<>:|?*]/gu, "_").trim().slice(0, 140);
+  return cleaned || "document";
+}
+
+function makeReference(id: string): string {
+  let bits = Number.parseInt(id.replace(/^PRN-/, "").replace(/-/g, "").slice(0, 10), 16);
+  let code = "";
+  for (let i = 0; i < 8; i++) {
+    code = REFERENCE_ALPHABET[bits % 32] + code;
+    bits = Math.floor(bits / 32);
+  }
+  return `PR-${code.slice(0, 4)}-${code.slice(4)}`;
+}
+
+async function sha256Hex(bytes: Uint8Array): Promise<string> {
+  const copy = new Uint8Array(bytes.byteLength);
+  copy.set(bytes);
+  const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", copy.buffer));
+  return [...digest].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+function toBase64(bytes: Uint8Array): string {
+  const chunkSize = 0x8000;
+  const parts: string[] = [];
+  for (let i = 0; i < bytes.length; i += chunkSize) {
+    parts.push(String.fromCharCode(...bytes.subarray(i, i + chunkSize)));
+  }
+  return btoa(parts.join(""));
+}
+
+function toReceipt(row: JobRow, alreadySubmitted = false): PrintJobReceipt {
+  return {
+    id: row.id,
+    reference: row.reference,
+    personName: row.personName,
+    studentId: row.studentId,
+    category: row.category,
+    categoryLabel: PRINT_CATEGORY_LABELS[row.category],
+    pages: row.pages,
+    rateCentavos: row.rateCentavos,
+    totalCentavos: row.totalCentavos,
+    fileName: row.fileName,
+    fileMime: row.fileMime,
+    fileSize: row.fileSize,
+    emailStatus: row.emailStatus,
+    emailError: row.emailLastError,
+    emailSentAt: row.emailSentAt,
+    fulfillmentStatus: row.fulfillmentStatus,
+    createdAt: row.createdAt,
+    ...(alreadySubmitted ? { alreadySubmitted: true } : {})
+  };
+}
+
+export function printDestination(env: PrintEmailEnv): string {
+  return env.PRINT_EMAIL_TO?.trim() || PRINT_DESTINATION_DEFAULT;
+}
+
+export async function sendPrintEmail(
+  env: PrintEmailEnv,
+  job: {
+    reference: string;
+    personName: string;
+    studentId: string;
+    category: PrintCategory;
+    pages: number;
+    rateCentavos: number;
+    totalCentavos: number;
+    fileName: string;
+    fileMime: string;
+    createdAt: string;
+  },
+  fileBytes: Uint8Array
+): Promise<{ ok: true; providerId: string } | { ok: false; error: string }> {
+  const destination = printDestination(env);
+  if (env.PRINT_EMAIL_MODE === "mock") {
+    if (env.PRINT_EMAIL_MOCK_FAIL === "1" || job.fileName.includes("__fail_email__")) {
+      return { ok: false, error: "Simulated email delivery failure. Please retry sending." };
+    }
+    return { ok: true, providerId: `mock-${crypto.randomUUID().slice(0, 12)}` };
+  }
+
+  const apiKey = env.RESEND_API_KEY?.trim();
+  const from = env.PRINT_EMAIL_FROM?.trim();
+  if (!apiKey || !from) {
+    return { ok: false, error: "Automatic email delivery is not configured yet. Please contact DoL staff." };
+  }
+
+  const categoryLabel = PRINT_CATEGORY_LABELS[job.category];
+  const subject = `[Printing ${job.reference}] ${job.personName} (${job.studentId}) — ${categoryLabel}, ${job.pages} ${job.pages === 1 ? "page" : "pages"}`;
+  const text = [
+    "HAU USC Department of Logistics — Printing Submission",
+    "",
+    `Transaction reference: ${job.reference}`,
+    `Submitted at: ${job.createdAt}`,
+    `Name: ${job.personName}`,
+    `Student ID: ${job.studentId}`,
+    `Printing type: ${categoryLabel}`,
+    `Pages: ${job.pages}`,
+    `Rate per page: ${formatPesos(job.rateCentavos)}`,
+    `Estimated total: ${formatPesos(job.totalCentavos)}`,
+    `Attachment: ${job.fileName}`
+  ].join("\n");
+
+  try {
+    const response = await fetch("https://api.resend.com/emails", {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${apiKey}`,
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify({
+        from,
+        to: [destination],
+        subject,
+        text,
+        attachments: [{ filename: job.fileName, content: toBase64(fileBytes), content_type: job.fileMime }]
+      })
+    });
+
+    if (!response.ok) {
+      const detail = await response.text().catch(() => "");
+      return { ok: false, error: `Email delivery failed (${response.status})${detail ? `: ${detail.slice(0, 160)}` : "."}` };
+    }
+    const data = await response.json().catch(() => null) as { id?: unknown } | null;
+    if (typeof data?.id !== "string" || !data.id.trim()) {
+      return { ok: false, error: "Email provider returned an unconfirmed response." };
+    }
+    return { ok: true, providerId: data.id };
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "Network error";
+    return { ok: false, error: `Could not reach the email delivery service (${message.slice(0, 120)}).` };
+  }
+}
+
+async function sweepExpiredTempFiles(db: D1Database, bucket: R2Bucket): Promise<void> {
+  try {
+    const now = new Date().toISOString();
+    const { results } = await db.prepare(
+      "SELECT id, temp_r2_key AS key FROM printing_jobs WHERE temp_r2_key IS NOT NULL AND temp_expires_at < ? LIMIT 20"
+    ).bind(now).all<{ id: string; key: string }>();
+    for (const row of results) {
+      await bucket.delete(row.key).catch(() => undefined);
+      await db.prepare("UPDATE printing_jobs SET temp_r2_key = NULL, temp_expires_at = NULL WHERE id = ? AND temp_r2_key = ?")
+        .bind(row.id, row.key).run();
+    }
+  } catch {
+    // Opportunistic sweep must never break the main request.
+  }
+}
+
+const JOB_SELECT = `SELECT id, reference, idempotency_key AS idempotencyKey, person_name AS personName, student_id AS studentId,
+  category, pages, rate_centavos AS rateCentavos, total_centavos AS totalCentavos, file_name AS fileName, file_mime AS fileMime,
+  file_size AS fileSize, file_sha256 AS fileSha256, temp_r2_key AS tempR2Key, temp_expires_at AS tempExpiresAt,
+  email_status AS emailStatus, email_provider_id AS emailProviderId, email_attempts AS emailAttempts,
+  email_last_error AS emailLastError, email_sent_at AS emailSentAt, fulfillment_status AS fulfillmentStatus, created_at AS createdAt
+  FROM printing_jobs`;
+
+export async function submitPrintJob(
+  db: D1Database,
+  bucket: R2Bucket,
+  env: PrintEmailEnv,
+  form: FormData
+): Promise<{ status: number; body: Record<string, unknown> }> {
+  const rawKey = form.get("idempotencyKey");
+  const idempotencyKey = typeof rawKey === "string" ? rawKey.trim() : "";
+  if (!IDEMPOTENCY_KEY.test(idempotencyKey)) {
+    throw new InputError(400, "Missing or invalid submission key. Please refresh and try again.");
+  }
+
+  const existing = await db.prepare(`${JOB_SELECT} WHERE idempotency_key = ?`).bind(idempotencyKey).first<JobRow>();
+  if (existing) {
+    if (existing.emailStatus === "SENT") {
+      return { status: 200, body: { ok: true, alreadySubmitted: true, job: toReceipt(existing, true) } };
+    }
+    if (existing.emailStatus === "PENDING") {
+      throw new InputError(409, "This printing submission is already being sent. Please wait a moment.");
+    }
+    // Existing FAILED job with the same idempotencyKey: retry using the uploaded file (or staged copy).
+    const fileEntry = form.get("file");
+    if (fileEntry instanceof File && fileEntry.size > 0) {
+      if (fileEntry.size > MAX_PRINT_FILE_BYTES) throw new InputError(400, "The file is too large. Keep uploads under 10 MB.");
+      const bytes = new Uint8Array(await fileEntry.arrayBuffer());
+      return deliverAndRecord(db, bucket, env, existing, bytes, "PRINT_EMAIL_RETRIED");
+    }
+    return retryStoredPrintJob(db, bucket, env, existing, "PUBLIC");
+  }
+
+  const personName = cleanText(form.get("personName"), "Full name", 120, true)!;
+  const studentIdRaw = cleanText(form.get("studentId"), "Student ID number", 30, true)!.toUpperCase();
+  if (!PRINT_STUDENT_ID_PATTERN.test(studentIdRaw)) {
+    throw new InputError(400, "Student ID number may use only letters, digits, and dashes (3 to 30 characters).");
+  }
+
+  const rawCategory = form.get("category");
+  if (!isPrintCategory(rawCategory)) {
+    throw new InputError(400, "Choose a printing option.");
+  }
+  const category = rawCategory;
+
+  const rawPages = form.get("pages");
+  const pages = Number(typeof rawPages === "string" ? rawPages.trim() : rawPages);
+  if (!Number.isInteger(pages) || pages < 1 || pages > MAX_PRINT_PAGES) {
+    throw new InputError(400, `Number of pages must be a whole number from 1 to ${MAX_PRINT_PAGES}.`);
+  }
+  const { rateCentavos, totalCentavos } = calculatePrintTotal(category, pages);
+
+  const fileValue = form.get("file");
+  if (!(fileValue instanceof File) || fileValue.size === 0) {
+    throw new InputError(400, "Attach the document or image you want to print.");
+  }
+  if (fileValue.size > MAX_PRINT_FILE_BYTES) {
+    throw new InputError(400, "The file is too large. Keep uploads under 10 MB.");
+  }
+  const fileName = sanitizeFileName(fileValue.name);
+  const fileBytes = new Uint8Array(await fileValue.arrayBuffer());
+  const fileMime = detectPrintFileType(fileBytes, fileName);
+  if (!fileMime || !ALLOWED_PRINT_MIMES.has(fileMime)) {
+    throw new InputError(400, "Use a valid .pdf, .docx, .pptx, .xlsx, .png, .jpg, or .webp file.");
+  }
+  const fileSha256 = await sha256Hex(fileBytes);
+
+  const id = `PRN-${crypto.randomUUID()}`;
+  const reference = makeReference(id);
+  const now = new Date().toISOString();
+
+  await db.batch([
+    db.prepare(`INSERT INTO printing_jobs(
+      id, reference, idempotency_key, person_name, student_id, category, pages, rate_centavos, total_centavos,
+      file_name, file_mime, file_size, file_sha256, email_status, email_attempts, fulfillment_status, created_at, updated_at
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'PENDING', 0, 'PENDING', ?, ?)`)
+      .bind(id, reference, idempotencyKey, personName, studentIdRaw, category, pages, rateCentavos, totalCentavos,
+        fileName, fileMime, fileBytes.byteLength, fileSha256, now, now),
+    audit(db, null, "PRINT_JOB_CREATED", "PRINTING", id, { reference, category, pages, totalCentavos }),
+    db.prepare(BUMP_REVISION)
+  ]);
+
+  const created: JobRow = {
+    id, reference, idempotencyKey, personName, studentId: studentIdRaw, category, pages,
+    rateCentavos, totalCentavos, fileName, fileMime, fileSize: fileBytes.byteLength, fileSha256,
+    tempR2Key: null, tempExpiresAt: null, emailStatus: "PENDING", emailProviderId: null,
+    emailAttempts: 0, emailLastError: null, emailSentAt: null, fulfillmentStatus: "PENDING", createdAt: now
+  };
+
+  await sweepExpiredTempFiles(db, bucket);
+  return deliverAndRecord(db, bucket, env, created, fileBytes, "PRINT_EMAIL_SENT");
+}
+
+async function deliverAndRecord(
+  db: D1Database,
+  bucket: R2Bucket,
+  env: PrintEmailEnv,
+  job: JobRow,
+  fileBytes: Uint8Array,
+  successAction: string
+): Promise<{ status: number; body: Record<string, unknown> }> {
+  const delivery = await sendPrintEmail(env, job, fileBytes);
+  const now = new Date().toISOString();
+
+  if (delivery.ok) {
+    if (job.tempR2Key) await bucket.delete(job.tempR2Key).catch(() => undefined);
+    await db.batch([
+      db.prepare(`UPDATE printing_jobs
+        SET email_status = 'SENT', email_provider_id = ?, email_attempts = email_attempts + 1,
+            email_last_error = NULL, email_sent_at = ?, temp_r2_key = NULL, temp_expires_at = NULL, updated_at = ?
+        WHERE id = ?`)
+        .bind(delivery.providerId, now, now, job.id),
+      audit(db, null, successAction, "PRINTING", job.id, { reference: job.reference, providerId: delivery.providerId }),
+      db.prepare(BUMP_REVISION)
+    ]);
+    const updated: JobRow = {
+      ...job,
+      emailStatus: "SENT",
+      emailProviderId: delivery.providerId,
+      emailAttempts: job.emailAttempts + 1,
+      emailLastError: null,
+      emailSentAt: now,
+      tempR2Key: null,
+      tempExpiresAt: null
+    };
+    return { status: 201, body: { ok: true, job: toReceipt(updated) } };
+  }
+
+  // Stage file temporarily ONLY when email delivery failed so retry can succeed without keeping permanent document copies.
+  const tempKey = job.tempR2Key ?? `${TEMP_PREFIX}${job.id}`;
+  const expiresAt = new Date(Date.now() + TEMP_TTL_MS).toISOString();
+  await bucket.put(tempKey, fileBytes, {
+    httpMetadata: { contentType: job.fileMime },
+    customMetadata: { reference: job.reference, expiresAt }
+  });
+  await db.batch([
+    db.prepare(`UPDATE printing_jobs
+      SET email_status = 'FAILED', email_attempts = email_attempts + 1, email_last_error = ?,
+          temp_r2_key = ?, temp_expires_at = ?, updated_at = ?
+      WHERE id = ?`)
+      .bind(delivery.error.slice(0, 300), tempKey, expiresAt, now, job.id),
+    audit(db, null, "PRINT_EMAIL_FAILED", "PRINTING", job.id, { reference: job.reference, error: delivery.error.slice(0, 160) }),
+    db.prepare(BUMP_REVISION)
+  ]);
+  const updated: JobRow = {
+    ...job,
+    emailStatus: "FAILED",
+    emailAttempts: job.emailAttempts + 1,
+    emailLastError: delivery.error,
+    tempR2Key: tempKey,
+    tempExpiresAt: expiresAt
+  };
+  return {
+    status: 502,
+    body: {
+      ok: false,
+      retryable: true,
+      error: delivery.error,
+      job: toReceipt(updated)
+    }
+  };
+}
+
+async function retryStoredPrintJob(
+  db: D1Database,
+  bucket: R2Bucket,
+  env: PrintEmailEnv,
+  job: JobRow,
+  actorId: string | null
+): Promise<{ status: number; body: Record<string, unknown> }> {
+  if (job.emailStatus === "SENT") {
+    return { status: 200, body: { ok: true, alreadySubmitted: true, job: toReceipt(job, true) } };
+  }
+  if (!job.tempR2Key) {
+    throw new InputError(410, "The temporary file for this failed submission has already expired. Please submit the file again.");
+  }
+  if (job.tempExpiresAt && job.tempExpiresAt < new Date().toISOString()) {
+    await bucket.delete(job.tempR2Key).catch(() => undefined);
+    await db.prepare("UPDATE printing_jobs SET temp_r2_key = NULL, temp_expires_at = NULL WHERE id = ?").bind(job.id).run();
+    throw new InputError(410, "The temporary file for this failed submission expired after 24 hours. Please submit the file again.");
+  }
+  const object = await bucket.get(job.tempR2Key);
+  if (!object) {
+    throw new InputError(410, "The temporary file is no longer available for retry. Please submit the file again.");
+  }
+  const bytes = new Uint8Array(await new Response(object.body).arrayBuffer());
+  const result = await deliverAndRecord(db, bucket, env, job, bytes, "PRINT_EMAIL_RETRIED");
+  if (actorId && actorId !== "PUBLIC") {
+    await audit(db, actorId, "PRINT_EMAIL_STAFF_RETRY", "PRINTING", job.id, { reference: job.reference, ok: result.body.ok === true }).run();
+  }
+  return result;
+}
+
+export async function retryPublicPrintEmail(
+  db: D1Database,
+  bucket: R2Bucket,
+  env: PrintEmailEnv,
+  body: unknown
+): Promise<{ status: number; body: Record<string, unknown> }> {
+  const data = body && typeof body === "object" ? body as Record<string, unknown> : {};
+  const reference = typeof data.reference === "string" ? data.reference.trim().toUpperCase() : "";
+  const idempotencyKey = typeof data.idempotencyKey === "string" ? data.idempotencyKey.trim() : "";
+  if (!PRINT_REFERENCE_PATTERN.test(reference) || !IDEMPOTENCY_KEY.test(idempotencyKey)) {
+    throw new InputError(400, "Invalid retry reference.");
+  }
+  const job = await db.prepare(`${JOB_SELECT} WHERE reference = ? AND idempotency_key = ?`).bind(reference, idempotencyKey).first<JobRow>();
+  if (!job) throw new InputError(404, "Printing submission not found.");
+  return retryStoredPrintJob(db, bucket, env, job, "PUBLIC");
+}
+
+export async function retryStaffPrintEmail(
+  db: D1Database,
+  bucket: R2Bucket,
+  env: PrintEmailEnv,
+  actor: Actor,
+  jobId: string
+): Promise<{ status: number; body: Record<string, unknown> }> {
+  if (!PRINT_JOB_ID.test(jobId)) throw new InputError(404, "Printing job not found.");
+  const job = await db.prepare(`${JOB_SELECT} WHERE id = ?`).bind(jobId).first<JobRow>();
+  if (!job) throw new InputError(404, "Printing job not found.");
+  return retryStoredPrintJob(db, bucket, env, job, actor.accountId);
+}
+
+export async function updatePrintFulfillment(
+  db: D1Database,
+  actor: Actor,
+  jobId: string,
+  body: unknown
+): Promise<{ id: string; fulfillmentStatus: PrintFulfillmentStatus; fulfilledAt: string | null }> {
+  if (!PRINT_JOB_ID.test(jobId)) throw new InputError(404, "Printing job not found.");
+  const data = body && typeof body === "object" ? body as Record<string, unknown> : {};
+  const nextStatus = data.status;
+  if (typeof nextStatus !== "string" || !(PRINT_FULFILLMENT_STATUSES as readonly string[]).includes(nextStatus)) {
+    throw new InputError(400, "Choose a valid fulfillment status.");
+  }
+  const status = nextStatus as PrintFulfillmentStatus;
+  const note = cleanText(data.note, "Note", 300, false);
+
+  const current = await db.prepare("SELECT id, reference, fulfillment_status AS fulfillmentStatus FROM printing_jobs WHERE id = ?")
+    .bind(jobId).first<{ id: string; reference: string; fulfillmentStatus: PrintFulfillmentStatus }>();
+  if (!current) throw new InputError(404, "Printing job not found.");
+
+  const now = new Date().toISOString();
+  const fulfilledAt = status === "COMPLETED" ? now : null;
+  const fulfilledBy = status === "COMPLETED" ? actor.accountId : null;
+
+  await db.batch([
+    db.prepare(`UPDATE printing_jobs
+      SET fulfillment_status = ?, fulfilled_at = COALESCE(?, fulfilled_at), fulfilled_by = COALESCE(?, fulfilled_by),
+          notes = COALESCE(?, notes), updated_at = ?
+      WHERE id = ?`).bind(status, fulfilledAt, fulfilledBy, note, now, jobId),
+    audit(db, actor.accountId, "PRINT_FULFILLMENT_UPDATED", "PRINTING", jobId, {
+      reference: current.reference,
+      from: current.fulfillmentStatus,
+      to: status,
+      ...(note ? { note } : {})
+    }),
+    db.prepare(BUMP_REVISION)
+  ]);
+
+  return { id: jobId, fulfillmentStatus: status, fulfilledAt };
+}
+
+async function jobPaymentSummary(db: D1Database, jobId: string) {
+  return db.prepare(`SELECT j.id, j.reference, j.total_centavos AS totalCentavos, j.fulfillment_status AS fulfillmentStatus,
+    COALESCE(SUM(p.amount_centavos), 0) AS paidCentavos
+    FROM printing_jobs j LEFT JOIN printing_payments p ON p.job_id = j.id
+    WHERE j.id = ? GROUP BY j.id`)
+    .bind(jobId)
+    .first<{ id: string; reference: string; totalCentavos: number; fulfillmentStatus: PrintFulfillmentStatus; paidCentavos: number }>();
+}
+
+export async function recordPrintPayment(
+  db: D1Database,
+  actor: Actor,
+  jobId: string,
+  body: unknown
+): Promise<{
+  paymentId: string;
+  jobId: string;
+  paidCentavos: number;
+  balanceCentavos: number;
+  paymentStatus: PrintPaymentStatus;
+  replayed?: boolean;
+}> {
+  if (!PRINT_JOB_ID.test(jobId)) throw new InputError(404, "Printing job not found.");
+  const data = body && typeof body === "object" ? body as Record<string, unknown> : {};
+  const idempotencyKey = typeof data.idempotencyKey === "string" ? data.idempotencyKey.trim() : "";
+  if (!IDEMPOTENCY_KEY.test(idempotencyKey)) throw new InputError(400, "Missing request key.");
+
+  const replayed = await db.prepare("SELECT id, job_id AS jobId FROM printing_payments WHERE idempotency_key = ?")
+    .bind(idempotencyKey).first<{ id: string; jobId: string }>();
+  if (replayed) {
+    if (replayed.jobId !== jobId) throw new InputError(409, "That payment key belongs to another printing job.");
+    const summary = (await jobPaymentSummary(db, jobId))!;
+    const balanceCentavos = Math.max(0, summary.totalCentavos - summary.paidCentavos);
+    return {
+      paymentId: replayed.id,
+      jobId,
+      paidCentavos: summary.paidCentavos,
+      balanceCentavos,
+      paymentStatus: derivePaymentStatus(summary.totalCentavos, summary.paidCentavos),
+      replayed: true
+    };
+  }
+
+  const amountCentavos = typeof data.amountCentavos === "number" ? data.amountCentavos : Number(data.amountCentavos);
+  if (!Number.isInteger(amountCentavos) || amountCentavos <= 0 || amountCentavos > 10_000_000) {
+    throw new InputError(400, "Payment amount must be greater than ₱0.");
+  }
+  const note = cleanText(data.note, "Payment note", 300, false);
+
+  const summary = await jobPaymentSummary(db, jobId);
+  if (!summary) throw new InputError(404, "Printing job not found.");
+  const remaining = summary.totalCentavos - summary.paidCentavos;
+  if (remaining <= 0) throw new InputError(409, "This printing job is already paid in full.");
+  if (amountCentavos > remaining) {
+    throw new InputError(400, `Payment exceeds the remaining balance of ${formatPesos(remaining)}.`);
+  }
+
+  const paymentId = `PRP-${crypto.randomUUID()}`;
+  const now = new Date().toISOString();
+
+  await db.batch([
+    db.prepare(`INSERT INTO printing_payments(id, job_id, entry_type, amount_centavos, idempotency_key, note, recorded_by, recorded_at)
+      SELECT ?1, j.id, 'PAYMENT', ?2, ?3, ?4, ?5, ?6
+      FROM printing_jobs j
+      WHERE j.id = ?1_JOB
+        AND (j.total_centavos - COALESCE((SELECT SUM(p.amount_centavos) FROM printing_payments p WHERE p.job_id = j.id), 0)) >= ?2`
+      .replace("?1_JOB", "?7"))
+      .bind(paymentId, amountCentavos, idempotencyKey, note, actor.accountId, now, jobId),
+    audit(db, actor.accountId, "PRINT_PAYMENT_RECORDED", "PRINTING", jobId, {
+      reference: summary.reference,
+      paymentId,
+      amountCentavos,
+      ...(note ? { note } : {})
+    }, true),
+    db.prepare(`${BUMP_REVISION} AND changes() > 0`)
+  ]);
+
+  const after = await jobPaymentSummary(db, jobId);
+  const inserted = await db.prepare("SELECT id FROM printing_payments WHERE id = ?").bind(paymentId).first<{ id: string }>();
+  if (!inserted || !after) {
+    throw new InputError(409, "Balance changed while saving payment. Refresh to see the latest balance.");
+  }
+
+  const balanceCentavos = Math.max(0, after.totalCentavos - after.paidCentavos);
+  return {
+    paymentId,
+    jobId,
+    paidCentavos: after.paidCentavos,
+    balanceCentavos,
+    paymentStatus: derivePaymentStatus(after.totalCentavos, after.paidCentavos)
+  };
+}
+
+export async function recordPrintCorrection(
+  db: D1Database,
+  actor: Actor,
+  jobId: string,
+  body: unknown
+): Promise<{
+  paymentId: string;
+  jobId: string;
+  paidCentavos: number;
+  balanceCentavos: number;
+  paymentStatus: PrintPaymentStatus;
+  replayed?: boolean;
+}> {
+  if (!PRINT_JOB_ID.test(jobId)) throw new InputError(404, "Printing job not found.");
+  const data = body && typeof body === "object" ? body as Record<string, unknown> : {};
+  const idempotencyKey = typeof data.idempotencyKey === "string" ? data.idempotencyKey.trim() : "";
+  if (!IDEMPOTENCY_KEY.test(idempotencyKey)) throw new InputError(400, "Missing request key.");
+
+  const replayed = await db.prepare("SELECT id, job_id AS jobId FROM printing_payments WHERE idempotency_key = ?")
+    .bind(idempotencyKey).first<{ id: string; jobId: string }>();
+  if (replayed) {
+    if (replayed.jobId !== jobId) throw new InputError(409, "That correction key belongs to another printing job.");
+    const summary = (await jobPaymentSummary(db, jobId))!;
+    const balanceCentavos = Math.max(0, summary.totalCentavos - summary.paidCentavos);
+    return {
+      paymentId: replayed.id,
+      jobId,
+      paidCentavos: summary.paidCentavos,
+      balanceCentavos,
+      paymentStatus: derivePaymentStatus(summary.totalCentavos, summary.paidCentavos),
+      replayed: true
+    };
+  }
+
+  const amountCentavos = typeof data.amountCentavos === "number" ? data.amountCentavos : Number(data.amountCentavos);
+  if (!Number.isInteger(amountCentavos) || amountCentavos === 0 || Math.abs(amountCentavos) > 10_000_000) {
+    throw new InputError(400, "Enter a non-zero correction amount.");
+  }
+  const note = cleanText(data.note, "Reason for correction", 300, true)!;
+
+  const summary = await jobPaymentSummary(db, jobId);
+  if (!summary) throw new InputError(404, "Printing job not found.");
+  const nextPaid = summary.paidCentavos + amountCentavos;
+  if (nextPaid < 0 || nextPaid > summary.totalCentavos) {
+    throw new InputError(400, `Correction would make collected amount ${formatPesos(nextPaid)}, outside ₱0 to ${formatPesos(summary.totalCentavos)}.`);
+  }
+
+  const paymentId = `PRP-${crypto.randomUUID()}`;
+  const now = new Date().toISOString();
+
+  await db.batch([
+    db.prepare(`INSERT INTO printing_payments(id, job_id, entry_type, amount_centavos, idempotency_key, note, recorded_by, recorded_at)
+      SELECT ?1, j.id, 'CORRECTION', ?2, ?3, ?4, ?5, ?6
+      FROM printing_jobs j
+      WHERE j.id = ?7
+        AND (COALESCE((SELECT SUM(p.amount_centavos) FROM printing_payments p WHERE p.job_id = j.id), 0) + ?2) BETWEEN 0 AND j.total_centavos`)
+      .bind(paymentId, amountCentavos, idempotencyKey, note, actor.accountId, now, jobId),
+    audit(db, actor.accountId, "PRINT_PAYMENT_CORRECTED", "PRINTING", jobId, {
+      reference: summary.reference,
+      paymentId,
+      amountCentavos,
+      note
+    }, true),
+    db.prepare(`${BUMP_REVISION} AND changes() > 0`)
+  ]);
+
+  const after = await jobPaymentSummary(db, jobId);
+  const inserted = await db.prepare("SELECT id FROM printing_payments WHERE id = ?").bind(paymentId).first<{ id: string }>();
+  if (!inserted || !after) {
+    throw new InputError(409, "Balance changed while saving correction. Refresh to see the latest balance.");
+  }
+
+  const balanceCentavos = Math.max(0, after.totalCentavos - after.paidCentavos);
+  return {
+    paymentId,
+    jobId,
+    paidCentavos: after.paidCentavos,
+    balanceCentavos,
+    paymentStatus: derivePaymentStatus(after.totalCentavos, after.paidCentavos)
+  };
+}
+
+export { PRINT_CATEGORIES };

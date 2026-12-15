@@ -21,7 +21,7 @@ describe("the import graph this file reads", () => {
   it("sees every page the router loads, and only those, as lazy imports of main.ts", () => {
     expect(ROUTES.length).toBeGreaterThanOrEqual(19);
     expect([...graph.get("src/main.ts")!.lazy].sort()).toEqual([...new Set(ROUTES.map((route) => route.module))].sort());
-    expect(PUBLIC).toEqual(["src/main.ts", "src/self-service-app.ts"]);
+    expect(PUBLIC.sort()).toEqual(["src/main.ts", "src/print-app.ts", "src/self-service-app.ts"]);
   });
 });
 
@@ -61,7 +61,7 @@ describe("the staff shell (V1.16 MA2)", () => {
 });
 
 /** The modules every environment may load: rules and data with no DOM, D1, R2, bindings or secrets (spec, M0 baseline). */
-const SHARED = ["ai-review-types", "catalog-draft", "catalog-policy", "catalogue-suggest", "directory-policy", "duplicates", "item-icons", "item-knowledge", "kit-policy", "location-tree", "relation-policy", "search"].map((name) => `src/${name}.ts`);
+const SHARED = ["ai-review-types", "catalog-draft", "catalog-policy", "catalogue-suggest", "directory-policy", "duplicates", "item-icons", "item-knowledge", "kit-policy", "location-tree", "printing-policy", "relation-policy", "search"].map((name) => `src/${name}.ts`);
 /** Everything `entry` can load, at once or on demand. */
 const everything = (entry: string) => {
   const seen = new Set<string>();

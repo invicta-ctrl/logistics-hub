@@ -26,12 +26,16 @@
     "src/accounts.ts",
     "src/self-service.ts",
     "src/item-media.ts",
+    "src/printing-policy.ts",
+    "src/printing.ts",
+    "src/operations.ts",
     "tests/item-media.test.ts",
     "tests/worker.test.ts",
     "tests/self-service.test.ts",
     "tests/access.test.ts",
     "tests/migration-sql.test.ts",
     "tests/d1-sqlite.ts",
-    "tests/v204-hardening.test.ts"
+    "tests/v204-hardening.test.ts",
+    "tests/printing-operations.test.ts"
   ]
 }

@@ -22,7 +22,7 @@ export type Session = {
   /** The Staff Directory entry linked to this sign-in, if an administrator linked one. */
   directory: { name: string; department: string; position: string | null } | null;
 };
-type Section = "home" | "items" | "stock" | "locations" | "kits" | "catalogue" | "loans" | "self-service" | "activity" | "attention" | "admin" | "account";
+type Section = "home" | "items" | "stock" | "locations" | "kits" | "catalogue" | "loans" | "self-service" | "activity" | "operations" | "attention" | "admin" | "account";
 
 
 /**
@@ -36,6 +36,7 @@ const SECTIONS: ReadonlyArray<{ id: Section; href: string; text: string; icon: I
   { id: "loans", href: "/staff/loans", text: "Loans", icon: "swap", group: "Circulation" },
   { id: "self-service", href: "/staff/self-service", text: "Self-Service", icon: "phone", group: "Circulation" },
   { id: "activity", href: "/staff/activity", text: "Activity", icon: "history", group: "Records" },
+  { id: "operations", href: "/staff/operations", text: "Operations & transactions", icon: "document", group: "Records" },
   { id: "admin", href: "/staff/admin", text: "Administration", icon: "shield", group: "Manage" }
 ];
 /**
@@ -345,7 +346,7 @@ export function shell(session: Session, section: Section, main: Html): void {
           })}
           <button class="app-nav__link app-nav__all" type="button" popovertarget="staff-menu" data-tip="All destinations">${icon("dots")}<span class="app-nav__text">All destinations</span></button>
           <button class="app-nav__link app-nav__find" type="button" data-find>${icon("search")}<span class="app-nav__text">Find</span></button>
-          <button class="app-nav__link app-nav__more ${["self-service", "activity", "admin", "account"].includes(here) ? "is-current" : ""}" type="button" popovertarget="staff-menu">${icon("dots")}<span class="app-nav__text">More</span></button>
+          <button class="app-nav__link app-nav__more ${["self-service", "activity", "operations", "admin", "account"].includes(here) ? "is-current" : ""}" type="button" popovertarget="staff-menu">${icon("dots")}<span class="app-nav__text">More</span></button>
         </nav>` : ""}
         <p class="app-bar__dept"><span aria-hidden="true">${MARK}</span><span class="app-bar__dept-text">Department of Logistics<small>HAU USC</small></span></p>
         <button class="account" type="button" popovertarget="staff-menu" data-tip="${session.displayName}">${avatar}<span class="account__name"><span class="visually-hidden">Account: </span>${session.displayName}<small>${accessLabel(sessionAccess(session))}</small></span></button>

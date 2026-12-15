@@ -161,7 +161,7 @@ function arms(admin: boolean): Arm[] {
       from: `audit_log a LEFT JOIN items i ON a.entity_type = 'ITEM' AND i.id = a.entity_id LEFT JOIN staff_accounts c ON c.id = a.actor_user_id
         LEFT JOIN loans l ON a.action = 'LOAN_CLOSED' AND l.id = ${AUDIT_LOAN} LEFT JOIN locations lo ON a.entity_type = 'LOCATION' AND lo.id = a.entity_id LEFT JOIN kits ki ON a.entity_type = 'KIT' AND ki.id = a.entity_id`,
       // Account, recovery and Staff Directory events are refused here, before any search or page limit, unless the reader is ADMIN or OWNER.
-      where: `a.action <> 'LOAN_CREATED' AND NOT (a.action = 'LOAN_CLOSED' AND COALESCE(${AUDIT_OUTCOME}, '') = 'RETURNED')${admin ? "" : " AND a.entity_type IN ('ITEM', 'LOCATION', 'CATALOGUE', 'AUDIT', 'KIT')"}`,
+      where: `a.action <> 'LOAN_CREATED' AND a.entity_type <> 'PRINTING' AND NOT (a.action = 'LOAN_CLOSED' AND COALESCE(${AUDIT_OUTCOME}, '') = 'RETURNED')${admin ? "" : " AND a.entity_type IN ('ITEM', 'LOCATION', 'CATALOGUE', 'AUDIT', 'KIT')"}`,
       cols: {
         ...base, sid: "'audit:' || a.id", k: utc("a.created_at"), itemId: "i.id", itemName: `COALESCE(i.name, lo.name, ki.name, CASE WHEN a.entity_type = 'LOCATION' THEN (SELECT json_extract(d.details_json, '$.path') FROM audit_log d
           WHERE d.entity_type = 'LOCATION' AND d.entity_id = a.entity_id AND d.action = 'LOCATION_DELETED' LIMIT 1) END)`, unit: "i.unit",

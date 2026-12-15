@@ -7,8 +7,8 @@ import { expect, test, type Page } from "@playwright/test";
  * CSS is judged by what the source wrote.
  */
 
-const PUBLIC = ["/", "/lending", "/self-service", "/self-service?do=get", "/self-service?do=return", "/self-service?do=activity", "/self-service?do=install", "/staff"];
-const STAFF = ["/staff/home", "/staff/items", "/staff/stock", "/staff/loans", "/staff/self-service", "/staff/activity", "/staff/attention",
+const PUBLIC = ["/", "/lending", "/print", "/self-service", "/self-service?do=get", "/self-service?do=return", "/self-service?do=activity", "/self-service?do=install", "/staff"];
+const STAFF = ["/staff/home", "/staff/items", "/staff/stock", "/staff/loans", "/staff/self-service", "/staff/activity", "/staff/operations", "/staff/attention",
   "/staff/catalogue", "/staff/kits", "/staff/locations", "/staff/account", "/staff/admin", "/staff/admin/self-service", "/staff/admin/catalog",
   "/staff/admin/staff", "/staff/admin/directory", "/staff/admin/accountability"];
 
@@ -51,8 +51,8 @@ function problems(seen: Seen[], data: ReadonlySet<string>) {
     // carry the same Attention entry titles as the queue's rows.
     if (/row-link|cell-id|account__name|live-status|attn-row__title|home-row__title|hint-row__says|cell-strong|visually-hidden|\[alt\]/.test(where) || /^(Updated|Saved|Last) /.test(text)) continue;
     for (const word of wording.match(/\b[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+\b/g) ?? []) found.push(`${where}: enum name ${word} in “${text}”`);
-    // A reference such as SS-ABCD-EFGH and a column of initials are not words.
-    for (const word of wording.replace(/\bSS-[A-Z0-9-]+\b/g, "").match(/\b[A-Z]{3,}\b/g) ?? []) if (!ACRONYMS.has(word)) found.push(`${where}: capitals ${word} in “${text}”`);
+    // A reference such as SS-ABCD-EFGH or PR-ABCD-EFGH and a column of initials are not words.
+    for (const word of wording.replace(/\b(?:SS|PR)-[A-Z0-9-]+\b/g, "").match(/\b[A-Z]{3,}\b/g) ?? []) if (!ACRONYMS.has(word)) found.push(`${where}: capitals ${word} in “${text}”`);
     if (/\bverified\b|\bverification\b|\bverify (the |your )?(student|id)/i.test(wording)) found.push(`${where}: “verified” wording in “${text}”`);
     // A short label whose every word starts with a capital letter: Title Case.
     for (const part of wording.split("·")) {
