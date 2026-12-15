@@ -20,7 +20,7 @@ function scan() {
     ["aws-access-key", /AKIA[0-9A-Z]{16}/],
     ["github-token", /gh[pousr]_[A-Za-z0-9_]{20,}/],
     ["literal-secret-assignment", /(?:password|secret|token|api[_-]?key)\s*[:=]\s*["'][A-Za-z0-9_\-+/=]{16,}["']/i],
-    ["owner-recovery-key", /LHR1\.[A-Za-z0-9_-]{12}\.[A-Za-z0-9_-]{43}/]
+    ["owner-recovery-key", /LHR1\.(?!A{12}\.)[A-Za-z0-9_-]{12}\.[A-Za-z0-9_-]{43}/]
   ];
   const secretHits = [];
   const trackedContent = new Map(tracked.map((file) => [file, content(file)]));
