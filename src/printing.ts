@@ -70,6 +70,13 @@ type JobRow = {
   fileMime: string;
   fileSize: number;
   fileSha256: string;
+  fileCount?: number;
+  filesJson?: string | null;
+  tempR2KeysJson?: string | null;
+  directoryPersonId?: string | null;
+  directoryAccountId?: string | null;
+  directoryDepartment?: string | null;
+  directorySource?: string | null;
   tempR2Key: string | null;
   tempExpiresAt: string | null;
   emailStatus: PrintEmailStatus;
@@ -191,6 +198,17 @@ export function printDestination(env: PrintEmailEnv): string {
   return env.PRINT_EMAIL_TO?.trim() || PRINT_DESTINATION_DEFAULT;
 }
 
+export interface PrintFileMeta {
+  name: string;
+  mime: string;
+  size: number;
+  sha256: string;
+}
+
+interface PrintFilePayload extends PrintFileMeta {
+  bytes: Uint8Array;
+}
+
 export async function sendPrintEmail(
   env: PrintEmailEnv,
   job: {
@@ -205,11 +223,14 @@ export async function sendPrintEmail(
     fileMime: string;
     createdAt: string;
   },
-  fileBytes: Uint8Array
+  attachments: PrintFilePayload[] | Uint8Array
 ): Promise<{ ok: true; providerId: string } | { ok: false; error: string }> {
+  const files: PrintFilePayload[] = attachments instanceof Uint8Array
+    ? [{ name: job.fileName, mime: job.fileMime, size: attachments.byteLength, sha256: "", bytes: attachments }]
+    : attachments;
   const destination = printDestination(env);
   if (env.PRINT_EMAIL_MODE === "mock") {
-    if (env.PRINT_EMAIL_MOCK_FAIL === "1" || job.fileName.includes("__fail_email__")) {
+    if (env.PRINT_EMAIL_MOCK_FAIL === "1" || files.some((f) => f.name.includes("__fail_email__"))) {
       return { ok: false, error: "Simulated email delivery failure. Please retry sending." };
     }
     return { ok: true, providerId: `mock-${crypto.randomUUID().slice(0, 12)}` };
@@ -250,7 +271,7 @@ export async function sendPrintEmail(
         to: [destination],
         subject,
         text,
-        attachments: [{ filename: job.fileName, content: toBase64(fileBytes), content_type: job.fileMime }]
+        attachments: files.map((f) => ({ filename: f.name, content: toBase64(f.bytes), content_type: f.mime }))
       })
     });
 
@@ -287,7 +308,10 @@ async function sweepExpiredTempFiles(db: D1Database, bucket: R2Bucket): Promise<
 
 const JOB_SELECT = `SELECT id, reference, idempotency_key AS idempotencyKey, person_name AS personName, student_id AS studentId,
   category, pages, rate_centavos AS rateCentavos, total_centavos AS totalCentavos, file_name AS fileName, file_mime AS fileMime,
-  file_size AS fileSize, file_sha256 AS fileSha256, temp_r2_key AS tempR2Key, temp_expires_at AS tempExpiresAt,
+  file_size AS fileSize, file_sha256 AS fileSha256, file_count AS fileCount, files_json AS filesJson,
+  temp_r2_keys_json AS tempR2KeysJson, directory_person_id AS directoryPersonId,
+  directory_account_id AS directoryAccountId, directory_department AS directoryDepartment,
+  directory_source AS directorySource, temp_r2_key AS tempR2Key, temp_expires_at AS tempExpiresAt,
   email_status AS emailStatus, email_provider_id AS emailProviderId, email_attempts AS emailAttempts,
   email_last_error AS emailLastError, email_sent_at AS emailSentAt, fulfillment_status AS fulfillmentStatus, created_at AS createdAt
   FROM printing_jobs`;
@@ -341,20 +365,57 @@ export async function submitPrintJob(
   }
   const { rateCentavos, totalCentavos } = calculatePrintTotal(category, pages);
 
-  const fileValue = form.get("file");
-  if (!(fileValue instanceof File) || fileValue.size === 0) {
-    throw new InputError(400, "Attach the document or image you want to print.");
+  const rawFiles = form.getAll("files").filter((v): v is File => v instanceof File && v.size > 0);
+  const fallbackFiles = rawFiles.length ? rawFiles : form.getAll("file").filter((v): v is File => v instanceof File && v.size > 0);
+  if (fallbackFiles.length === 0) {
+    throw new InputError(400, "Attach at least one document or image you want to print.");
   }
-  if (fileValue.size > MAX_PRINT_FILE_BYTES) {
-    throw new InputError(400, "The file is too large. Keep uploads under 10 MB.");
+  if (fallbackFiles.length > 10) {
+    throw new InputError(400, "Attach at most 10 files per printing submission.");
   }
-  const fileName = sanitizeFileName(fileValue.name);
-  const fileBytes = new Uint8Array(await fileValue.arrayBuffer());
-  const fileMime = detectPrintFileType(fileBytes, fileName);
-  if (!fileMime || !ALLOWED_PRINT_MIMES.has(fileMime)) {
-    throw new InputError(400, "Use a valid .pdf, .docx, .pptx, .xlsx, .png, .jpg, or .webp file.");
+  let totalFileSize = 0;
+  const filePayloads: PrintFilePayload[] = [];
+  for (const f of fallbackFiles) {
+    totalFileSize += f.size;
+    if (totalFileSize > MAX_PRINT_FILE_BYTES) {
+      throw new InputError(400, "The combined files are too large. Keep total uploads under 10 MB.");
+    }
+    const name = sanitizeFileName(f.name);
+    const bytes = new Uint8Array(await f.arrayBuffer());
+    const mime = detectPrintFileType(bytes, name);
+    if (!mime || !ALLOWED_PRINT_MIMES.has(mime)) {
+      throw new InputError(400, "Use valid .pdf, .docx, .pptx, .xlsx, .png, .jpg, or .webp files.");
+    }
+    const sha256 = await sha256Hex(bytes);
+    filePayloads.push({ name, mime, size: bytes.byteLength, sha256, bytes });
   }
-  const fileSha256 = await sha256Hex(fileBytes);
+  const primary = filePayloads[0]!;
+  const fileName = filePayloads.length === 1 ? primary.name : `${primary.name} (+${filePayloads.length - 1} more)`;
+  const fileMime = primary.mime;
+  const fileSha256 = primary.sha256;
+  const filesJson = JSON.stringify(filePayloads.map(({ name, mime, size, sha256 }) => ({ name, mime, size, sha256 })));
+
+  // Server-side directory lookup (never exposed publicly)
+  let directoryPersonId: string | null = null;
+  let directoryAccountId: string | null = null;
+  let directoryDepartment: string | null = null;
+  let directorySource: "STAFF_DIRECTORY" | "STUDENT_DIRECTORY" | "UNMATCHED" = "UNMATCHED";
+  const staffMatch = await db.prepare(
+    "SELECT id, account_id AS accountId, department FROM staff_directory WHERE UPPER(TRIM(student_id)) = ? AND active = 1 LIMIT 1"
+  ).bind(studentIdRaw).first<{ id: string; accountId: string | null; department: string | null }>();
+  if (staffMatch) {
+    directoryPersonId = staffMatch.id;
+    directoryAccountId = staffMatch.accountId;
+    directoryDepartment = staffMatch.department;
+    directorySource = "STAFF_DIRECTORY";
+  } else {
+    const studentMatch = await db.prepare(
+      "SELECT student_id AS studentId FROM student_directory WHERE UPPER(TRIM(student_id)) = ? AND active = 1 LIMIT 1"
+    ).bind(studentIdRaw).first<{ studentId: string }>();
+    if (studentMatch) {
+      directorySource = "STUDENT_DIRECTORY";
+    }
+  }
 
   const id = `PRN-${crypto.randomUUID()}`;
   const reference = makeReference(id);
@@ -363,23 +424,29 @@ export async function submitPrintJob(
   await db.batch([
     db.prepare(`INSERT INTO printing_jobs(
       id, reference, idempotency_key, person_name, student_id, category, pages, rate_centavos, total_centavos,
-      file_name, file_mime, file_size, file_sha256, email_status, email_attempts, fulfillment_status, created_at, updated_at
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'PENDING', 0, 'PENDING', ?, ?)`)
+      file_name, file_mime, file_size, file_sha256, file_count, files_json,
+      directory_person_id, directory_account_id, directory_department, directory_source,
+      email_status, email_attempts, fulfillment_status, created_at, updated_at
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'PENDING', 0, 'PENDING', ?, ?)`)
       .bind(id, reference, idempotencyKey, personName, studentIdRaw, category, pages, rateCentavos, totalCentavos,
-        fileName, fileMime, fileBytes.byteLength, fileSha256, now, now),
-    audit(db, null, "PRINT_JOB_CREATED", "PRINTING", id, { reference, category, pages, totalCentavos }),
+        fileName, fileMime, totalFileSize, fileSha256, filePayloads.length, filesJson,
+        directoryPersonId, directoryAccountId, directoryDepartment, directorySource,
+        now, now),
+    audit(db, null, "PRINT_JOB_CREATED", "PRINTING", id, { reference, category, pages, totalCentavos, fileCount: filePayloads.length }),
     db.prepare(BUMP_REVISION)
   ]);
 
   const created: JobRow = {
     id, reference, idempotencyKey, personName, studentId: studentIdRaw, category, pages,
-    rateCentavos, totalCentavos, fileName, fileMime, fileSize: fileBytes.byteLength, fileSha256,
+    rateCentavos, totalCentavos, fileName, fileMime, fileSize: totalFileSize, fileSha256,
+    fileCount: filePayloads.length, filesJson, tempR2KeysJson: null,
+    directoryPersonId, directoryAccountId, directoryDepartment, directorySource,
     tempR2Key: null, tempExpiresAt: null, emailStatus: "PENDING", emailProviderId: null,
     emailAttempts: 0, emailLastError: null, emailSentAt: null, fulfillmentStatus: "PENDING", createdAt: now
   };
 
   await sweepExpiredTempFiles(db, bucket);
-  return deliverAndRecord(db, bucket, env, created, fileBytes, "PRINT_EMAIL_SENT");
+  return deliverAndRecord(db, bucket, env, created, filePayloads, "PRINT_EMAIL_SENT");
 }
 
 async function deliverAndRecord(
@@ -387,18 +454,22 @@ async function deliverAndRecord(
   bucket: R2Bucket,
   env: PrintEmailEnv,
   job: JobRow,
-  fileBytes: Uint8Array,
+  attachments: PrintFilePayload[] | Uint8Array,
   successAction: string
 ): Promise<{ status: number; body: Record<string, unknown> }> {
-  const delivery = await sendPrintEmail(env, job, fileBytes);
+  const files: PrintFilePayload[] = attachments instanceof Uint8Array
+    ? [{ name: job.fileName, mime: job.fileMime, size: attachments.byteLength, sha256: job.fileSha256, bytes: attachments }]
+    : attachments;
+  const delivery = await sendPrintEmail(env, job, files);
   const now = new Date().toISOString();
 
   if (delivery.ok) {
-    if (job.tempR2Key) await bucket.delete(job.tempR2Key).catch(() => undefined);
+    const oldKeys = parseTempKeys(job);
+    for (const k of oldKeys) await bucket.delete(k).catch(() => undefined);
     await db.batch([
       db.prepare(`UPDATE printing_jobs
         SET email_status = 'SENT', email_provider_id = ?, email_attempts = email_attempts + 1,
-            email_last_error = NULL, email_sent_at = ?, temp_r2_key = NULL, temp_expires_at = NULL, updated_at = ?
+            email_last_error = NULL, email_sent_at = ?, temp_r2_key = NULL, temp_r2_keys_json = NULL, temp_expires_at = NULL, updated_at = ?
         WHERE id = ?`)
         .bind(delivery.providerId, now, now, job.id),
       audit(db, null, successAction, "PRINTING", job.id, { reference: job.reference, providerId: delivery.providerId }),
@@ -412,24 +483,32 @@ async function deliverAndRecord(
       emailLastError: null,
       emailSentAt: now,
       tempR2Key: null,
+      tempR2KeysJson: null,
       tempExpiresAt: null
     };
     return { status: 201, body: { ok: true, job: toReceipt(updated) } };
   }
 
-  // Stage file temporarily ONLY when email delivery failed so retry can succeed without keeping permanent document copies.
-  const tempKey = job.tempR2Key ?? `${TEMP_PREFIX}${job.id}`;
+  // Stage files temporarily ONLY when email delivery failed so retry can succeed without keeping permanent document copies.
+  const stagedKeys: string[] = [];
   const expiresAt = new Date(Date.now() + TEMP_TTL_MS).toISOString();
-  await bucket.put(tempKey, fileBytes, {
-    httpMetadata: { contentType: job.fileMime },
-    customMetadata: { reference: job.reference, expiresAt }
-  });
+  for (let i = 0; i < files.length; i++) {
+    const f = files[i]!;
+    const key = `${TEMP_PREFIX}${job.id}/${i}`;
+    await bucket.put(key, f.bytes, {
+      httpMetadata: { contentType: f.mime },
+      customMetadata: { reference: job.reference, expiresAt }
+    });
+    stagedKeys.push(key);
+  }
+  const tempKey = stagedKeys[0] ?? `${TEMP_PREFIX}${job.id}`;
+  const tempKeysJson = JSON.stringify(stagedKeys);
   await db.batch([
     db.prepare(`UPDATE printing_jobs
       SET email_status = 'FAILED', email_attempts = email_attempts + 1, email_last_error = ?,
-          temp_r2_key = ?, temp_expires_at = ?, updated_at = ?
+          temp_r2_key = ?, temp_r2_keys_json = ?, temp_expires_at = ?, updated_at = ?
       WHERE id = ?`)
-      .bind(delivery.error.slice(0, 300), tempKey, expiresAt, now, job.id),
+      .bind(delivery.error.slice(0, 300), tempKey, tempKeysJson, expiresAt, now, job.id),
     audit(db, null, "PRINT_EMAIL_FAILED", "PRINTING", job.id, { reference: job.reference, error: delivery.error.slice(0, 160) }),
     db.prepare(BUMP_REVISION)
   ]);
@@ -439,6 +518,7 @@ async function deliverAndRecord(
     emailAttempts: job.emailAttempts + 1,
     emailLastError: delivery.error,
     tempR2Key: tempKey,
+    tempR2KeysJson: tempKeysJson,
     tempExpiresAt: expiresAt
   };
   return {
@@ -452,15 +532,27 @@ async function deliverAndRecord(
   };
 }
 
+function parseTempKeys(job: { tempR2KeysJson?: string | null; tempR2Key?: string | null }): string[] {
+  if (job.tempR2KeysJson) {
+    try {
+      const parsed = JSON.parse(job.tempR2KeysJson) as string[];
+      if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+    } catch { /* fallback */ }
+  }
+  return job.tempR2Key ? [job.tempR2Key] : [];
+}
+
 export async function sweepExpiredPrintTempFiles(db: D1Database, bucket: R2Bucket): Promise<number> {
   const now = new Date().toISOString();
-  const expired = await db.prepare("SELECT id, temp_r2_key AS tempR2Key FROM printing_jobs WHERE temp_r2_key IS NOT NULL AND temp_expires_at < ? LIMIT 20")
-    .bind(now).all<{ id: string; tempR2Key: string }>();
+  const expired = await db.prepare("SELECT id, temp_r2_key AS tempR2Key, temp_r2_keys_json AS tempR2KeysJson FROM printing_jobs WHERE (temp_r2_key IS NOT NULL OR temp_r2_keys_json IS NOT NULL) AND temp_expires_at < ? LIMIT 20")
+    .bind(now).all<{ id: string; tempR2Key: string | null; tempR2KeysJson: string | null }>();
   let swept = 0;
   for (const row of expired.results) {
     try {
-      await bucket.delete(row.tempR2Key);
-      await db.prepare("UPDATE printing_jobs SET temp_r2_key = NULL, temp_expires_at = NULL WHERE id = ?").bind(row.id).run();
+      for (const key of parseTempKeys(row)) {
+        await bucket.delete(key);
+      }
+      await db.prepare("UPDATE printing_jobs SET temp_r2_key = NULL, temp_r2_keys_json = NULL, temp_expires_at = NULL WHERE id = ?").bind(row.id).run();
       swept += 1;
     } catch {
       // Retain DB reference if R2 delete fails so the next sweep can retry.

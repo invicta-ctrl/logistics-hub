@@ -182,7 +182,7 @@ describe("Printing system & unified operations tracking", () => {
     expect(firstData.retryable).toBe(true);
     expect(firstData.job.emailStatus).toBe("FAILED");
     // Temporary file staged in R2 only on failure
-    expect(evidenceObjects.has(`printing-tmp/${firstData.job.id}`)).toBe(true);
+    expect(evidenceObjects.has(`printing-tmp/${firstData.job.id}/0`)).toBe(true);
 
     // Public retry with matching reference and idempotencyKey succeeds and deletes temp R2 object
     const retry = await call("/api/public/printing/retry", {
@@ -468,5 +468,33 @@ describe("Printing system & unified operations tracking", () => {
       body: JSON.stringify({ aliases: ["Test Alias"], updatedAt: null })
     });
     expect([200, 404, 409]).toContain(res.status);
+  });
+
+  it("supports multi-file upload, automatic fileCount, directory linking, and totalFiles", async () => {
+    const staffCookie = await signIn("staff.dol", "correct horse battery");
+    sqlite.prepare("INSERT OR IGNORE INTO student_directory(student_id, full_name, active) VALUES ('20241234', 'Multi File Student', 1)").run();
+
+    const form = new FormData();
+    form.set("idempotencyKey", "multi-file-test-1");
+    form.set("personName", "Multi File Student");
+    form.set("studentId", "20241234");
+    form.set("category", "BW_XEROX");
+    form.set("pages", "4");
+    const pdfBytes = new Uint8Array([0x25, 0x50, 0x44, 0x46, 0x2d, 0x31, 0x2e, 0x34]);
+    form.append("files", new File([pdfBytes], "first.pdf", { type: "application/pdf" }));
+    form.append("files", new File([pdfBytes], "second.pdf", { type: "application/pdf" }));
+
+    const submitRes = await call("/api/public/printing/submit", { method: "POST", headers: { origin }, body: form });
+    expect([201, 502]).toContain(submitRes.status);
+
+    const opsRes = await call("/api/staff/operations?person=20241234", { headers: { cookie: staffCookie } });
+    expect(opsRes.status).toBe(200);
+    const ops = await opsRes.json() as {
+      summary: { totalFiles: number };
+      printingJobs: Array<{ fileCount: number; directorySource: string; files: Array<{ name: string }> }>;
+    };
+    expect(ops.summary.totalFiles).toBe(2);
+    expect(ops.printingJobs[0]).toMatchObject({ fileCount: 2 });
+    expect(ops.printingJobs[0]!.files).toHaveLength(2);
   });
 });
