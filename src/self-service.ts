@@ -307,6 +307,7 @@ async function failed(db: D1Database, bucket: R2Bucket, event: SelfServiceEvent,
  * send instead when the photo is unusable or the upload must be retried.
  */
 async function uploadPhoto(bucket: R2Bucket, event: SelfServiceEvent, photoPart: unknown, again: string, keyPrefix: string): Promise<{ key: string } | SyncResult> {
+  if (photoPart instanceof File && photoPart.size > SELF_SERVICE_LIMITS.photoBytes) return rejected(event.id, `The photo is too large. Take it again and ${again}.`);
   const photo = await readPhoto(photoPart).catch((error: unknown) => { if (error instanceof InputError) return error; throw error; });
   if (photo instanceof InputError) return rejected(event.id, `${photo.message} Take the photo again and ${again}.`);
   if (photo.bytes.length > SELF_SERVICE_LIMITS.photoBytes) return rejected(event.id, `The photo is too large. Take it again and ${again}.`);

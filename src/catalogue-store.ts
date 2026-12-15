@@ -183,12 +183,14 @@ async function put(store: StoreName, key: string, value: unknown): Promise<void>
   if (value === undefined) memory[store].delete(key); else memory[store].set(key, value);
   const db = await open();
   if (!db) return;
-  const transaction = db.transaction(store, "readwrite");
-  const done = settled(transaction);
-  if (value === undefined) transaction.objectStore(store).delete(key);
-  else if (store === "meta") transaction.objectStore(store).put(value, key);
-  else transaction.objectStore(store).put(value);
-  await done;
+  try {
+    const transaction = db.transaction(store, "readwrite");
+    const done = settled(transaction);
+    if (value === undefined) transaction.objectStore(store).delete(key);
+    else if (store === "meta") transaction.objectStore(store).put(value, key);
+    else transaction.objectStore(store).put(value);
+    await done;
+  } catch { kept = false; }
 }
 
 /** Every capture still held here, oldest first. */

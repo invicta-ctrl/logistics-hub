@@ -339,7 +339,7 @@ async function login(request: Request, env: Env, url: URL): Promise<Response> {
     env.DB.prepare("INSERT INTO staff_sessions (id, expires_at, account_id) VALUES (?, ?, ?)").bind(id, expiresAt, account.id),
     env.DB.prepare("UPDATE staff_accounts SET last_login_at = ? WHERE id = ?").bind(new Date().toISOString(), account.id)
   ]);
-  await clearThrottle(env.DB, userKey);
+  await clearThrottle(env.DB, clientKey(request, "login"), userKey);
   await sweepStale(env.DB);
   const secure = url.protocol === "https:";
   const response = json({ ok: true, mustChangePassword: account.mustChangePassword === 1 }, 200, { "set-cookie": cookie(token, SESSION_DURATION_MS / 1000, secure) });

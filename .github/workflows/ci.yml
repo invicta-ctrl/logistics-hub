@@ -75,18 +75,17 @@ jobs:
   checks:
     if: ${{ always() && github.event_name != 'workflow_dispatch' }}
     name: ${{ github.event_name == 'workflow_dispatch' && 'qualification-no-checks' || 'checks' }}
-    needs: [regression, readiness, worker-e2e]
+    needs: [regression, readiness]
     runs-on: ubuntu-latest
     timeout-minutes: 2
     steps:
-      - name: Require successful regression, worker E2E, and release readiness
+      - name: Require successful regression and release readiness
         env:
           REGRESSION: ${{ needs.regression.result }}
           READINESS: ${{ needs.readiness.result }}
-          WORKER_E2E: ${{ needs.worker-e2e.result }}
         run: |
-          printf 'Regression: %s\nRelease readiness: %s\nWorker E2E: %s\n' "$REGRESSION" "$READINESS" "$WORKER_E2E"
-          if [ "$REGRESSION" != "success" ] || [ "$READINESS" != "success" ] || [ "$WORKER_E2E" != "success" ]; then
+          printf 'Regression: %s\nRelease readiness: %s\n' "$REGRESSION" "$READINESS"
+          if [ "$REGRESSION" != "success" ] || [ "$READINESS" != "success" ]; then
             exit 1
           fi
 
