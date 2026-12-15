@@ -28,6 +28,8 @@
     "src/item-media.ts",
     "src/printing-policy.ts",
     "src/printing.ts",
+    "src/api-contracts.ts",
+    "src/routes/admin.ts",
     "src/operations.ts",
     "tests/item-media.test.ts",
     "tests/worker.test.ts",

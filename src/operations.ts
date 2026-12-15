@@ -150,7 +150,7 @@ export async function operationsOverview(db: D1Database, params: URLSearchParams
   }>();
 
   const mappedJobs: PrintingJobItem[] = rawJobs.results.map((row) => {
-    const balanceCentavos = Math.max(0, row.totalCentavos - row.paidCentavos);
+    const balanceCentavos = row.fulfillmentStatus === "CANCELLED" ? 0 : Math.max(0, row.totalCentavos - row.paidCentavos);
     const paymentStatus = derivePaymentStatus(row.totalCentavos, row.paidCentavos);
     return {
       ...row,
@@ -269,32 +269,45 @@ export async function operationsOverview(db: D1Database, params: URLSearchParams
     })()
   ]);
 
-  const printingSummary = printingJobs.reduce((acc, job) => {
-    const effectiveTotal = job.fulfillmentStatus === "CANCELLED" ? 0 : job.totalCentavos;
-    const effectiveBalance = job.fulfillmentStatus === "CANCELLED" ? 0 : job.balanceCentavos;
-    acc.totalTransactions += 1;
-    acc.totalPages += job.pages;
-    acc.totalChargedCentavos += effectiveTotal;
-    acc.totalPaidCentavos += job.paidCentavos;
-    acc.outstandingCentavos += effectiveBalance;
-    if (job.emailStatus === "SENT") acc.sentCount += 1;
-    else if (job.emailStatus === "FAILED") acc.failedEmailCount += 1;
-    if (job.paymentStatus === "UNPAID") acc.unpaidCount += 1;
-    else if (job.paymentStatus === "PARTIALLY_PAID") acc.partialCount += 1;
-    else acc.paidCount += 1;
-    return acc;
-  }, {
-    totalTransactions: 0,
-    totalPages: 0,
-    totalChargedCentavos: 0,
-    totalPaidCentavos: 0,
-    outstandingCentavos: 0,
-    sentCount: 0,
-    failedEmailCount: 0,
-    unpaidCount: 0,
-    partialCount: 0,
-    paidCount: 0
-  });
+  const summaryWhere = [...printWhere];
+  const summaryArgs = [...printArgs];
+  if (filters.paymentStatus === "UNPAID") {
+    summaryWhere.push("COALESCE((SELECT SUM(p.amount_centavos) FROM printing_payments p WHERE p.job_id = j.id), 0) <= 0");
+  } else if (filters.paymentStatus === "PARTIALLY_PAID") {
+    summaryWhere.push("COALESCE((SELECT SUM(p.amount_centavos) FROM printing_payments p WHERE p.job_id = j.id), 0) > 0 AND COALESCE((SELECT SUM(p.amount_centavos) FROM printing_payments p WHERE p.job_id = j.id), 0) < j.total_centavos");
+  } else if (filters.paymentStatus === "PAID") {
+    summaryWhere.push("COALESCE((SELECT SUM(p.amount_centavos) FROM printing_payments p WHERE p.job_id = j.id), 0) >= j.total_centavos");
+  }
+  const summaryRow = await db.prepare(`SELECT
+      COUNT(*) AS totalTransactions,
+      COALESCE(SUM(j.pages), 0) AS totalPages,
+      COALESCE(SUM(CASE WHEN j.fulfillment_status = 'CANCELLED' THEN 0 ELSE j.total_centavos END), 0) AS totalChargedCentavos,
+      COALESCE(SUM(COALESCE((SELECT SUM(p.amount_centavos) FROM printing_payments p WHERE p.job_id = j.id), 0)), 0) AS totalPaidCentavos,
+      COALESCE(SUM(CASE WHEN j.fulfillment_status = 'CANCELLED' THEN 0 ELSE MAX(0, j.total_centavos - COALESCE((SELECT SUM(p.amount_centavos) FROM printing_payments p WHERE p.job_id = j.id), 0)) END), 0) AS outstandingCentavos,
+      COALESCE(SUM(CASE WHEN j.email_status = 'SENT' THEN 1 ELSE 0 END), 0) AS sentCount,
+      COALESCE(SUM(CASE WHEN j.email_status = 'FAILED' THEN 1 ELSE 0 END), 0) AS failedEmailCount,
+      COALESCE(SUM(CASE WHEN COALESCE((SELECT SUM(p.amount_centavos) FROM printing_payments p WHERE p.job_id = j.id), 0) <= 0 THEN 1 ELSE 0 END), 0) AS unpaidCount,
+      COALESCE(SUM(CASE WHEN COALESCE((SELECT SUM(p.amount_centavos) FROM printing_payments p WHERE p.job_id = j.id), 0) > 0 AND COALESCE((SELECT SUM(p.amount_centavos) FROM printing_payments p WHERE p.job_id = j.id), 0) < j.total_centavos THEN 1 ELSE 0 END), 0) AS partialCount,
+      COALESCE(SUM(CASE WHEN COALESCE((SELECT SUM(p.amount_centavos) FROM printing_payments p WHERE p.job_id = j.id), 0) >= j.total_centavos THEN 1 ELSE 0 END), 0) AS paidCount
+    FROM printing_jobs j
+    ${summaryWhere.length ? `WHERE ${summaryWhere.join(" AND ")}` : ""}`).bind(...summaryArgs).first<{
+      totalTransactions: number; totalPages: number; totalChargedCentavos: number;
+      totalPaidCentavos: number; outstandingCentavos: number; sentCount: number;
+      failedEmailCount: number; unpaidCount: number; partialCount: number; paidCount: number;
+    }>();
+
+  const printingSummary = {
+    totalTransactions: summaryRow?.totalTransactions ?? 0,
+    totalPages: summaryRow?.totalPages ?? 0,
+    totalChargedCentavos: summaryRow?.totalChargedCentavos ?? 0,
+    totalPaidCentavos: summaryRow?.totalPaidCentavos ?? 0,
+    outstandingCentavos: summaryRow?.outstandingCentavos ?? 0,
+    sentCount: summaryRow?.sentCount ?? 0,
+    failedEmailCount: summaryRow?.failedEmailCount ?? 0,
+    unpaidCount: summaryRow?.unpaidCount ?? 0,
+    partialCount: summaryRow?.partialCount ?? 0,
+    paidCount: summaryRow?.paidCount ?? 0
+  };
 
   // Recent unified transactions across canonical modules.
   const recent: RecentOperation[] = [];
@@ -413,6 +426,7 @@ export async function operationsOverview(db: D1Database, params: URLSearchParams
       pendingSelfService: ssStats?.pendingSelfService ?? 0
     },
     printingJobs,
+    printingJobsTruncated: rawJobs.results.length >= 200,
     balances,
     recent: recent.slice(0, 50)
   };

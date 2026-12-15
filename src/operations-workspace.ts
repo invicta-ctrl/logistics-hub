@@ -351,7 +351,8 @@ export async function operationsWorkspace(): Promise<void> {
           </section>
 
           <section class="op-sheet-section" aria-labelledby="sheet-payment-title">
-            <h3 id="sheet-payment-title">Record payment</h3>
+            <h3 id="sheet-payment-title">Cash payment (cash only)</h3>
+            <p class="op-note">Printing payments are cash only at the Logistics Hub office.</p>
             ${job.balanceCentavos > 0 ? html`
               <form class="op-sheet-form" id="sheet-payment-form">
                 <div class="op-sheet-form__row">
@@ -416,9 +417,9 @@ export async function operationsWorkspace(): Promise<void> {
             method: "PATCH",
             body: JSON.stringify({ status: form.get("status"), note: form.get("note") || null })
           });
-          toast("Fulfillment status saved.", "ok");
           await refresh();
           await openJobSheet(jobId);
+          toast("Fulfillment status saved.", "ok");
         } catch (error) {
           toast(failure(error), "error");
         }

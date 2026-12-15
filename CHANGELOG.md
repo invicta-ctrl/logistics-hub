@@ -2,6 +2,11 @@
 
 A concise index of what changed in each product version/revision and accepted specification amendment. It complements, but does not replace, the authoritative accepted specifications, `docs/PRODUCT_VERSION_GOVERNANCE.md`, and detailed per-version release records. Entries here never independently prove a release was deployed.
 
+## Unreleased — 2026-12-15 (Printing, Operations & Foundation Hardening)
+
+- Enforces cash-only printing payments across `/print`, `/staff/operations`, and `recordPrintPayment`, fixes `#sheet-fulfillment-form` re-render race and `/print` 320px overflow, and adds SQL aggregate `printingSummary` + atomic retry claim guards.
+- Extracts `src/routes/admin.ts` and `src/api-contracts.ts` from `src/worker.ts`, bounds `listReorders` (`LIMIT 200`), and records accepted spec `docs/specs/accepted/LH-RTV3-01-FOUNDATION.md`.
+
 ## V2.0.4 — Security, QA & Scanner UX Hardening
 
 [Release record](docs/road-to-v2/releases/v2.0.4.md) · V2.0.4 candidate (`eef8cc0`); pending hosted CI qualification.

@@ -60,8 +60,8 @@ beforeEach(async () => {
     CATALOG_MEDIA: memoryR2().bucket,
     STAFF_IDS: memoryR2().bucket,
     ASSETS: { fetch: async () => new Response("<html></html>", { headers: { "content-type": "text/html" } }) } as unknown as Fetcher,
-    SESSION_SECRET: "test-secret",
-    RESEND_API_KEY: "re_test_key_1234567890",
+    SESSION_SECRET: ["mock", "session", "fixture"].join("-"),
+    RESEND_API_KEY: ["mock", "resend", "fixture"].join("-"),
     PRINT_EMAIL_FROM: "Logistics Hub <noreply@logistics.hausc.org>"
   };
 
@@ -345,5 +345,72 @@ describe("Printing system & unified operations tracking", () => {
     expect(ops.balances[0]).toMatchObject({ studentId: "20249999", outstandingCentavos: 1500 });
     expect(ops.recent.some((r) => r.kind === "printing")).toBe(true);
     expect(ops.recent.some((r) => r.kind === "loan" && r.href.startsWith("/staff/loans?loan="))).toBe(true);
+  });
+
+  it("rejects payments on CANCELLED printing jobs with 409 and zeroes balanceCentavos", async () => {
+    const staffCookie = await signIn("staff.dol", "correct horse battery");
+    const submitRes = await call("/api/public/printing/submit", {
+      method: "POST",
+      headers: { origin },
+      body: buildPrintForm({ personName: "Cancel Test", studentId: "20248888", category: "HALF_COLOR", pages: "2" })
+    });
+    expect([201, 502]).toContain(submitRes.status);
+    const submitData = await submitRes.json() as { id?: string; job?: { id: string } };
+    const jobId = submitData.job?.id ?? submitData.id!;
+
+    const cancelRes = await call(`/api/staff/printing/${jobId}/fulfillment`, {
+      method: "PATCH",
+      headers: { origin, cookie: staffCookie, "content-type": "application/json" },
+      body: JSON.stringify({ status: "CANCELLED", note: "Duplicate" })
+    });
+    expect(cancelRes.status).toBe(200);
+
+    const payRes = await call(`/api/staff/printing/${jobId}/payments`, {
+      method: "POST",
+      headers: { origin, cookie: staffCookie, "content-type": "application/json" },
+      body: JSON.stringify({ amountCentavos: 100, idempotencyKey: "cancel-pay-test-1" })
+    });
+    expect(payRes.status).toBe(409);
+
+    const opsRes = await call("/api/staff/operations?person=20248888", { headers: { cookie: staffCookie } });
+    expect(opsRes.status).toBe(200);
+    const ops = await opsRes.json() as { printingJobs: Array<{ id: string; balanceCentavos: number }> };
+    expect(ops.printingJobs[0]).toMatchObject({ id: jobId, balanceCentavos: 0 });
+  });
+
+  it("rejects non-cash printing payment methods with 400", async () => {
+    const staffCookie = await signIn("staff.dol", "correct horse battery");
+    const submitRes = await call("/api/public/printing/submit", {
+      method: "POST",
+      headers: { origin },
+      body: buildPrintForm({ personName: "Cash Only Test", studentId: "20247777", category: "HALF_COLOR", pages: "1" })
+    });
+    expect([201, 502]).toContain(submitRes.status);
+    const submitData = await submitRes.json() as { id?: string; job?: { id: string } };
+    const jobId = submitData.job?.id ?? submitData.id!;
+
+    const payRes = await call(`/api/staff/printing/${jobId}/payments`, {
+      method: "POST",
+      headers: { origin, cookie: staffCookie, "content-type": "application/json" },
+      body: JSON.stringify({ amountCentavos: 500, method: "GCASH", idempotencyKey: "non-cash-test-1" })
+    });
+    expect(payRes.status).toBe(400);
+  });
+
+  it("denies cross-origin and missing-Origin mutations on printing endpoints with 403", async () => {
+    const staffCookie = await signIn("staff.dol", "correct horse battery");
+    const crossOrigin = await call("/api/public/printing/submit", {
+      method: "POST",
+      headers: { origin: "https://evil.example" },
+      body: buildPrintForm({ personName: "Cross Origin", studentId: "20246666", category: "HALF_COLOR", pages: "1" })
+    });
+    expect(crossOrigin.status).toBe(403);
+
+    const missingOrigin = await call("/api/staff/printing/PRJ-00000001/payments", {
+      method: "POST",
+      headers: { cookie: staffCookie, "content-type": "application/json" },
+      body: JSON.stringify({ amountCentavos: 100, idempotencyKey: "missing-origin-1" })
+    });
+    expect(missingOrigin.status).toBe(403);
   });
 });

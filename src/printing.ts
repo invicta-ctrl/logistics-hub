@@ -242,7 +242,8 @@ export async function sendPrintEmail(
       method: "POST",
       headers: {
         Authorization: `Bearer ${apiKey}`,
-        "Content-Type": "application/json"
+        "Content-Type": "application/json",
+        "Idempotency-Key": `print-email-${job.reference}`
       },
       body: JSON.stringify({
         from,
@@ -464,10 +465,24 @@ async function retryStoredPrintJob(
   if (!job.tempR2Key) {
     throw new InputError(410, "The temporary file for this failed submission has already expired. Please submit the file again.");
   }
-  if (job.tempExpiresAt && job.tempExpiresAt < new Date().toISOString()) {
+  const now = new Date().toISOString();
+  // Opportunistic sweep of expired temporary files
+  const expired = await db.prepare("SELECT id, temp_r2_key AS tempR2Key FROM printing_jobs WHERE temp_r2_key IS NOT NULL AND temp_expires_at < ? LIMIT 20")
+    .bind(now).all<{ id: string; tempR2Key: string }>();
+  for (const row of expired.results) {
+    await bucket.delete(row.tempR2Key).catch(() => undefined);
+    await db.prepare("UPDATE printing_jobs SET temp_r2_key = NULL, temp_expires_at = NULL WHERE id = ?").bind(row.id).run();
+  }
+
+  if (job.tempExpiresAt && job.tempExpiresAt < now) {
     await bucket.delete(job.tempR2Key).catch(() => undefined);
     await db.prepare("UPDATE printing_jobs SET temp_r2_key = NULL, temp_expires_at = NULL WHERE id = ?").bind(job.id).run();
     throw new InputError(410, "The temporary file for this failed submission expired after 24 hours. Please submit the file again.");
+  }
+  const claim = await db.prepare("UPDATE printing_jobs SET email_status = 'PENDING' WHERE id = ? AND email_status = 'FAILED'")
+    .bind(job.id).run();
+  if ((claim.meta?.changes ?? 0) === 0) {
+    return { status: 409, body: { ok: false, error: "Email delivery is already in progress or completed." } };
   }
   const object = await bucket.get(job.tempR2Key);
   if (!object) {
@@ -519,6 +534,12 @@ export async function updatePrintFulfillment(
 ): Promise<{ id: string; fulfillmentStatus: PrintFulfillmentStatus; fulfilledAt: string | null }> {
   if (!PRINT_JOB_ID.test(jobId)) throw new InputError(404, "Printing job not found.");
   const data = body && typeof body === "object" ? body as Record<string, unknown> : {};
+  if (data.method !== undefined && data.method !== null) {
+    const method = typeof data.method === "string" ? data.method.trim().toUpperCase() : "";
+    if (method !== "CASH") {
+      throw new InputError(400, "Printing payments are cash only.");
+    }
+  }
   const nextStatus = data.status;
   if (typeof nextStatus !== "string" || !(PRINT_FULFILLMENT_STATUSES as readonly string[]).includes(nextStatus)) {
     throw new InputError(400, "Choose a valid fulfillment status.");
@@ -575,6 +596,12 @@ export async function recordPrintPayment(
 }> {
   if (!PRINT_JOB_ID.test(jobId)) throw new InputError(404, "Printing job not found.");
   const data = body && typeof body === "object" ? body as Record<string, unknown> : {};
+  if (data.method !== undefined && data.method !== null) {
+    const method = typeof data.method === "string" ? data.method.trim().toUpperCase() : "";
+    if (method !== "CASH") {
+      throw new InputError(400, "Printing payments are cash only.");
+    }
+  }
   const idempotencyKey = typeof data.idempotencyKey === "string" ? data.idempotencyKey.trim() : "";
   if (!IDEMPOTENCY_KEY.test(idempotencyKey)) throw new InputError(400, "Missing request key.");
 
@@ -602,6 +629,11 @@ export async function recordPrintPayment(
 
   const summary = await jobPaymentSummary(db, jobId);
   if (!summary) throw new InputError(404, "Printing job not found.");
+  const jobStatus = await db.prepare("SELECT fulfillment_status AS fulfillmentStatus FROM printing_jobs WHERE id = ?")
+    .bind(jobId).first<{ fulfillmentStatus: string }>();
+  if (jobStatus?.fulfillmentStatus === "CANCELLED") {
+    throw new InputError(409, "Cannot record payment on a cancelled printing job.");
+  }
   const remaining = summary.totalCentavos - summary.paidCentavos;
   if (remaining <= 0) throw new InputError(409, "This printing job is already paid in full.");
   if (amountCentavos > remaining) {
@@ -659,6 +691,12 @@ export async function recordPrintCorrection(
 }> {
   if (!PRINT_JOB_ID.test(jobId)) throw new InputError(404, "Printing job not found.");
   const data = body && typeof body === "object" ? body as Record<string, unknown> : {};
+  if (data.method !== undefined && data.method !== null) {
+    const method = typeof data.method === "string" ? data.method.trim().toUpperCase() : "";
+    if (method !== "CASH") {
+      throw new InputError(400, "Printing payments are cash only.");
+    }
+  }
   const idempotencyKey = typeof data.idempotencyKey === "string" ? data.idempotencyKey.trim() : "";
   if (!IDEMPOTENCY_KEY.test(idempotencyKey)) throw new InputError(400, "Missing request key.");
 

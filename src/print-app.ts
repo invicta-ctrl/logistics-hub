@@ -110,6 +110,7 @@ export function printingPage(): void {
         <div class="print-summary__item"><dt>Rate per page</dt><dd>${rateText}</dd></div>
         <div class="print-summary__item"><dt>Pages</dt><dd>${pages !== null ? pages : "—"}</dd></div>
         <div class="print-summary__item"><dt>Estimated total</dt><dd>${totalText}</dd></div>
+        <div class="print-summary__item"><dt>Payment</dt><dd>Cash only at the Logistics Hub office</dd></div>
         <div class="print-summary__item"><dt>Attached file</dt><dd>${selectedFile ? `${selectedFile.name} (${formatFileSize(selectedFile.size)})` : "None selected yet"}</dd></div>
       </dl>
     </section>`;
@@ -306,6 +307,7 @@ export function printingPage(): void {
           <div class="print-summary__item"><dt>Printing type</dt><dd>${r.categoryLabel}</dd></div>
           <div class="print-summary__item"><dt>Pages</dt><dd>${r.pages}</dd></div>
           <div class="print-summary__item"><dt>Total charge</dt><dd>${formatPesos(r.totalCentavos)}</dd></div>
+          <div class="print-summary__item"><dt>Payment</dt><dd>Cash only at the Logistics Hub office</dd></div>
           <div class="print-summary__item"><dt>Attached file</dt><dd>${r.fileName}</dd></div>
         </dl>
         <div class="print-actions">

@@ -1,17 +1,17 @@
-import { offerReview, reviewProposals, decideKnowledge } from "./ai-review";
+import { handleAdminRoutes } from "./routes/admin";
+import { offerReview } from "./ai-review";
 import { EXPORT_ROWS, activityCsv, activityEtag, activityPage, activityProbe, activityTag, exportName, parseActivityQuery, readActivityEtag } from "./activity";
-import { type Account, accessOf, changeOwnPassword, clearThrottle, createAccount, hubAccess, isAdmin, listAccounts, recoverOwner, recoveryStatus, resetPassword, revokeAccountSessions, revokeRecoveryKey, rotateRecoveryKey, securityActivity, sweepStale, throttled, updateAccount, updateSelf } from "./accounts";
+import { type Account, accessOf, changeOwnPassword, clearThrottle, hubAccess, isAdmin, recoverOwner, recoveryStatus, revokeAccountSessions, revokeRecoveryKey, rotateRecoveryKey, sweepStale, throttled, updateSelf } from "./accounts";
 import { json, sizes } from "./http";
 import { classifyError, costLine, measuredD1, measuredR2, newRequestId, serverTiming, startCost } from "./measure";
-import { type AiRunner, MAX_PHOTO_BYTES, assistStatus, keepBoth, photoName, recheckCapturedPhoto, recheckWaiting, setAssist } from "./ambient-assist";
+import { type AiRunner, MAX_PHOTO_BYTES, keepBoth, photoName, recheckCapturedPhoto, recheckWaiting } from "./ambient-assist";
 import { attention, attentionSummary, reviewIdentity, reviewReturn, selfServiceToCheck } from "./attention";
 import { auditDetail, auditReview, auditState, finishAudit, itemFreshness, observe, resolveObservation, startAudit, updateAudit } from "./audits";
 import { bulkUpdate } from "./bulk";
-import { aliasItems, catalogCoverage } from "./catalog-admin";
 import { insights, resumable } from "./home";
 import { capture, capturedBy, catalogueSnapshot, catalogueState, finishSession, sessionDetail, setSessionPlace, startSession, unreviewed } from "./catalogue";
 import { updateItemVisual } from "./item-visuals";
-import { type ImagesRunner, acceptCutout, cleanupOn, cleanupStatus, cutoutPicture, hasCutout, makeCutout, removeCutout, setCleanup } from "./item-cutout";
+import { type ImagesRunner, acceptCutout, cleanupOn, cleanupStatus, cutoutPicture, hasCutout, makeCutout, removeCutout } from "./item-cutout";
 import { dropObjects, itemPhoto, photoDerivatives, publicThumb, putItemPhoto, removeItemPhoto } from "./item-media";
 import { linkItems, linksOf, unlinkItems } from "./item-relations";
 import { checkKit, createKit, createTemplate, kitDetail, kitList, kitsOfItem, recentlyCatalogued, templateDetail, updateKit, updateTemplate } from "./kits";
@@ -21,15 +21,13 @@ import { locationPicture, publicLocationPicture, putLocationPhoto, removeLocatio
 import { reportLocation, resolveReport } from "./location-reports";
 import { createLocation, deleteLocation, locationList, moveItems, updateLocation } from "./locations";
 import { openUnitAction } from "./open-units";
-import { InputError, audit, catalogRevision, createItem, historyCursor, itemDetail, itemHistory, parseItemInput, parseStockSettings, publicCatalog, recordMovement, setAliases, staffInventory, updateItem, mergeItem, requireCurrentItem } from "./inventory";
+import { InputError, audit, catalogRevision, createItem, historyCursor, itemDetail, itemHistory, parseItemInput, parseStockSettings, publicCatalog, recordMovement, staffInventory, updateItem, mergeItem, requireCurrentItem } from "./inventory";
 import { createSession, hashPassword, readCookie, verifyPassword, verifySession } from "./session";
 import { closeLoan, createLoan, loanPhoto, loanThumb, loansOverview, officeDay, saveLoanThumb } from "./loans";
-import { eraseOldDetails, retentionPreview } from "./retention";
-import { selfServiceState, setSelfService } from "./settings";
-import { systemStatus } from "./system-status";
-import { lookupStudentBorrower, studentDirectoryStatus, syncStudentDirectory } from "./student-directory";
-import { linkedPerson } from "./staff-directory";
+import { selfServiceState } from "./settings";
 import { staffDirectory } from "./staff-directory-routes";
+import { lookupStudentBorrower, syncStudentDirectory } from "./student-directory";
+import { linkedPerson } from "./staff-directory";
 import { openReorder, stockOverview, updateReorder } from "./stock";
 import { heldPhoto, networkOf, readBatch, resolveReview, reviewDecisions, selfServiceCatalog, selfServiceRecords, selfServiceReview, syncEvents } from "./self-service";
 import { operationsOverview, printingJobDetail } from "./operations";
@@ -125,8 +123,6 @@ const PRINT_OP_DETAIL_PATH = /^\/api\/staff\/operations\/printing\/(PRN-[0-9a-f-
 const PRINT_ACTION_PATH = /^\/api\/staff\/printing\/(PRN-[0-9a-f-]{36})\/(fulfillment|payments|corrections|retry-email)$/;
 /** One display, two small and two detail JPEGs, plus bounded form framing. */
 const MAX_PHOTO_BODY = 2_300_000;
-const ALIAS_PATH = /^\/api\/staff\/admin\/catalog\/aliases\/(ITM-[A-Za-z0-9-]{1,24})$/;
-const ACCOUNT_PATH = /^\/api\/staff\/admin\/accounts\/(ACC-[A-Za-z0-9-]{1,60})(\/password|\/sessions\/revoke)?$/;
 // Paths still usable while an account must replace a password someone else set.
 const PASSWORD_CHANGE_ALLOWED = new Set(["/api/staff/session", "/api/staff/me/password"]);
 /** What a sign-in without Logistics Hub access may still do: see and look after its own account. */
@@ -422,57 +418,7 @@ async function staffApi(request: Request, env: Env, url: URL, ctx?: ExecutionCon
   if (path === "/api/staff/me/recovery-key" && method === "DELETE") return json(await revokeRecoveryKey(env.DB, account));
 
   if (path.startsWith("/api/staff/admin/")) {
-    if (!isAdmin(account)) return json({ error: "Administration requires an administrator or owner account." }, 403);
-    if (path === "/api/staff/admin/accounts" && method === "GET") return json(await listAccounts(env.DB));
-    if (path === "/api/staff/admin/accounts" && method === "POST") return json(await createAccount(env.DB, account, await body()), 201);
-    if (path === "/api/staff/admin/activity" && method === "GET") return json(await securityActivity(env.DB));
-    if (path === "/api/staff/admin/self-service" && method === "PATCH") return json(await setSelfService(env.DB, account, await body()));
-    if (path === "/api/staff/admin/system" && method === "GET") {
-      const [system, assist, cleanup, studentDirectory] = await Promise.all([
-        systemStatus(env, url.origin),
-        assistStatus(env.DB, env.AI),
-        cleanupStatus(env.DB, env.IMAGES),
-        studentDirectoryStatus(env.DB, env)
-      ]);
-      return json({ ...system, assist, cleanup, studentDirectory }, 200, { "cache-control": "private, no-store" });
-    }
-    if (path === "/api/staff/admin/student-directory" && method === "GET") {
-      return json(await studentDirectoryStatus(env.DB, env), 200, { "cache-control": "private, no-store" });
-    }
-    if (path === "/api/staff/admin/student-directory/sync" && method === "POST") {
-      const input = await body() as { syncId?: unknown } | null;
-      const syncId = typeof input?.syncId === "string" && input.syncId.trim() ? input.syncId.trim().slice(0, 64) : undefined;
-      return json(await syncStudentDirectory(env.DB, account, { env, syncId }), 200, { "cache-control": "private, no-store" });
-    }
-    if (path === "/api/staff/admin/cleanup" && method === "PATCH") {
-      if (account.role !== "OWNER") return json({ error: "Picture cleanup is turned on or off by the owner." }, 403);
-      return json(await setCleanup(env.DB, account, await body()));
-    }
-    if (path === "/api/staff/admin/assist" && method === "PATCH") {
-      if (account.role !== "OWNER") return json({ error: "AI suggestions are turned on or off by the owner." }, 403);
-      return json(await setAssist(env.DB, account, await body()));
-    }
-    if (path === "/api/staff/admin/catalog/proposals" && method === "GET") return json(await reviewProposals(env.DB));
-    if (path === "/api/staff/admin/catalog/proposals" && method === "POST") return json(await decideKnowledge(env.DB, account, await body()));
-    if (path === "/api/staff/admin/catalog" && method === "GET") return json(await catalogCoverage(env.DB));
-    if (path === "/api/staff/admin/catalog/aliases" && method === "GET") return json(await aliasItems(env.DB, url.searchParams.get("q") ?? ""));
-    const names = ALIAS_PATH.exec(path);
-    if (names && method === "PATCH") {
-      const input = await body() as { aliases?: unknown; updatedAt?: unknown } | null;
-      return json(await setAliases(env.DB, account, names[1]!, input?.aliases, input?.updatedAt ?? null));
-    }
-    if (path === "/api/staff/admin/retention") {
-      if (account.role !== "OWNER") return json({ error: "Removing old personal details is for the owner." }, 403);
-      if (method === "GET") return json(await retentionPreview(env.DB));
-      if (method === "POST") return json(await eraseOldDetails(env.DB, env.EVIDENCE, account));
-      return json({ error: "Method not allowed." }, 405);
-    }
-    if (path.startsWith("/api/staff/admin/directory")) return staffDirectory(request, env, account, url);
-    const target = ACCOUNT_PATH.exec(path);
-    if (target && !target[2] && method === "PATCH") return json(await updateAccount(env.DB, account, target[1]!, await body()));
-    if (target?.[2] === "/password" && method === "POST") return json(await resetPassword(env.DB, account, target[1]!, await body()));
-    if (target?.[2] === "/sessions/revoke" && method === "POST") return json(await revokeAccountSessions(env.DB, account, target[1]!));
-    return json({ error: target ? "Method not allowed." : "Not found." }, target ? 405 : 404);
+    return handleAdminRoutes({ request, env, url, path, method, account, json, handleDirectory: () => staffDirectory(request, env, account, url) });
   }
 
   if (path === "/api/staff/student-directory/lookup" && method === "GET") {

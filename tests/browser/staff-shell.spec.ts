@@ -98,7 +98,7 @@ test.describe("the account menu", () => {
     const sections = menu.getByRole("list", { name: "More sections" });
     // Items' children under it, in the rail's order (V1.16.4 §4.2), then the other sections.
     await expect(sections.getByRole("list", { name: "Items" }).getByRole("link")).toHaveText(["All items", "Low & out of stock", "Stock & movements", "Pantry", "Locations", "Kits"]);
-    await expect(sections.getByRole("link")).toHaveText(["All items", "Low & out of stock", "Stock & movements", "Pantry", "Locations", "Kits", "Loans", "Self-Service", "Activity", "Administration"]);
+    await expect(sections.getByRole("link")).toHaveText(["All items", "Low & out of stock", "Stock & movements", "Pantry", "Locations", "Kits", "Loans", "Self-Service", "Activity", "Operations & transactions", "Administration"]);
     await page.keyboard.press("Escape");
     await expect(menu).toBeHidden();
     await expect(more).toHaveAttribute("aria-expanded", "false");

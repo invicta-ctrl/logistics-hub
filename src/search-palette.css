@@ -1,5 +1,5 @@
 /* Global search (V1.11): a centred panel on desktop, the whole screen on phones. Loaded with the palette, never at startup. */
-.palette { width: min(42rem, calc(100% - 2 * var(--gutter))); max-width: none; max-height: min(38rem, calc(100dvh - 6rem)); margin: max(4.5rem, 10dvh) auto auto; padding: 0; overflow: hidden; border: 1px solid var(--line); border-radius: var(--radius-xl); background: var(--surface); box-shadow: var(--shadow-lg); color: var(--text); }
+.palette { width: min(42rem, calc(100% - 2 * var(--gutter))); max-width: none; max-height: min(38rem, calc(100dvh - 6rem)); margin: max(4.5rem, 10dvh) auto auto; padding: 0; overflow: hidden; border: 0; border-radius: var(--radius-xl); background: var(--surface); box-shadow: var(--shadow-lg); color: var(--text); }
 .palette[open] { display: flex; flex-direction: column; }
 .palette::backdrop { background: var(--scrim); }
 

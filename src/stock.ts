@@ -35,7 +35,7 @@ async function listReorders(db: D1Database) {
   const { results } = await db.prepare(`SELECT r.id, r.item_id AS itemId, i.name AS itemName, i.unit, r.status, r.desired_quantity AS desiredQuantity,
       r.note, r.created_at AS createdAt, r.updated_at AS updatedAt, r.closed_at AS closedAt, a.display_name AS updatedBy
     FROM reorders r JOIN items i ON i.id = r.item_id LEFT JOIN staff_accounts a ON a.id = r.updated_by
-    WHERE r.status IN (${OPEN}) OR r.closed_at >= ? ORDER BY r.status IN (${OPEN}) DESC, r.updated_at DESC`).bind(since).all();
+    WHERE r.status IN (${OPEN}) OR r.closed_at >= ? ORDER BY r.status IN (${OPEN}) DESC, r.updated_at DESC LIMIT 200`).bind(since).all();
   return results;
 }
 
