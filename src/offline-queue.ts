@@ -71,12 +71,27 @@ const waiting = (event: LocalEvent) => event.state === "pending";
  * most four photos. The order is never skipped, so a return always follows its borrow; when the
  * first one is backing off, the rest wait with it unless the person pressed "Sync now".
  */
+export const POISON_ATTEMPTS = 5;
+export const isPoisoned = (event: LocalEvent): boolean => event.state === "pending" && event.attempts >= POISON_ATTEMPTS;
+
+export function exportQuarantinedJson(events: LocalEvent[]): string {
+  return JSON.stringify(
+    events.filter(isPoisoned).map((e) => ({
+      id: e.id, seq: e.seq, type: e.type, itemId: e.itemId, itemName: e.itemName,
+      quantity: e.quantity, occurredAt: e.occurredAt, attempts: e.attempts,
+      message: e.message ?? null, wire: toWire(e)
+    })),
+    null,
+    2
+  );
+}
+
 export function nextBatch(events: LocalEvent[], now: number, force = false): LocalEvent[] {
   const allWaiting = events.filter(waiting);
-  const blocked = new Set(allWaiting.filter((e) => !force && e.attempts >= 5 && e.nextAttemptAt > now).map((e) => e.id));
-  const due = allWaiting.filter((e) => !(e.attempts >= 5 && !force && e.nextAttemptAt > now) && !(e.loanEventId && blocked.has(e.loanEventId)));
-  const poisoned = new Set(due.filter((e) => e.attempts >= 5).map((e) => e.id));
-  const deprioritized = (e: LocalEvent) => e.attempts >= 5 || Boolean(e.loanEventId && poisoned.has(e.loanEventId));
+  const blocked = new Set(allWaiting.filter((e) => !force && e.attempts >= POISON_ATTEMPTS && e.nextAttemptAt > now).map((e) => e.id));
+  const due = allWaiting.filter((e) => !(e.attempts >= POISON_ATTEMPTS && !force && e.nextAttemptAt > now) && !(e.loanEventId && blocked.has(e.loanEventId)));
+  const poisoned = new Set(due.filter((e) => e.attempts >= POISON_ATTEMPTS).map((e) => e.id));
+  const deprioritized = (e: LocalEvent) => e.attempts >= POISON_ATTEMPTS || Boolean(e.loanEventId && poisoned.has(e.loanEventId));
   const pending = due.sort((a, b) => Number(deprioritized(a)) - Number(deprioritized(b)) || a.seq - b.seq);
   if (!pending.length || (!force && pending[0]!.nextAttemptAt > now)) return [];
   const batch: LocalEvent[] = [];
