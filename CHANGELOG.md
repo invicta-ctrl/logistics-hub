@@ -2,9 +2,9 @@
 
 A concise index of what changed in each product version/revision and accepted specification amendment. It complements, but does not replace, the authoritative accepted specifications, `docs/PRODUCT_VERSION_GOVERNANCE.md`, and detailed per-version release records. Entries here never independently prove a release was deployed.
 
-## V2.1.0 — RTV3-01 Foundation and Operability
+## V2.1 — RTV3-01 Foundation and Operability
 
-[Release record](docs/road-to-v2/releases/v2.1.0.md) · V2.1.0 candidate (`8d24394`); pending hosted CI qualification.
+[Release record](docs/road-to-v2/releases/v2.1.md) · V2.1 candidate (`90abac9`); pending hosted CI qualification.
 
 ### What's new
 
