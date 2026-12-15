@@ -5,6 +5,7 @@
   "changes": [
     "Enforces cash-only printing payments across `/print`, `/staff/operations`, and `recordPrintPayment`, with SQL aggregate `printingSummary` and atomic retry claim guards.",
     "Fixes partial-payment job sheet re-render race, `/print` 320px horizontal overflow, and WCAG 2.2 AA focus, disabled, and tabular-numeral polish.",
-    "Extracts `src/routes/admin.ts` and `src/api-contracts.ts` from `src/worker.ts`, bounds `listReorders` (`LIMIT 200`), and records accepted spec `LH-RTV3-01-FOUNDATION.md`."
+    "Extracts `src/routes/admin.ts` and `src/api-contracts.ts` from `src/worker.ts`, bounds `listReorders` (`LIMIT 200`), and records accepted spec `LH-RTV3-01-FOUNDATION.md`.",
+    "Registers `public/qr/logistics-printing.*` SHA-256 hashes in `licenses/assets.json`."
   ]
 }
