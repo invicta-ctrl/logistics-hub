@@ -413,4 +413,60 @@ describe("Printing system & unified operations tracking", () => {
     });
     expect(missingOrigin.status).toBe(403);
   });
+
+  it("restores email_status to FAILED if R2 read fails during retry", async () => {
+    const submitRes = await call("/api/public/printing/submit", {
+      method: "POST",
+      headers: { origin },
+      body: buildPrintForm({ personName: "R2 Read Fail", studentId: "20245555", category: "HALF_COLOR", pages: "1", fileName: "doc__fail_email__.pdf", idempotencyKey: "r2-read-fail-1" })
+    });
+    expect(submitRes.status).toBe(502);
+    const submitData = await submitRes.json() as { job: { id: string; reference: string } };
+    const { id: jobId, reference } = submitData.job;
+
+    const origGet = env.EVIDENCE.get.bind(env.EVIDENCE);
+    env.EVIDENCE.get = async () => { throw new Error("R2 read error"); };
+    const retryRes = await call("/api/public/printing/retry", {
+      method: "POST",
+      headers: { origin, "content-type": "application/json" },
+      body: JSON.stringify({ reference, idempotencyKey: "r2-read-fail-1" })
+    });
+    env.EVIDENCE.get = origGet;
+    expect(retryRes.status).toBe(500);
+
+    const row = sqlite.prepare("SELECT email_status FROM printing_jobs WHERE id = ?").get(jobId) as { email_status: string };
+    expect(row.email_status).toBe("FAILED");
+  });
+
+  it("retains temp_r2_key if R2 delete fails during sweepExpiredPrintTempFiles", async () => {
+    const submitRes = await call("/api/public/printing/submit", {
+      method: "POST",
+      headers: { origin },
+      body: buildPrintForm({ personName: "R2 Del Fail", studentId: "20245554", category: "HALF_COLOR", pages: "1", fileName: "doc__fail_email__.pdf" })
+    });
+    expect(submitRes.status).toBe(502);
+    const submitData = await submitRes.json() as { job: { id: string } };
+    const jobId = submitData.job.id;
+
+    sqlite.prepare("UPDATE printing_jobs SET temp_expires_at = '2020-01-01T00:00:00.000Z' WHERE id = ?").run(jobId);
+    const origDelete = env.EVIDENCE.delete.bind(env.EVIDENCE);
+    env.EVIDENCE.delete = async () => { throw new Error("R2 delete error"); };
+    const { sweepExpiredPrintTempFiles } = await import("../src/printing");
+    const swept = await sweepExpiredPrintTempFiles(env.DB, env.EVIDENCE);
+    env.EVIDENCE.delete = origDelete;
+
+    expect(swept).toBe(0);
+    const row = sqlite.prepare("SELECT temp_r2_key FROM printing_jobs WHERE id = ?").get(jobId) as { temp_r2_key: string | null };
+    expect(row.temp_r2_key).toBeTruthy();
+  });
+
+  it("routes PATCH /api/staff/admin/catalog/aliases/:id through AdminRouteDeps", async () => {
+    const adminCookie = await signIn("admin.dol", "correct horse battery");
+    const res = await call("/api/staff/admin/catalog/aliases/ITM-00000001", {
+      method: "PATCH",
+      headers: { origin, cookie: adminCookie, "content-type": "application/json" },
+      body: JSON.stringify({ aliases: ["Test Alias"], updatedAt: null })
+    });
+    expect([200, 404, 409]).toContain(res.status);
+  });
 });

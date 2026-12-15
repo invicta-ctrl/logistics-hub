@@ -1,4 +1,18 @@
 {
+  "public/qr/logistics-printing.png": {
+    "status": "approved",
+    "license": "LicenseRef-Logistics-Hub-Owner-Grant",
+    "sha256": "055b98d2f121934f2824e1127501903db0f99c91688f903ad82a335e04f56eeb",
+    "evidence": "Git a3d0885; generated Logistics Hub /print QR code asset.",
+    "reason": "Approved for Logistics Hub public /print page and public GitHub redistribution."
+  },
+  "public/qr/logistics-printing.svg": {
+    "status": "approved",
+    "license": "LicenseRef-Logistics-Hub-Owner-Grant",
+    "sha256": "7e2b3354a00856fd09a3513079c1d60c8feb53da2eb0972b91fbe942d7c26366",
+    "evidence": "Git a3d0885; generated Logistics Hub /print QR code asset.",
+    "reason": "Approved for Logistics Hub public /print page and public GitHub redistribution."
+  },
   "public/brand/dol-mark.png": {
     "status": "approved",
     "license": "LicenseRef-Logistics-Hub-Owner-Grant",

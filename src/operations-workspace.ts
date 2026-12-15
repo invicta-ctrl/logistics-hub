@@ -433,11 +433,20 @@ export async function operationsWorkspace(): Promise<void> {
           toast("Enter a valid positive peso amount (for example 10 or 10.50).", "error");
           return;
         }
+        const note = String(form.get("note") ?? "");
+        const storageKey = `lh:op:${jobId}:payment:${amountCentavos}:${note}`;
+        let persistedKey = paymentKey;
+        try {
+          const existing = sessionStorage.getItem(storageKey);
+          if (existing) persistedKey = existing;
+          else sessionStorage.setItem(storageKey, persistedKey);
+        } catch { /* ignore storage errors */ }
         try {
           await api(`/api/staff/printing/${jobId}/payments`, {
             method: "POST",
-            body: JSON.stringify({ amountCentavos, idempotencyKey: paymentKey, note: form.get("note") || null })
+            body: JSON.stringify({ amountCentavos, idempotencyKey: persistedKey, note: note || null })
           });
+          try { sessionStorage.removeItem(storageKey); } catch { /* ignore */ }
           toast("Payment recorded.", "ok");
           await refresh();
           await openJobSheet(jobId);
@@ -454,11 +463,20 @@ export async function operationsWorkspace(): Promise<void> {
           toast("Enter a non-zero signed peso amount (for example -5.00).", "error");
           return;
         }
+        const note = String(form.get("note") ?? "");
+        const storageKey = `lh:op:${jobId}:correction:${amountCentavos}:${note}`;
+        let persistedKey = correctionKey;
+        try {
+          const existing = sessionStorage.getItem(storageKey);
+          if (existing) persistedKey = existing;
+          else sessionStorage.setItem(storageKey, persistedKey);
+        } catch { /* ignore storage errors */ }
         try {
           await api(`/api/staff/printing/${jobId}/corrections`, {
             method: "POST",
-            body: JSON.stringify({ amountCentavos, idempotencyKey: correctionKey, note: form.get("note") || "" })
+            body: JSON.stringify({ amountCentavos, idempotencyKey: persistedKey, note })
           });
+          try { sessionStorage.removeItem(storageKey); } catch { /* ignore */ }
           toast("Correction posted.", "ok");
           await refresh();
           await openJobSheet(jobId);

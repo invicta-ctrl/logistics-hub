@@ -23,7 +23,7 @@ export interface AdminRouteDeps {
 }
 
 const ACCOUNT_PATH = /^\/api\/staff\/admin\/accounts\/(ACC-[A-Za-z0-9-]+)(\/password|\/sessions\/revoke)?$/;
-const ALIAS_PATH = /^\/api\/staff\/admin\/catalog\/items\/(ITM-[A-Za-z0-9-]+)\/aliases$/;
+const ALIAS_PATH = /^\/api\/staff\/admin\/catalog\/aliases\/(ITM-[A-Za-z0-9-]{1,24})$/;
 
 export async function handleAdminRoutes({ request, env, url, path, method, account, json, handleDirectory }: AdminRouteDeps): Promise<Response> {
   if (!isAdmin(account)) return json({ error: "Administration requires an administrator or owner account." }, 403);

@@ -13,13 +13,14 @@ A concise index of what changed in each product version/revision and accepted sp
 
 ## V2.0.5 — Printing, Operations & Foundation Hardening
 
-[Release record](docs/road-to-v2/releases/v2.0.5.md) · V2.0.5 candidate (`7ecb001`); pending hosted CI qualification.
+[Release record](docs/road-to-v2/releases/v2.0.5.md) · V2.0.5 candidate (`9272f46`); pending hosted CI qualification.
 
 ### What's new
 
 - Enforces cash-only printing payments across `/print`, `/staff/operations`, and `recordPrintPayment`, with SQL aggregate `printingSummary` and atomic retry claim guards.
 - Fixes partial-payment job sheet re-render race, `/print` 320px horizontal overflow, and WCAG 2.2 AA focus, disabled, and tabular-numeral polish.
 - Extracts `src/routes/admin.ts` and `src/api-contracts.ts` from `src/worker.ts`, bounds `listReorders` (`LIMIT 200`), and records accepted spec `LH-RTV3-01-FOUNDATION.md`.
+- Registers `public/qr/logistics-printing.*` SHA-256 hashes in `licenses/assets.json`.
 
 ## V2.0.4 — Security, QA & Scanner UX Hardening
 
