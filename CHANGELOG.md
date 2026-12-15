@@ -2,6 +2,16 @@
 
 A concise index of what changed in each product version/revision and accepted specification amendment. It complements, but does not replace, the authoritative accepted specifications, `docs/PRODUCT_VERSION_GOVERNANCE.md`, and detailed per-version release records. Entries here never independently prove a release was deployed.
 
+## V2.0.4 — Security, QA & Scanner UX Hardening
+
+[Release record](docs/road-to-v2/releases/v2.0.4.md) · V2.0.4 candidate (`eef8cc0`); pending hosted CI qualification.
+
+### What's new
+
+- Hardens security and privacy: enables camera=(self) for the live scanner, strips borrower JPEG metadata, caps streaming uploads, and rate-limits sensitive APIs.
+- Strengthens D1 integrity and performance with hot-path indexes (0033), atomic audit/kit/session guards, and safer offline sync handling.
+- Fixes scanner MediaStream leaks, match thumbnails, 44 px touch targets, mobile coordinator layout, pinned workflow actions, and V2.0.4 regression tests.
+
 ## V2.0.3 — Intelligent Scanner Viewfinder, Reticle & Shutter Dock
 
 [Release record](docs/road-to-v2/releases/v2.0.3.md) · V2.0.3 candidate (`21cbaf6`); pending hosted CI qualification.

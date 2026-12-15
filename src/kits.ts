@@ -256,9 +256,9 @@ export async function updateKit(db: D1Database, actor: Actor, id: string, input:
   const [update] = await guarded(db.batch([
     db.prepare("UPDATE kits SET name = ?, description = ?, location_id = ?, active = ?, updated_at = ?, updated_by = ? WHERE id = ? AND updated_at = ?")
       .bind(name, description, locationId, active ? 1 : 0, now, actor.accountId, id, current.updatedAt),
-    ...(list ? componentStatements(db, "kit_components", id, list, "kits", now) : []),
     audit(db, actor.accountId, "KIT_UPDATED", "KIT", id, details, true),
-    db.prepare(`${BUMP_REVISION} AND changes() > 0`)
+    db.prepare(`${BUMP_REVISION} AND changes() > 0`),
+    ...(list ? componentStatements(db, "kit_components", id, list, "kits", now) : [])
   ]));
   if (!update!.meta.changes) throw new InputError(409, STALE);
   return { changed: Object.values(changed).filter(Boolean).length + (list ? 1 : 0), updatedAt: now };
@@ -356,9 +356,9 @@ export async function updateTemplate(db: D1Database, actor: Actor, id: string, i
   const now = new Date(Math.max(Date.now(), Date.parse(current.updatedAt) + 1)).toISOString();
   const [update] = await guarded(db.batch([
     db.prepare("UPDATE kit_templates SET name = ?, description = ?, active = ?, updated_at = ?, updated_by = ? WHERE id = ? AND updated_at = ?").bind(name, description, active ? 1 : 0, now, actor.accountId, id, current.updatedAt),
-    ...(list ? componentStatements(db, "kit_template_components", id, list, "kit_templates", now) : []),
     audit(db, actor.accountId, "KIT_TEMPLATE_UPDATED", "KIT", id, { name, active, ...(list ? { components: list.length } : {}) }, true),
-    db.prepare(`${BUMP_REVISION} AND changes() > 0`)
+    db.prepare(`${BUMP_REVISION} AND changes() > 0`),
+    ...(list ? componentStatements(db, "kit_template_components", id, list, "kit_templates", now) : [])
   ]));
   if (!update!.meta.changes) throw new InputError(409, STALE);
   return { changed: 1, updatedAt: now };

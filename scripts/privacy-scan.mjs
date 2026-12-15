@@ -4,7 +4,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 /** Keys whose values are personal: a name or display name (name_en too), any full_name, or any email. */
-export const rosterKey = (key) => /^(display_)?name/i.test(key) || /full_name/i.test(key) || /email$/i.test(key);
+export const rosterKey = (key) => /^(display_)?name/i.test(key) || /full_name/i.test(key) || /email$/i.test(key) || /^student_?id$/i.test(key);
 
 function scan() {
   const tracked = execFileSync("git", ["ls-files"], { encoding: "utf8" }).split(/\r?\n/).filter(Boolean);
@@ -19,7 +19,8 @@ function scan() {
     ["private-key", /-----BEGIN [A-Z ]*PRIVATE KEY-----/],
     ["aws-access-key", /AKIA[0-9A-Z]{16}/],
     ["github-token", /gh[pousr]_[A-Za-z0-9_]{20,}/],
-    ["literal-secret-assignment", /(?:password|secret|token|api[_-]?key)\s*[:=]\s*["'][A-Za-z0-9_\-]{16,}["']/i]
+    ["literal-secret-assignment", /(?:password|secret|token|api[_-]?key)\s*[:=]\s*["'][A-Za-z0-9_\-+/=]{16,}["']/i],
+    ["owner-recovery-key", /LHR1\.(?!A{12}\.)[A-Za-z0-9_-]{12}\.[A-Za-z0-9_-]{43}/]
   ];
   const secretHits = [];
   const trackedContent = new Map(tracked.map((file) => [file, content(file)]));

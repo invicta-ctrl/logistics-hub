@@ -320,6 +320,7 @@ export async function updateSelf(db: D1Database, account: Account, input: unknow
 }
 
 export async function changeOwnPassword(db: D1Database, account: Account, input: unknown) {
+  if (await throttled(db, `pw-change:${account.accountId}`, 5, 15 * 60_000)) throw new InputError(429, "Too many password attempts. Please wait a few minutes.");
   const data = body(input);
   const stored = await db.prepare("SELECT password_hash AS hash FROM staff_accounts WHERE id = ?").bind(account.accountId).first<string>("hash");
   if (typeof data.currentPassword !== "string" || !stored || !await verifyPassword(data.currentPassword, stored)) throw new InputError(400, "Your current password is not correct.");

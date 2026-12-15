@@ -523,7 +523,7 @@ export async function kitsWorkspace(): Promise<void> {
       const done = marks.size;
       const flagged = [...marks.values()].filter((mark) => mark.outcome !== "OK").length;
       mount(sheetElement.querySelector<HTMLElement>("#check-rows")!, html`${components.map(rowOf)}`);
-      sheetElement.querySelector(".kit-progress__count")!.innerHTML = `<strong>${done} / ${components.length}</strong> checked${flagged ? ` · ${plural(flagged, "finding")}` : ""}`;
+      mount(sheetElement.querySelector<HTMLElement>(".kit-progress__count")!, html`<strong>${done} / ${components.length}</strong> checked${flagged ? ` · ${plural(flagged, "finding")}` : ""}`);
       const bar = sheetElement.querySelector<HTMLProgressElement>(".kit-progress progress")!;
       bar.value = done;
       sheetElement.querySelector<HTMLButtonElement>("#check-finish")!.disabled = done === 0;

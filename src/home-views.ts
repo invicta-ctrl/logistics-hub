@@ -271,7 +271,7 @@ function renderCalendar(entries: CoordinatorEntry[], checks: CoordinatorCheck[],
     <div class="coord-cal">
       <div class="coord-cal__grid-wrap">
         <div class="coord-cal__weekdays" aria-hidden="true">${WEEKDAYS.map((w) => html`<span>${w}</span>`)}</div>
-        <div class="coord-cal__grid" role="grid" aria-label="${MONTH_FMT.format(firstDay)}">${cells.map((cell) => {
+        <div class="coord-cal__grid" aria-label="${MONTH_FMT.format(firstDay)}">${cells.map((cell) => {
           if (!cell.dayStr || cell.dayNum === null) return html`<span class="coord-cal__pad" aria-hidden="true"></span>`;
           const events = byDay.get(cell.dayStr) ?? [];
           const selected = state.selectedDate === cell.dayStr;

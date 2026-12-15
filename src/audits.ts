@@ -228,7 +228,7 @@ export async function updateAudit(db: D1Database, actor: Actor, id: string, inpu
   const now = new Date().toISOString();
   await db.batch([
     db.prepare("UPDATE location_audits SET status = ?, place_note = ?, updated_at = ? WHERE id = ? AND status <> 'FINISHED'").bind(status, placeNote, now, id),
-    ...(status !== row.status ? [audit(db, actor.accountId, status === "PAUSED" ? "AUDIT_PAUSED" : "AUDIT_RESUMED", "AUDIT", id, { place: row.place })] : [])
+    ...(status !== row.status ? [audit(db, actor.accountId, status === "PAUSED" ? "AUDIT_PAUSED" : "AUDIT_RESUMED", "AUDIT", id, { place: row.place }, true)] : [])
   ]);
   return { status, placeNote };
 }
@@ -340,12 +340,21 @@ export async function resolveObservation(db: D1Database, actor: Actor, observati
     reportId = found.id;
     await reportLocation(db, actor, found.itemId!, { id: reportId, kind: found.outcome === "CANT_FIND" ? "CANT_FIND" : "LOCATION_WRONG", note: note ?? `From the check of ${found.place ?? "a place"}.` });
   }
-  await db.batch([
-    db.prepare(`INSERT OR IGNORE INTO location_audit_resolutions(observation_id, action, movement_id, report_id, note, resolved_by, resolved_at) VALUES(?, ?, ?, ?, ?, ?, ?)`)
-      .bind(found.id, chosen, movementId, reportId, note, actor.accountId, now),
-    db.prepare(`${BUMP_REVISION} AND changes() > 0`),
-    audit(db, actor.accountId, "AUDIT_RESOLVED", "AUDIT", found.auditId, { observation: found.id, item: found.itemId, outcome: found.outcome, action: chosen, ...movementId ? { movement: movementId } : {} }, true)
-  ]);
+  try {
+    await db.batch([
+      db.prepare(`INSERT INTO location_audit_resolutions(observation_id, action, movement_id, report_id, note, resolved_by, resolved_at) VALUES(?, ?, ?, ?, ?, ?, ?)`)
+        .bind(found.id, chosen, movementId, reportId, note, actor.accountId, now),
+      db.prepare(`${BUMP_REVISION} AND changes() > 0`),
+      audit(db, actor.accountId, "AUDIT_RESOLVED", "AUDIT", found.auditId, { observation: found.id, item: found.itemId, outcome: found.outcome, action: chosen, ...movementId ? { movement: movementId } : {} }, true)
+    ]);
+  } catch (error) {
+    if (error instanceof Error && /UNIQUE|PRIMARY KEY/i.test(error.message)) {
+      const existing = await db.prepare("SELECT action FROM location_audit_resolutions WHERE observation_id = ?").bind(found.id).first<string>("action");
+      if (existing === chosen) return { action: chosen, replayed: true, movementId };
+      throw new InputError(409, "This was already settled. Reload to see how.");
+    }
+    throw error;
+  }
   return { action: chosen, replayed: false, movementId };
 }
 

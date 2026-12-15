@@ -2519,7 +2519,7 @@ p, li, .field__hint, .card__text, .callout, .form-alert { text-wrap: pretty; }
 .scanner-stage__fallback { position: absolute; inset: 0; display: grid; place-items: center; align-content: center; gap: var(--space-2); padding: var(--space-4); text-align: center; color: #e8ddd5; font-size: var(--text-sm); }
 .scanner-stage__fallback .icon { --icon-size: 2rem; color: #e6c675; }
 .scanner-stage__top { position: absolute; top: var(--space-3); right: var(--space-3); left: var(--space-3); z-index: 2; display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); }
-.scanner-pill { display: inline-flex; align-items: center; min-height: 2.25rem; padding: 0 var(--space-3); border: 1px solid rgb(43 24 22 / 14%); border-radius: var(--radius-pill); background: rgb(255 252 248 / 92%); color: #241715; font-size: .8125rem; font-weight: 600; backdrop-filter: blur(8px); cursor: pointer; transition: background-color var(--dur-1), transform var(--dur-1); }
+.scanner-pill { display: inline-flex; align-items: center; min-height: var(--target); padding: 0 var(--space-3); border: 1px solid rgb(43 24 22 / 14%); border-radius: var(--radius-pill); background: rgb(255 252 248 / 92%); color: #241715; font-size: .8125rem; font-weight: 600; backdrop-filter: blur(8px); cursor: pointer; transition: background-color var(--dur-1), transform var(--dur-1); }
 .scanner-pill:hover { background: #fff; }
 .scanner-pill[aria-pressed="true"] { background: var(--gold-action); color: #241715; }
 .scanner-pill:focus-visible { outline: 2px solid var(--gold-action); outline-offset: 2px; }
@@ -2577,6 +2577,7 @@ p, li, .field__hint, .card__text, .callout, .form-alert { text-wrap: pretty; }
 .scanner-match:hover { border-color: var(--line-strong); background: var(--hover); }
 .scanner-match:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
 .scanner-match__thumb { width: 3rem; height: 3rem; border-radius: var(--radius); object-fit: cover; background: var(--subtle); }
+.scanner-match__thumb--icon { display: inline-flex; align-items: center; justify-content: center; color: var(--text-3); }
 .scanner-match__text { display: grid; gap: 2px; min-width: 0; }
 .scanner-match__name { font-size: var(--text-sm); font-weight: 600; overflow-wrap: anywhere; }
 .scanner-match__meta { font-size: .75rem; color: var(--text-2); overflow-wrap: anywhere; }
