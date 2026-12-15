@@ -136,7 +136,7 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         if: steps.order.outputs.skip != 'true'
         with:
-          node-version-file: .node-version
+          node-version-file: ops/.node-version
           cache: npm
           cache-dependency-path: |
             ops/package-lock.json
@@ -262,7 +262,7 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         if: steps.order.outputs.skip != 'true'
         with:
-          node-version-file: .node-version
+          node-version-file: ops/.node-version
           cache: npm
           cache-dependency-path: |
             ops/package-lock.json

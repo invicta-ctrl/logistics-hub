@@ -72,6 +72,23 @@ describe("V2.0.4 security, QA, and release hardening", () => {
     expect(new TextDecoder().decode(cleaned.bytes)).not.toContain("GPS-SECRET");
   });
 
+  it("strips APP1 EXIF metadata when preceded by repeated 0xFF marker fill bytes", async () => {
+    const exifPayload = new TextEncoder().encode("Exif\0\0GPS-FILL-SECRET");
+    const app1Len = exifPayload.length + 2;
+    const raw = Uint8Array.from([
+      0xff, 0xd8,
+      0xff, 0xff, 0xff, 0xe1, (app1Len >> 8) & 0xff, app1Len & 0xff, ...exifPayload,
+      0xff, 0xda, 0x00, 0x02, 0x00,
+      0xff, 0xd9
+    ]);
+    const file = new File([raw], "borrow-fill.jpg", { type: "image/jpeg" });
+    const cleaned = await readPhoto(file);
+    expect(cleaned.contentType).toBe("image/jpeg");
+    expect(cleaned.bytes[0]).toBe(0xff);
+    expect(cleaned.bytes[1]).toBe(0xd8);
+    expect(new TextDecoder().decode(cleaned.bytes)).not.toContain("GPS-FILL-SECRET");
+  });
+
   it("throttles bulk student-directory lookups per staff account", async () => {
     const cookie = await signIn();
     let status = 200;

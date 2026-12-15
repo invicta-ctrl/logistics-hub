@@ -87,12 +87,15 @@ function stripJpegAppMetadata(bytes: Uint8Array): Uint8Array {
   let at = 2;
   while (at + 1 < bytes.length) {
     if (bytes[at] !== 0xff) { out.push(bytes.subarray(at)); break; }
-    const marker = bytes[at + 1]!;
+    let markerAt = at + 1;
+    while (markerAt < bytes.length && bytes[markerAt] === 0xff) markerAt++;
+    if (markerAt >= bytes.length) { out.push(bytes.subarray(at)); break; }
+    const marker = bytes[markerAt]!;
     if (marker === 0xda || marker === 0xd9) { out.push(bytes.subarray(at)); break; }
-    if (marker === 0x00 || marker === 0x01 || (marker >= 0xd0 && marker <= 0xd7)) { out.push(bytes.subarray(at, at + 2)); at += 2; continue; }
-    if (at + 4 > bytes.length) { out.push(bytes.subarray(at)); break; }
-    const len = (bytes[at + 2]! << 8) | bytes[at + 3]!;
-    const end = at + 2 + len;
+    if (marker === 0x00 || marker === 0x01 || (marker >= 0xd0 && marker <= 0xd7)) { out.push(bytes.subarray(at, markerAt + 1)); at = markerAt + 1; continue; }
+    if (markerAt + 3 > bytes.length) { out.push(bytes.subarray(at)); break; }
+    const len = (bytes[markerAt + 1]! << 8) | bytes[markerAt + 2]!;
+    const end = markerAt + 1 + len;
     if (len < 2 || end > bytes.length) { out.push(bytes.subarray(at)); break; }
     if ((marker < 0xe0 || marker > 0xef) && marker !== 0xfe) out.push(bytes.subarray(at, end));
     at = end;

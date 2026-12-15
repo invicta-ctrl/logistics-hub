@@ -147,7 +147,7 @@ function open(): Promise<IDBDatabase | null> {
         db.onversionchange = () => { db.close(); opening = null; };
         resolve(db);
       };
-      request.onblocked = () => { opening = null; resolve(null); };
+      request.onblocked = () => { kept = false; opening = null; resolve(null); };
       request.onerror = () => { kept = false; resolve(null); };
     } catch {
       kept = false;
