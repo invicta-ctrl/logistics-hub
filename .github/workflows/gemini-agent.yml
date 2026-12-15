@@ -1,0 +1,53 @@
+name: Gemini Agent
+
+on:
+  workflow_dispatch:
+    inputs:
+      prompt:
+        description: "Task for Gemini to perform on the selected branch"
+        required: true
+        type: string
+
+permissions: {}
+
+jobs:
+  gemini-agent:
+    if: github.actor == 'invicta-ctrl' && github.ref != 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+      issues: read
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - name: Configure Git author
+        run: |
+          git config user.name "gemini-cli[bot]"
+          git config user.email "gemini-cli[bot]@users.noreply.github.com"
+
+      - name: Run Gemini CLI
+        uses: google-github-actions/run-gemini-cli@f77273f4c914e4bf38440cf36a0369cb64a37489 # v0.1.22
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          USER_PROMPT: ${{ inputs.prompt }}
+        with:
+          gemini_api_key: ${{ secrets.GEMINI_API_KEY }}
+          settings: |-
+            {
+              "maxSessionTurns": 25
+            }
+          prompt: |-
+            You are operating in invicta-ctrl/logistics-hub on the currently checked-out branch.
+            Follow any rules in AGENTS.md or GEMINI.md if present in the repository.
+
+            Read the user's task from the USER_PROMPT environment variable (for example with `printenv USER_PROMPT`).
+
+            Instructions:
+            1. Inspect the relevant files in read-only mode.
+            2. Perform the requested analysis, review, or diagnostics without modifying files.
+            3. Do NOT commit, push, open PRs, or merge PRs.
+            4. Report findings clearly in the workflow summary or output.
