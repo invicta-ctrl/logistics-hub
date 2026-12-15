@@ -1,7 +1,6 @@
 import { type Account, createAccount, isAdmin, listAccounts, resetPassword, revokeAccountSessions, securityActivity, updateAccount } from "../accounts";
 import { readJsonObject, readOptionalString } from "../api-contracts";
 import { reviewProposals, decideKnowledge } from "../ai-review";
-import { assistStatus, setAssist } from "../ambient-assist";
 import { aliasItems, catalogCoverage } from "../catalog-admin";
 import { cleanupStatus, setCleanup } from "../item-cutout";
 import { setAliases } from "../inventory";
@@ -20,12 +19,14 @@ export interface AdminRouteDeps {
   account: Account;
   json: (data: unknown, status?: number, extraHeaders?: Record<string, string>) => Response;
   handleDirectory: () => Promise<Response>;
+  getAssistStatus: () => Promise<unknown>;
+  updateAssist: (body: unknown) => Promise<unknown>;
 }
 
 const ACCOUNT_PATH = /^\/api\/staff\/admin\/accounts\/(ACC-[A-Za-z0-9-]+)(\/password|\/sessions\/revoke)?$/;
 const ALIAS_PATH = /^\/api\/staff\/admin\/catalog\/aliases\/(ITM-[A-Za-z0-9-]{1,24})$/;
 
-export async function handleAdminRoutes({ request, env, url, path, method, account, json, handleDirectory }: AdminRouteDeps): Promise<Response> {
+export async function handleAdminRoutes({ request, env, url, path, method, account, json, handleDirectory, getAssistStatus, updateAssist }: AdminRouteDeps): Promise<Response> {
   if (!isAdmin(account)) return json({ error: "Administration requires an administrator or owner account." }, 403);
   const body = () => readJsonObject(request);
 
@@ -36,7 +37,7 @@ export async function handleAdminRoutes({ request, env, url, path, method, accou
   if (path === "/api/staff/admin/system" && method === "GET") {
     const [system, assist, cleanup, studentDirectory] = await Promise.all([
       systemStatus(env, url.origin),
-      assistStatus(env.DB, env.AI),
+      getAssistStatus(),
       cleanupStatus(env.DB, env.IMAGES),
       studentDirectoryStatus(env.DB, env)
     ]);
@@ -57,7 +58,7 @@ export async function handleAdminRoutes({ request, env, url, path, method, accou
   }
   if (path === "/api/staff/admin/assist" && method === "PATCH") {
     if (account.role !== "OWNER") return json({ error: "AI suggestions are turned on or off by the owner." }, 403);
-    return json(await setAssist(env.DB, account, await body()));
+    return json(await updateAssist(await body()));
   }
   if (path === "/api/staff/admin/catalog/proposals" && method === "GET") return json(await reviewProposals(env.DB));
   if (path === "/api/staff/admin/catalog/proposals" && method === "POST") return json(await decideKnowledge(env.DB, account, await body()));

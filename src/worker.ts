@@ -5,7 +5,7 @@ import { EXPORT_ROWS, activityCsv, activityEtag, activityPage, activityProbe, ac
 import { type Account, accessOf, changeOwnPassword, clearThrottle, hubAccess, isAdmin, recoverOwner, recoveryStatus, revokeAccountSessions, revokeRecoveryKey, rotateRecoveryKey, sweepStale, throttled, updateSelf } from "./accounts";
 import { json, sizes } from "./http";
 import { classifyError, costLine, measuredD1, measuredR2, newRequestId, serverTiming, startCost } from "./measure";
-import { type AiRunner, MAX_PHOTO_BYTES, keepBoth, photoName, recheckCapturedPhoto, recheckWaiting } from "./ambient-assist";
+import { type AiRunner, MAX_PHOTO_BYTES, assistStatus, keepBoth, photoName, recheckCapturedPhoto, recheckWaiting, setAssist } from "./ambient-assist";
 import { attention, attentionSummary, reviewIdentity, reviewReturn, selfServiceToCheck } from "./attention";
 import { auditDetail, auditReview, auditState, finishAudit, itemFreshness, observe, resolveObservation, startAudit, updateAudit } from "./audits";
 import { bulkUpdate } from "./bulk";
@@ -419,7 +419,18 @@ async function staffApi(request: Request, env: Env, url: URL, ctx?: ExecutionCon
   if (path === "/api/staff/me/recovery-key" && method === "DELETE") return json(await revokeRecoveryKey(env.DB, account));
 
   if (path.startsWith("/api/staff/admin/")) {
-    return handleAdminRoutes({ request, env, url, path, method, account, json, handleDirectory: () => staffDirectory(request, env, account, url) });
+    return handleAdminRoutes({
+      request,
+      env,
+      url,
+      path,
+      method,
+      account,
+      json,
+      handleDirectory: () => staffDirectory(request, env, account, url),
+      getAssistStatus: () => assistStatus(env.DB, env.AI),
+      updateAssist: (input) => setAssist(env.DB, account, input)
+    });
   }
 
   if (path === "/api/staff/student-directory/lookup" && method === "GET") {
