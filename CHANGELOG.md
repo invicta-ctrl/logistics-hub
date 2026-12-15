@@ -4,7 +4,7 @@ A concise index of what changed in each product version/revision and accepted sp
 
 ## V2.1.0 — RTV3-01 Foundation and Operability
 
-[Release record](docs/road-to-v2/releases/v2.1.0.md) · V2.1.0 candidate (`a184787`); pending hosted CI qualification.
+[Release record](docs/road-to-v2/releases/v2.1.0.md) · V2.1.0 candidate (`8d24394`); pending hosted CI qualification.
 
 ### What's new
 

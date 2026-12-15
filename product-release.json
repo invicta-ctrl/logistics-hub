@@ -1,6 +1,6 @@
 {
   "version": "V2.1.0",
-  "sourceCommit": "a18478710894c1afaef47e5c95deadae9f3608a9",
+  "sourceCommit": "8d2439427889cc0d05fc541259a4608f45d04f3f",
   "record": "docs/road-to-v2/releases/v2.1.0.md",
   "changes": [
     "Completes RTV3-01 Foundation and Operability verification (F2/F3/F4/F7) with X-Request-Id and AI-disabled graceful degradation tests.",
