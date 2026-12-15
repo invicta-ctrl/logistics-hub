@@ -2,6 +2,15 @@
 
 A concise index of what changed in each product version/revision and accepted specification amendment. It complements, but does not replace, the authoritative accepted specifications, `docs/PRODUCT_VERSION_GOVERNANCE.md`, and detailed per-version release records. Entries here never independently prove a release was deployed.
 
+## V2.0.6 — Admin Route AI Boundary & Release Alignment
+
+[Release record](docs/road-to-v2/releases/v2.0.6.md) · V2.0.6 candidate (`f6f0223`); pending hosted CI qualification.
+
+### What's new
+
+- Passes assist callbacks via AdminRouteDeps so only src/worker.ts references env.AI.
+- Preserves all V2.0.5 printing cash-only, UI/UX, and security hardening fixes.
+
 ## V2.0.5 — Printing, Operations & Foundation Hardening
 
 [Release record](docs/road-to-v2/releases/v2.0.5.md) · V2.0.5 candidate (`9272f46`); pending hosted CI qualification.
