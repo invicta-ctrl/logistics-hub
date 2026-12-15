@@ -323,6 +323,7 @@ export const SHORTCUTS: readonly Shortcut[] = [
   { id: "kits", title: "Kits", detail: "Page", href: "/staff/kits", terms: ["kits", "kit templates", "containers"], start: true },
   { id: "self-service", title: "Self-Service review", detail: "Page", href: "/staff/self-service", terms: ["self service", "phone records", "phones", "qr"] },
   { id: "activity", title: "Activity", detail: "Page, who did what", href: "/staff/activity", terms: ["activity", "history", "audit", "log", "export"] },
+  { id: "operations", title: "Operations & transactions", detail: "Page, printing and unified ledger", href: "/staff/operations", terms: ["operations", "transactions", "printing", "payments", "balances"] },
   { id: "admin", title: "Administration", detail: "Accounts and settings", href: "/staff/admin", terms: ["administration", "admin", "accounts", "settings", "users"], admin: true },
   { id: "catalog", title: "Catalog", detail: "Administration, start cataloguing", href: "/staff/admin/catalog", terms: ["catalog", "catalogue", "cataloguing", "catalog session"], admin: true },
   { id: "directory", title: "Staff Directory", detail: "Administration, USC people", href: "/staff/admin/directory", terms: ["staff directory", "directory", "people", "members"], admin: true },

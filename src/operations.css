@@ -1,0 +1,222 @@
+/* Staff Operations & transactions (/staff/operations). Reuses shared design tokens and poster rules. */
+
+.op-kpis {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(11.5rem, 1fr));
+  gap: .75rem;
+  margin-bottom: 1.25rem;
+}
+
+.op-kpi {
+  display: grid;
+  gap: .25rem;
+  padding: .875rem 1rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+}
+
+.op-kpi__label {
+  color: var(--text-2);
+  font-size: var(--text-xs);
+}
+
+.op-kpi__value {
+  font-size: 1.375rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
+}
+
+.op-kpi__sub {
+  color: var(--text-3);
+  font-size: var(--text-xs);
+}
+
+.op-modules {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .5rem;
+  margin-bottom: 1.25rem;
+}
+
+.op-modules a {
+  min-height: 2.75rem;
+}
+
+.op-filters {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
+  gap: .75rem;
+  align-items: end;
+  padding: 1rem;
+  margin-bottom: 1.25rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+}
+
+.op-filters__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .5rem;
+}
+
+.op-filters input,
+.op-filters select,
+.op-filters button {
+  min-height: 2.75rem;
+}
+
+.op-list {
+  display: grid;
+  gap: .625rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.op-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: .75rem 1rem;
+  padding: .875rem 1rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+}
+
+.op-row__main {
+  min-width: 0;
+  flex: 1 1 16rem;
+  display: grid;
+  gap: .25rem;
+}
+
+.op-row__title {
+  margin: 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.op-row__meta {
+  margin: 0;
+  color: var(--text-2);
+  font-size: var(--text-sm);
+  overflow-wrap: anywhere;
+}
+
+.op-row__end {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .5rem;
+}
+
+.op-row__amount {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.op-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .375rem;
+  align-items: center;
+}
+
+.op-sheet-section {
+  display: grid;
+  gap: .75rem;
+  padding-top: 1rem;
+  margin-top: 1rem;
+  border-top: 1px solid var(--line);
+}
+
+.op-sheet-section h3 {
+  margin: 0;
+  font-size: var(--text-base);
+}
+
+.op-sheet-form {
+  display: grid;
+  gap: .75rem;
+}
+
+.op-sheet-form__row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .5rem;
+  align-items: end;
+}
+
+.op-sheet-form__row > .field {
+  flex: 1 1 10rem;
+}
+
+.op-history {
+  display: grid;
+  gap: .5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.op-history__item {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: .25rem .75rem;
+  padding: .625rem .75rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--subtle);
+  font-size: var(--text-sm);
+}
+
+.op-poster-preview {
+  display: flex;
+  justify-content: center;
+  padding: 1rem 0;
+}
+
+.op-poster {
+  width: min(100%, 24rem);
+  padding: 1.5rem;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-lg);
+  background: #fff;
+  color: #141210;
+  text-align: center;
+  box-shadow: var(--shadow-sm);
+}
+
+.op-poster__qr {
+  display: block;
+  width: min(14rem, 100%);
+  height: auto;
+  margin: 1rem auto;
+}
+
+.op-poster__url {
+  margin: .5rem 0 0;
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
+.op-poster-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: .75rem;
+  margin-bottom: 1rem;
+}
+
+.op-poster-actions .button,
+.op-row__end .button,
+.op-row__end a {
+  min-height: 2.75rem;
+}

@@ -19,6 +19,7 @@ type View = () => void | Promise<void>;
 const ROUTES: Record<string, () => View | Promise<View>> = {
   "/": () => landing,
   "/lending": () => lending,
+  "/print": () => import("./print-app").then((module) => module.printingPage),
   "/self-service": () => import("./self-service-app").then((module) => module.selfService),
   "/staff": () => import("./staff-shell").then((module) => module.staffLogin),
   "/staff/home": () => import("./home-workspace").then((module) => module.homeWorkspace),
@@ -31,6 +32,7 @@ const ROUTES: Record<string, () => View | Promise<View>> = {
   "/staff/self-service": () => import("./self-service-review").then((module) => module.selfServiceReview),
   "/staff/attention": () => import("./attention-workspace").then((module) => module.attentionWorkspace),
   "/staff/activity": () => import("./activity-workspace").then((module) => module.activityWorkspace),
+  "/staff/operations": () => import("./operations-workspace").then((module) => module.operationsWorkspace),
   "/staff/admin": () => import("./admin-system").then((module) => module.systemStatus),
   "/staff/admin/self-service": () => import("./admin-self-service").then((module) => module.selfServiceSettings),
   "/staff/admin/catalog": () => import("./admin-catalog").then((module) => module.catalogSettings),

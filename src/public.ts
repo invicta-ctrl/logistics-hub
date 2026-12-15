@@ -37,6 +37,7 @@ function page(content: Html, current: "" | "home" | "lending"): void {
         <nav aria-label="Footer">
           <ul class="site-footer__links">
             <li><a href="/lending" data-route>Lending Hub</a></li>
+            <li><a href="/print" data-route>Printing</a></li>
             <li><a href="/staff" data-route>Staff sign in</a></li>
             <li><a href="${USC_FACEBOOK}" target="_blank" rel="noopener noreferrer">Student Council on Facebook<span class="visually-hidden"> (opens in a new tab)</span></a></li>
           </ul>

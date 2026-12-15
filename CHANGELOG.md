@@ -2,9 +2,25 @@
 
 A concise index of what changed in each product version/revision and accepted specification amendment. It complements, but does not replace, the authoritative accepted specifications, `docs/PRODUCT_VERSION_GOVERNANCE.md`, and detailed per-version release records. Entries here never independently prove a release was deployed.
 
-## Unreleased — 2026-12-15 (Governance & CI Hardening)
+## V2.0.6 — Admin Route AI Boundary & Release Alignment
 
-- Hardens `.github/workflows/gemini-agent.yml` to strictly read-only permissions (`contents: read`, `pull-requests: read`, `issues: read`), removes `GEMINI_CLI_TRUST_WORKSPACE`, and restricts prompt instructions to read-only analysis/review with no commit, push, or merge. No product version bump.
+[Release record](docs/road-to-v2/releases/v2.0.6.md) · V2.0.6 candidate (`f6f0223`); pending hosted CI qualification.
+
+### What's new
+
+- Passes assist callbacks via AdminRouteDeps so only src/worker.ts references env.AI.
+- Preserves all V2.0.5 printing cash-only, UI/UX, and security hardening fixes.
+
+## V2.0.5 — Printing, Operations & Foundation Hardening
+
+[Release record](docs/road-to-v2/releases/v2.0.5.md) · V2.0.5 candidate (`9272f46`); pending hosted CI qualification.
+
+### What's new
+
+- Enforces cash-only printing payments across `/print`, `/staff/operations`, and `recordPrintPayment`, with SQL aggregate `printingSummary` and atomic retry claim guards.
+- Fixes partial-payment job sheet re-render race, `/print` 320px horizontal overflow, and WCAG 2.2 AA focus, disabled, and tabular-numeral polish.
+- Extracts `src/routes/admin.ts` and `src/api-contracts.ts` from `src/worker.ts`, bounds `listReorders` (`LIMIT 200`), and records accepted spec `LH-RTV3-01-FOUNDATION.md`.
+- Registers `public/qr/logistics-printing.*` SHA-256 hashes in `licenses/assets.json`.
 
 ## V2.0.4 — Security, QA & Scanner UX Hardening
 
