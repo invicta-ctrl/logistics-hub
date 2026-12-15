@@ -6,7 +6,7 @@ import {
 import { throttled } from "./accounts";
 import { ancestry, pathOf, placesOf } from "./location-tree";
 import { sharedPlaces } from "./locations";
-import { classifyError } from "./http";
+import { classifyError } from "./measure";
 import { type Actor, BUMP_REVISION, COUNT_TOLERANCE_DAYS, HISTORY_ORDER, InputError, catalogRevision, countAwareStatus, guarded, currentItemSQL, onHandOf, requireCurrentItem } from "./inventory";
 import { LOAN_ID, type LoanDetails, SELF_SERVICE_ACTOR, cleanText, closeStatements, dropUnusedPhoto, lendStatements, loanDetails, officeDay, readPhoto } from "./loans";
 

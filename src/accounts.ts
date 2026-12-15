@@ -3,7 +3,7 @@
 // every rule below is enforced once, on the server.
 import { DEPARTMENT_CODES, type DepartmentCode } from "./directory-policy";
 import { BUMP_REVISION, InputError, audit } from "./inventory";
-import { hashPassword, throttled, verifyPassword } from "./session";
+import { hashPassword, verifyPassword } from "./session";
 
 export const ROLES = ["STAFF", "ADMIN", "OWNER"] as const;
 export type Role = (typeof ROLES)[number];
