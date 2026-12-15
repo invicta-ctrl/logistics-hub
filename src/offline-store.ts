@@ -34,6 +34,7 @@ function open(): Promise<IDBDatabase> {
       db.onversionchange = () => { db.close(); opening = null; };
       resolve(db);
     };
+    request.onblocked = () => { opening = null; reject(new Error("Close other open tabs of this app to finish updating storage.")); };
     request.onerror = () => { opening = null; reject(request.error ?? new Error("Storage is unavailable.")); };
   });
   return opening;

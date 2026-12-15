@@ -58,7 +58,7 @@ export async function linkItems(db: D1Database, actor: Actor, itemId: string, in
           AND (SELECT COUNT(*) FROM item_relationships WHERE item_id = ?2) + (SELECT COUNT(*) FROM item_relationships WHERE related_id = ?2) < ?6`)
         .bind(from, to, kind, now, actor.accountId, MAX_LINKS),
       audit(db, actor.accountId, "ITEM_LINKED", "ITEM", itemId, { otherId, otherName: other, kind, side, words }, true),
-      db.prepare(BUMP_REVISION)
+      db.prepare(`${BUMP_REVISION} AND changes() > 0`)
     ]) as [D1Result];
   } catch (error) {
     if (error instanceof Error && error.message.includes("NOT NULL constraint failed: item_relationships.item_id")) throw new InputError(409, "One of these items was merged. Reload and choose the retained item.");
@@ -79,7 +79,7 @@ export async function unlinkItems(db: D1Database, actor: Actor, itemId: string, 
   await db.batch([
     db.prepare("DELETE FROM item_relationships WHERE item_id = ? AND related_id = ?").bind(link.from, link.to),
     audit(db, actor.accountId, "ITEM_UNLINKED", "ITEM", itemId, { otherId, otherName: link.otherName, kind: link.kind, side, words: RELATION_WORDS[link.kind][side] }, true),
-    db.prepare(BUMP_REVISION)
+    db.prepare(`${BUMP_REVISION} AND changes() > 0`)
   ]);
   return { links: await linksOf(db, itemId) };
 }

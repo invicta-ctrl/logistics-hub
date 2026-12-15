@@ -162,7 +162,8 @@ export async function setSessionPlace(db: D1Database, actor: Actor, id: string, 
   if (session.status !== "ACTIVE") throw new InputError(409, FINISHED);
   const locationId = placeId((input as Record<string, unknown> | null)?.locationId);
   await usablePlace(db, locationId);
-  await db.prepare("UPDATE catalogue_sessions SET location_id = ?, updated_at = ? WHERE id = ? AND status = 'ACTIVE'").bind(locationId, new Date().toISOString(), id).run();
+  const updated = await db.prepare("UPDATE catalogue_sessions SET location_id = ?, updated_at = ? WHERE id = ? AND status = 'ACTIVE'").bind(locationId, new Date().toISOString(), id).run();
+  if (!updated.meta.changes) throw new InputError(409, FINISHED);
   return { locationId };
 }
 

@@ -499,9 +499,9 @@ function paintAttention(): void {
     const key = slot.dataset.attention!;
     const count = key === "all" ? needsAction : bySource[key] ?? 0;
     const bell = key === "all";
-    slot.innerHTML = count
-      ? `<span class="nav-badge" aria-hidden="true">${countText(count)}</span><span class="visually-hidden">${bell ? ", " : ", "}${count} ${bell ? (count === 1 ? "thing needs" : "things need") + " attention" : count === 1 ? "needs attention" : "need attention"}</span>`
-      : "";
+    mount(slot, count
+      ? html`<span class="nav-badge" aria-hidden="true">${countText(count)}</span><span class="visually-hidden">, ${count} ${bell ? (count === 1 ? "thing needs" : "things need") + " attention" : count === 1 ? "needs attention" : "need attention"}</span>`
+      : html``);
   });
 }
 

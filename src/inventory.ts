@@ -191,7 +191,11 @@ function historyPage<M extends Keyed>(movements: M[], events: AuditRow[]) {
   return {
     movements: keep(movements),
     // Parsed here so the browser renders sentences, never raw JSON.
-    events: keep(events).map((event) => ({ id: event.id, at: event.at, sortAt: event.sortAt, action: event.action, actor: event.actor, details: event.details ? JSON.parse(event.details) as Record<string, unknown> : {} })),
+    events: keep(events).map((event) => {
+      let details: Record<string, unknown> = {};
+      if (event.details) { try { details = JSON.parse(event.details) as Record<string, unknown>; } catch { details = {}; } }
+      return { id: event.id, at: event.at, sortAt: event.sortAt, action: event.action, actor: event.actor, details };
+    }),
     next: edge ? { at: edge.sortAt, id: edge.id } : null
   };
 }

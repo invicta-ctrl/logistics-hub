@@ -148,6 +148,37 @@ function leaseCookie(value: string, maxAge: number, secure: boolean): string {
   return `${LEASE_NAME}=${value}; Path=/api/staff/; HttpOnly; SameSite=Strict; Max-Age=${maxAge}${secure ? "; Secure" : ""}`;
 }
 
+/** Reads a multipart request with a hard streaming byte ceiling (works even when Content-Length is omitted on HTTP/2). */
+async function readCappedFormData(request: Request, maxBytes: number, tooLargeMessage: string): Promise<FormData | null> {
+  const declared = Number(request.headers.get("content-length"));
+  if (Number.isFinite(declared) && declared > maxBytes) throw new InputError(413, tooLargeMessage);
+  if (!request.body) return request.formData().catch(() => null);
+  const reader = request.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      total += value.byteLength;
+      if (total > maxBytes) {
+        await reader.cancel().catch(() => undefined);
+        throw new InputError(413, tooLargeMessage);
+      }
+      chunks.push(value);
+    }
+  } finally {
+    reader.releaseLock();
+  }
+  const merged = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) { merged.set(chunk, offset); offset += chunk.byteLength; }
+  const headers = new Headers();
+  const contentType = request.headers.get("content-type");
+  if (contentType) headers.set("content-type", contentType);
+  return new Response(merged, { headers }).formData().catch(() => null);
+}
+
 const clientKey = (request: Request, purpose: string) => `${purpose}:${networkOf(request)}`;
 
 /**
@@ -453,10 +484,7 @@ async function staffApi(request: Request, env: Env, url: URL, ctx?: ExecutionCon
   }
   if (place?.[2] === "/move-items" && method === "POST") return json(await moveItems(env.DB, account, place[1]!, await body()));
   if (place?.[2] === "/photo" && method === "PUT") {
-    const size = Number(request.headers.get("content-length"));
-    if (!Number.isFinite(size) || size <= 0) throw new InputError(411, "Missing content length.");
-    if (size > MAX_PHOTO_BODY) throw new InputError(413, "That photo is too large.");
-    const form = await request.formData().catch(() => null);
+    const form = await readCappedFormData(request, MAX_PHOTO_BODY, "That photo is too large.");
     if (!form) throw new InputError(400, "Invalid photo form.");
     return json(await putLocationPhoto(env.DB, env.CATALOG_MEDIA, account, place[1]!, form));
   }
@@ -476,10 +504,7 @@ async function staffApi(request: Request, env: Env, url: URL, ctx?: ExecutionCon
   if (kit && !kit[2] && method === "PATCH") return json(await updateKit(env.DB, account, kit[1]!, await body()));
   if (kit?.[2] === "/checks" && method === "POST") { const checked = await checkKit(env.DB, account, kit[1]!, await body()); return json(checked, checked.replayed ? 200 : 201); }
   if (kit?.[2] === "/photo" && method === "PUT") {
-    const size = Number(request.headers.get("content-length"));
-    if (!Number.isFinite(size) || size <= 0) throw new InputError(411, "Missing content length.");
-    if (size > MAX_PHOTO_BODY) throw new InputError(413, "That photo is too large.");
-    const form = await request.formData().catch(() => null);
+    const form = await readCappedFormData(request, MAX_PHOTO_BODY, "That photo is too large.");
     if (!form) throw new InputError(400, "Invalid photo form.");
     return json(await putKitPhoto(env.DB, env.CATALOG_MEDIA, account, kit[1]!, form));
   }
@@ -609,11 +634,8 @@ async function staffApi(request: Request, env: Env, url: URL, ctx?: ExecutionCon
   if (match?.[2] === "/movements" && method === "POST") return json(await recordMovement(env.DB, account, match[1]!, await body()));
   if (match?.[2] === "/location-report" && method === "POST") return json(await reportLocation(env.DB, account, match[1]!, await body()), 201);
   if (match?.[2] === "/photo" && method === "PUT") {
-    // Refuse an oversized bundle of display and selected-crop JPEGs before reading it.
-    const size = Number(request.headers.get("content-length"));
-    if (!Number.isFinite(size) || size <= 0) throw new InputError(411, "Missing content length.");
-    if (size > MAX_PHOTO_BODY) throw new InputError(413, "That photo is too large.");
-    const form = await request.formData().catch(() => null);
+    // Refuse an oversized bundle of display and selected-crop JPEGs while streaming.
+    const form = await readCappedFormData(request, MAX_PHOTO_BODY, "That photo is too large.");
     if (!form) throw new InputError(400, "Invalid photo form.");
     // On a lease, only the first photo of an item this account catalogued.
     if (leased && (form.get("expected") !== "" || !await capturedBy(env.DB, account.accountId, match[1]!))) throw new InputError(403, "Sign in again to change this item's photo.");
@@ -629,10 +651,7 @@ async function staffApi(request: Request, env: Env, url: URL, ctx?: ExecutionCon
     let form: FormData | undefined;
     let input: { expected?: unknown; accept?: unknown } | null;
     if (request.headers.get("content-type")?.startsWith("multipart/form-data")) {
-      const size = Number(request.headers.get("content-length"));
-      if (!Number.isFinite(size) || size <= 0) throw new InputError(411, "Missing content length.");
-      if (size > 600_000) throw new InputError(413, "Those thumbnails are too large.");
-      form = await request.formData().catch(() => undefined);
+      form = await readCappedFormData(request, 600_000, "Those thumbnails are too large.") ?? undefined;
       if (!form) throw new InputError(400, "Invalid thumbnail form.");
       input = { expected: form.get("expected"), accept: form.get("accept") === "1" };
     } else input = await body() as { expected?: unknown; accept?: unknown } | null;
@@ -648,10 +667,7 @@ async function staffApi(request: Request, env: Env, url: URL, ctx?: ExecutionCon
   if (match?.[2] === "/cutout" && method === "DELETE") return json(await removeCutout(env.DB, env.CATALOG_MEDIA, account, match[1]!, url.searchParams.get("expected"), url.searchParams.get("pending")));
   if (match?.[2] === "/open-units" && method === "POST") return json(await openUnitAction(env.DB, account, match[1]!, await body()));
   if (match?.[2] === "/loans" && method === "POST") {
-    const size = Number(request.headers.get("content-length"));
-    if (!Number.isFinite(size) || size <= 0) throw new InputError(411, "Missing content length.");
-    if (size > 9 * 1024 * 1024) throw new InputError(413, "That loan form is too large.");
-    const form = await request.formData().catch(() => null);
+    const form = await readCappedFormData(request, 9 * 1024 * 1024, "That loan form is too large.");
     if (!form) throw new InputError(400, "Invalid loan form.");
     return json(await createLoan(env.DB, env.EVIDENCE, account, match[1]!, form), 201);
   }

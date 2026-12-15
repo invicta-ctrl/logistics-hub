@@ -228,7 +228,7 @@ export async function updateAudit(db: D1Database, actor: Actor, id: string, inpu
   const now = new Date().toISOString();
   await db.batch([
     db.prepare("UPDATE location_audits SET status = ?, place_note = ?, updated_at = ? WHERE id = ? AND status <> 'FINISHED'").bind(status, placeNote, now, id),
-    ...(status !== row.status ? [audit(db, actor.accountId, status === "PAUSED" ? "AUDIT_PAUSED" : "AUDIT_RESUMED", "AUDIT", id, { place: row.place })] : [])
+    ...(status !== row.status ? [audit(db, actor.accountId, status === "PAUSED" ? "AUDIT_PAUSED" : "AUDIT_RESUMED", "AUDIT", id, { place: row.place }, true)] : [])
   ]);
   return { status, placeNote };
 }
