@@ -2,6 +2,10 @@
 
 A concise index of what changed in each product version/revision and accepted specification amendment. It complements, but does not replace, the authoritative accepted specifications, `docs/PRODUCT_VERSION_GOVERNANCE.md`, and detailed per-version release records. Entries here never independently prove a release was deployed.
 
+## Unreleased — 2026-12-15 (Governance & CI Hardening)
+
+- Hardens `.github/workflows/gemini-agent.yml` to strictly read-only permissions (`contents: read`, `pull-requests: read`, `issues: read`), removes `GEMINI_CLI_TRUST_WORKSPACE`, and restricts prompt instructions to read-only analysis/review with no commit, push, or merge. No product version bump.
+
 ## V2.0.4 — Security, QA & Scanner UX Hardening
 
 [Release record](docs/road-to-v2/releases/v2.0.4.md) · V2.0.4 candidate (`eef8cc0`); pending hosted CI qualification.

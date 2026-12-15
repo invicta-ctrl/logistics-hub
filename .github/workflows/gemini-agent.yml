@@ -15,9 +15,9 @@ jobs:
     if: github.actor == 'invicta-ctrl' && github.ref != 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:
-      contents: write
-      pull-requests: write
-      issues: write
+      contents: read
+      pull-requests: read
+      issues: read
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -32,7 +32,6 @@ jobs:
       - name: Run Gemini CLI
         uses: google-github-actions/run-gemini-cli@f77273f4c914e4bf38440cf36a0369cb64a37489 # v0.1.22
         env:
-          GEMINI_CLI_TRUST_WORKSPACE: "true"
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           USER_PROMPT: ${{ inputs.prompt }}
         with:
@@ -48,7 +47,7 @@ jobs:
             Read the user's task from the USER_PROMPT environment variable (for example with `printenv USER_PROMPT`).
 
             Instructions:
-            1. Inspect the relevant files before making changes.
-            2. Make the requested edits and run relevant checks/tests if available.
-            3. Stage, commit with a clear message, and push to the current branch (never force-push).
-            4. If asked to open or merge a PR, use the `gh` CLI (`gh pr create` / `gh pr merge`).
+            1. Inspect the relevant files in read-only mode.
+            2. Perform the requested analysis, review, or diagnostics without modifying files.
+            3. Do NOT commit, push, open PRs, or merge PRs.
+            4. Report findings clearly in the workflow summary or output.
