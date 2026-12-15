@@ -452,6 +452,23 @@ async function deliverAndRecord(
   };
 }
 
+export async function sweepExpiredPrintTempFiles(db: D1Database, bucket: R2Bucket): Promise<number> {
+  const now = new Date().toISOString();
+  const expired = await db.prepare("SELECT id, temp_r2_key AS tempR2Key FROM printing_jobs WHERE temp_r2_key IS NOT NULL AND temp_expires_at < ? LIMIT 20")
+    .bind(now).all<{ id: string; tempR2Key: string }>();
+  let swept = 0;
+  for (const row of expired.results) {
+    try {
+      await bucket.delete(row.tempR2Key);
+      await db.prepare("UPDATE printing_jobs SET temp_r2_key = NULL, temp_expires_at = NULL WHERE id = ?").bind(row.id).run();
+      swept += 1;
+    } catch {
+      // Retain DB reference if R2 delete fails so the next sweep can retry.
+    }
+  }
+  return swept;
+}
+
 async function retryStoredPrintJob(
   db: D1Database,
   bucket: R2Bucket,
@@ -466,17 +483,15 @@ async function retryStoredPrintJob(
     throw new InputError(410, "The temporary file for this failed submission has already expired. Please submit the file again.");
   }
   const now = new Date().toISOString();
-  // Opportunistic sweep of expired temporary files
-  const expired = await db.prepare("SELECT id, temp_r2_key AS tempR2Key FROM printing_jobs WHERE temp_r2_key IS NOT NULL AND temp_expires_at < ? LIMIT 20")
-    .bind(now).all<{ id: string; tempR2Key: string }>();
-  for (const row of expired.results) {
-    await bucket.delete(row.tempR2Key).catch(() => undefined);
-    await db.prepare("UPDATE printing_jobs SET temp_r2_key = NULL, temp_expires_at = NULL WHERE id = ?").bind(row.id).run();
-  }
+  await sweepExpiredPrintTempFiles(db, bucket);
 
   if (job.tempExpiresAt && job.tempExpiresAt < now) {
-    await bucket.delete(job.tempR2Key).catch(() => undefined);
-    await db.prepare("UPDATE printing_jobs SET temp_r2_key = NULL, temp_expires_at = NULL WHERE id = ?").bind(job.id).run();
+    try {
+      await bucket.delete(job.tempR2Key);
+      await db.prepare("UPDATE printing_jobs SET temp_r2_key = NULL, temp_expires_at = NULL WHERE id = ?").bind(job.id).run();
+    } catch {
+      // Retain DB reference if R2 delete fails.
+    }
     throw new InputError(410, "The temporary file for this failed submission expired after 24 hours. Please submit the file again.");
   }
   const claim = await db.prepare("UPDATE printing_jobs SET email_status = 'PENDING' WHERE id = ? AND email_status = 'FAILED'")
@@ -484,8 +499,15 @@ async function retryStoredPrintJob(
   if ((claim.meta?.changes ?? 0) === 0) {
     return { status: 409, body: { ok: false, error: "Email delivery is already in progress or completed." } };
   }
-  const object = await bucket.get(job.tempR2Key);
+  let object: R2ObjectBody | null = null;
+  try {
+    object = await bucket.get(job.tempR2Key);
+  } catch (err) {
+    await db.prepare("UPDATE printing_jobs SET email_status = 'FAILED' WHERE id = ? AND email_status = 'PENDING'").bind(job.id).run();
+    throw err;
+  }
   if (!object) {
+    await db.prepare("UPDATE printing_jobs SET email_status = 'FAILED' WHERE id = ? AND email_status = 'PENDING'").bind(job.id).run();
     throw new InputError(410, "The temporary file is no longer available for retry. Please submit the file again.");
   }
   const bytes = new Uint8Array(await new Response(object.body).arrayBuffer());

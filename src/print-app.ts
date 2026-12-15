@@ -60,7 +60,32 @@ export function printingPage(): void {
   let category: PrintCategory = "BW_XEROX";
   let pagesRaw = "1";
   let selectedFile: File | null = null;
-  let idempotencyKey = newSubmissionKey();
+  function draftFingerprint(): string {
+    return `${personName}|${studentId}|${category}|${pagesRaw}|${selectedFile?.name ?? ""}|${selectedFile?.size ?? 0}`;
+  }
+  function loadOrCreateDraftKey(): string {
+    try {
+      const raw = sessionStorage.getItem("lh:print:draftKey");
+      if (raw) {
+        const parsed = JSON.parse(raw) as { fp?: string; key?: string };
+        if (parsed.fp === draftFingerprint() && typeof parsed.key === "string" && parsed.key) return parsed.key;
+      }
+    } catch { /* ignore storage errors */ }
+    const key = newSubmissionKey();
+    saveDraftKey(key);
+    return key;
+  }
+  function saveDraftKey(key: string): void {
+    try {
+      sessionStorage.setItem("lh:print:draftKey", JSON.stringify({ fp: draftFingerprint(), key }));
+    } catch { /* ignore storage errors */ }
+  }
+  function clearDraftKey(): void {
+    try {
+      sessionStorage.removeItem("lh:print:draftKey");
+    } catch { /* ignore storage errors */ }
+  }
+  let idempotencyKey = loadOrCreateDraftKey();
   let problems: PrintDraftProblems = {};
   let touchedSubmit = false;
   let state: SubmitState = { kind: "editing" };
@@ -135,7 +160,9 @@ export function printingPage(): void {
     category = "BW_XEROX";
     pagesRaw = "1";
     selectedFile = null;
+    clearDraftKey();
     idempotencyKey = newSubmissionKey();
+    saveDraftKey(idempotencyKey);
     problems = {};
     touchedSubmit = false;
     state = { kind: "editing" };
@@ -145,8 +172,12 @@ export function printingPage(): void {
   function markDraftEdited(): void {
     // Only allocate a new key after a completed/failed receipt or if editing changed inputs; keep same key across double-submit of identical inputs.
     if (state.kind === "sent" || state.kind === "failed") {
+      clearDraftKey();
       idempotencyKey = newSubmissionKey();
+      saveDraftKey(idempotencyKey);
       state = { kind: "editing" };
+    } else {
+      saveDraftKey(idempotencyKey);
     }
     if (touchedSubmit) {
       problems = validateCurrent();

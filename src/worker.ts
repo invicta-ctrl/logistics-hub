@@ -1,3 +1,4 @@
+import { sweepExpiredPrintTempFiles } from "./printing";
 import { handleAdminRoutes } from "./routes/admin";
 import { offerReview } from "./ai-review";
 import { EXPORT_ROWS, activityCsv, activityEtag, activityPage, activityProbe, activityTag, exportName, parseActivityQuery, readActivityEtag } from "./activity";
@@ -854,6 +855,7 @@ export default {
     }
   },
   async scheduled(_controller: ScheduledController, env: Env): Promise<void> {
+    await sweepExpiredPrintTempFiles(env.DB, env.EVIDENCE).catch((error: unknown) => { console.error("scheduled_print_temp_sweep_failed", { errorClass: classifyError(error) }); });
     if (!env.STUDENT_DIRECTORY_SOURCE_URL?.trim()) return;
     await syncStudentDirectory(env.DB, null, { env }).catch((error: unknown) => { console.error("scheduled_student_directory_sync_failed", { errorClass: classifyError(error) }); });
   }
