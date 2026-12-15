@@ -40,6 +40,11 @@ Release status: V2.0.4 on main; V2.1.0 candidate not yet recorded (QUALIFICATION
 - Reviewed unchanged: QUALITY.md — V2.0.6 AdminRouteDeps AI boundary fix (f6f0223) preserves all release gates.
 - Reviewed unchanged: README.md — V2.0.6 does not alter setup or test commands.
 - Reviewed unchanged: TECHNICAL-OVERVIEW.md — V2.0.6 does not alter runtime stack or bindings.
+- Reviewed unchanged: QUALITY.md — V2.0.7 multi-file printing and directory linking (2d4725a) preserve all release gates.
+- Reviewed unchanged: README.md — V2.0.7 does not alter setup or test commands.
+- Reviewed unchanged: TECHNICAL-OVERVIEW.md — V2.0.7 does not alter runtime stack or bindings.
+- Reviewed unchanged: ARCHITECTURE.md — V2.0.7 adds migration 0035 columns and server-side directory linking within existing D1/R2 boundaries.
+- Reviewed unchanged: DESIGN.md — V2.0.7 multi-file /print UI preserves institutional tokens and 44 px touch targets.
 - Reviewed unchanged: ARCHITECTURE.md — V2.0.6 keeps env.AI exclusively in src/worker.ts.
 - Reviewed unchanged: DESIGN.md — V2.0.6 does not alter visual design tokens or layout.
 
@@ -66,6 +71,11 @@ Release status: V2.0.4 on main; V2.1.0 candidate not yet recorded (QUALIFICATION
 - Reviewed unchanged: QUALITY.md — V2.0.6 AdminRouteDeps AI boundary fix (f6f0223) preserves all release gates.
 - Reviewed unchanged: README.md — V2.0.6 does not alter setup or test commands.
 - Reviewed unchanged: TECHNICAL-OVERVIEW.md — V2.0.6 does not alter runtime stack or bindings.
+- Reviewed unchanged: QUALITY.md — V2.0.7 multi-file printing and directory linking (2d4725a) preserve all release gates.
+- Reviewed unchanged: README.md — V2.0.7 does not alter setup or test commands.
+- Reviewed unchanged: TECHNICAL-OVERVIEW.md — V2.0.7 does not alter runtime stack or bindings.
+- Reviewed unchanged: ARCHITECTURE.md — V2.0.7 adds migration 0035 columns and server-side directory linking within existing D1/R2 boundaries.
+- Reviewed unchanged: DESIGN.md — V2.0.7 multi-file /print UI preserves institutional tokens and 44 px touch targets.
 - Reviewed unchanged: ARCHITECTURE.md — V2.0.6 keeps env.AI exclusively in src/worker.ts.
 - Reviewed unchanged: DESIGN.md — V2.0.6 does not alter visual design tokens or layout.
 - Reviewed unchanged: README.md — V2.0.2 release metadata (470ec43) does not alter setup or test commands.
@@ -92,6 +102,11 @@ Release status: V2.0.4 on main; V2.1.0 candidate not yet recorded (QUALIFICATION
 - Reviewed unchanged: QUALITY.md — V2.0.6 AdminRouteDeps AI boundary fix (f6f0223) preserves all release gates.
 - Reviewed unchanged: README.md — V2.0.6 does not alter setup or test commands.
 - Reviewed unchanged: TECHNICAL-OVERVIEW.md — V2.0.6 does not alter runtime stack or bindings.
+- Reviewed unchanged: QUALITY.md — V2.0.7 multi-file printing and directory linking (2d4725a) preserve all release gates.
+- Reviewed unchanged: README.md — V2.0.7 does not alter setup or test commands.
+- Reviewed unchanged: TECHNICAL-OVERVIEW.md — V2.0.7 does not alter runtime stack or bindings.
+- Reviewed unchanged: ARCHITECTURE.md — V2.0.7 adds migration 0035 columns and server-side directory linking within existing D1/R2 boundaries.
+- Reviewed unchanged: DESIGN.md — V2.0.7 multi-file /print UI preserves institutional tokens and 44 px touch targets.
 - Reviewed unchanged: ARCHITECTURE.md — V2.0.6 keeps env.AI exclusively in src/worker.ts.
 - Reviewed unchanged: DESIGN.md — V2.0.6 does not alter visual design tokens or layout.
 - Reviewed unchanged: README.md — V2.0.2 release metadata (d6d0c6e) does not alter setup or test commands.
@@ -118,6 +133,11 @@ Release status: V2.0.4 on main; V2.1.0 candidate not yet recorded (QUALIFICATION
 - Reviewed unchanged: QUALITY.md — V2.0.6 AdminRouteDeps AI boundary fix (f6f0223) preserves all release gates.
 - Reviewed unchanged: README.md — V2.0.6 does not alter setup or test commands.
 - Reviewed unchanged: TECHNICAL-OVERVIEW.md — V2.0.6 does not alter runtime stack or bindings.
+- Reviewed unchanged: QUALITY.md — V2.0.7 multi-file printing and directory linking (2d4725a) preserve all release gates.
+- Reviewed unchanged: README.md — V2.0.7 does not alter setup or test commands.
+- Reviewed unchanged: TECHNICAL-OVERVIEW.md — V2.0.7 does not alter runtime stack or bindings.
+- Reviewed unchanged: ARCHITECTURE.md — V2.0.7 adds migration 0035 columns and server-side directory linking within existing D1/R2 boundaries.
+- Reviewed unchanged: DESIGN.md — V2.0.7 multi-file /print UI preserves institutional tokens and 44 px touch targets.
 - Reviewed unchanged: ARCHITECTURE.md — V2.0.6 keeps env.AI exclusively in src/worker.ts.
 - Reviewed unchanged: DESIGN.md — V2.0.6 does not alter visual design tokens or layout.
 - Reviewed unchanged: README.md — V2.0.2 release metadata (bda3620) does not alter setup or test commands.
@@ -144,6 +164,11 @@ Release status: V2.0.4 on main; V2.1.0 candidate not yet recorded (QUALIFICATION
 - Reviewed unchanged: QUALITY.md — V2.0.6 AdminRouteDeps AI boundary fix (f6f0223) preserves all release gates.
 - Reviewed unchanged: README.md — V2.0.6 does not alter setup or test commands.
 - Reviewed unchanged: TECHNICAL-OVERVIEW.md — V2.0.6 does not alter runtime stack or bindings.
+- Reviewed unchanged: QUALITY.md — V2.0.7 multi-file printing and directory linking (2d4725a) preserve all release gates.
+- Reviewed unchanged: README.md — V2.0.7 does not alter setup or test commands.
+- Reviewed unchanged: TECHNICAL-OVERVIEW.md — V2.0.7 does not alter runtime stack or bindings.
+- Reviewed unchanged: ARCHITECTURE.md — V2.0.7 adds migration 0035 columns and server-side directory linking within existing D1/R2 boundaries.
+- Reviewed unchanged: DESIGN.md — V2.0.7 multi-file /print UI preserves institutional tokens and 44 px touch targets.
 - Reviewed unchanged: ARCHITECTURE.md — V2.0.6 keeps env.AI exclusively in src/worker.ts.
 - Reviewed unchanged: DESIGN.md — V2.0.6 does not alter visual design tokens or layout.
 - Reviewed unchanged: README.md — V2.0.2 release metadata (214bfc3) does not alter setup or test commands.
@@ -170,6 +195,11 @@ Release status: V2.0.4 on main; V2.1.0 candidate not yet recorded (QUALIFICATION
 - Reviewed unchanged: QUALITY.md — V2.0.6 AdminRouteDeps AI boundary fix (f6f0223) preserves all release gates.
 - Reviewed unchanged: README.md — V2.0.6 does not alter setup or test commands.
 - Reviewed unchanged: TECHNICAL-OVERVIEW.md — V2.0.6 does not alter runtime stack or bindings.
+- Reviewed unchanged: QUALITY.md — V2.0.7 multi-file printing and directory linking (2d4725a) preserve all release gates.
+- Reviewed unchanged: README.md — V2.0.7 does not alter setup or test commands.
+- Reviewed unchanged: TECHNICAL-OVERVIEW.md — V2.0.7 does not alter runtime stack or bindings.
+- Reviewed unchanged: ARCHITECTURE.md — V2.0.7 adds migration 0035 columns and server-side directory linking within existing D1/R2 boundaries.
+- Reviewed unchanged: DESIGN.md — V2.0.7 multi-file /print UI preserves institutional tokens and 44 px touch targets.
 - Reviewed unchanged: ARCHITECTURE.md — V2.0.6 keeps env.AI exclusively in src/worker.ts.
 - Reviewed unchanged: DESIGN.md — V2.0.6 does not alter visual design tokens or layout.
 - Reviewed unchanged: README.md — V2.0.2 release metadata (fd70e5b) does not alter setup or test commands.
@@ -196,6 +226,11 @@ Release status: V2.0.4 on main; V2.1.0 candidate not yet recorded (QUALIFICATION
 - Reviewed unchanged: QUALITY.md — V2.0.6 AdminRouteDeps AI boundary fix (f6f0223) preserves all release gates.
 - Reviewed unchanged: README.md — V2.0.6 does not alter setup or test commands.
 - Reviewed unchanged: TECHNICAL-OVERVIEW.md — V2.0.6 does not alter runtime stack or bindings.
+- Reviewed unchanged: QUALITY.md — V2.0.7 multi-file printing and directory linking (2d4725a) preserve all release gates.
+- Reviewed unchanged: README.md — V2.0.7 does not alter setup or test commands.
+- Reviewed unchanged: TECHNICAL-OVERVIEW.md — V2.0.7 does not alter runtime stack or bindings.
+- Reviewed unchanged: ARCHITECTURE.md — V2.0.7 adds migration 0035 columns and server-side directory linking within existing D1/R2 boundaries.
+- Reviewed unchanged: DESIGN.md — V2.0.7 multi-file /print UI preserves institutional tokens and 44 px touch targets.
 - Reviewed unchanged: ARCHITECTURE.md — V2.0.6 keeps env.AI exclusively in src/worker.ts.
 - Reviewed unchanged: DESIGN.md — V2.0.6 does not alter visual design tokens or layout.
 - Reviewed unchanged: README.md — V2.0.3 release metadata (21cbaf6) does not alter setup or test commands.

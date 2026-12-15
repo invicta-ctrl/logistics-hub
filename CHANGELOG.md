@@ -2,6 +2,15 @@
 
 A concise index of what changed in each product version/revision and accepted specification amendment. It complements, but does not replace, the authoritative accepted specifications, `docs/PRODUCT_VERSION_GOVERNANCE.md`, and detailed per-version release records. Entries here never independently prove a release was deployed.
 
+## V2.0.7 — Multi-File Printing & Directory Linking
+
+[Release record](docs/road-to-v2/releases/v2.0.7.md) · V2.0.7 candidate (`2d4725a`); pending hosted CI qualification.
+
+### What's new
+
+- Supports multi-file printing uploads (up to 10 files, 10 MB combined) with automatic file counts and combined attachments.
+- Links printing submissions server-side with staff and student directory records and shows total files in operations.
+
 ## V2.0.6 — Admin Route AI Boundary & Release Alignment
 
 [Release record](docs/road-to-v2/releases/v2.0.6.md) · V2.0.6 candidate (`f6f0223`); pending hosted CI qualification.
