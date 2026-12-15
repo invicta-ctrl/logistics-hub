@@ -4,13 +4,13 @@ A concise index of what changed in each product version/revision and accepted sp
 
 ## V2.0.4 — Security, QA & Scanner UX Hardening
 
-[Release record](docs/road-to-v2/releases/v2.0.4.md) · V2.0.4 candidate (`6affd06`); pending hosted CI qualification.
+[Release record](docs/road-to-v2/releases/v2.0.4.md) · V2.0.4 candidate (`eef8cc0`); pending hosted CI qualification.
 
 ### What's new
 
-- Security and privacy hardening enables camera=(self) for the live scanner, strips borrower JPEG EXIF metadata, enforces upload Content-Length limits, and adds rate limits across lookup, password change, and AI endpoints.
-- Data integrity and performance fixes add D1 hot-path indexes (0033), atomic audit/kit/self-service guards, and safer IndexedDB and offline sync state handling.
-- Scanner and Home UI/UX fixes resolve MediaStream lifecycle leaks, match thumbnail URLs, 44px touch targets, and mobile coordinator layout alignment.
+- Security and privacy hardening enables camera=(self) for the live scanner, strips borrower JPEG EXIF metadata, enforces streaming upload byte caps, and adds rate limits across lookup, password change, and AI endpoints.
+- Data integrity and performance fixes add D1 hot-path indexes (0033), atomic audit/kit/self-service/session guards, and safer IndexedDB and offline sync state handling.
+- Scanner, Home UI/UX, and CI/CD fixes resolve MediaStream leaks, match thumbnail URLs, 44px touch targets, mobile coordinator alignment, SHA-pinned workflows, and V2.0.4 hardening tests.
 
 ## V2.0.3 — Intelligent Scanner Viewfinder, Reticle & Shutter Dock
 
