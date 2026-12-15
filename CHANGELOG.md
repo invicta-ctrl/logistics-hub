@@ -8,9 +8,9 @@ A concise index of what changed in each product version/revision and accepted sp
 
 ### What's new
 
-- Hardens security and privacy: enables camera=(self) for the live scanner, strips borrower JPEG EXIF, caps streaming uploads, and rate-limits sensitive APIs.
+- Hardens security and privacy: enables camera=(self) for the live scanner, strips borrower JPEG metadata, caps streaming uploads, and rate-limits sensitive APIs.
 - Strengthens D1 integrity and performance with hot-path indexes (0033), atomic audit/kit/session guards, and safer offline sync handling.
-- Fixes scanner MediaStream leaks, match thumbnails, 44 px touch targets, mobile coordinator layout, SHA-pinned workflows, and V2.0.4 regression tests.
+- Fixes scanner MediaStream leaks, match thumbnails, 44 px touch targets, mobile coordinator layout, pinned workflow actions, and V2.0.4 regression tests.
 
 ## V2.0.3 — Intelligent Scanner Viewfinder, Reticle & Shutter Dock
 

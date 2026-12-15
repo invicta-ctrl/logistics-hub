@@ -1,10 +1,10 @@
 {
   "version": "V2.0.4",
-  "sourceCommit": "1d0a1c0b7d547eb1c2fea41a6e1dae4b61d0bad6",
+  "sourceCommit": "cd8f051a6c3b37f5ef3f01f211e95e6b02ca0ba2",
   "record": "docs/road-to-v2/releases/v2.0.4.md",
   "changes": [
-    "Hardens security and privacy: enables camera=(self) for the live scanner, strips borrower JPEG EXIF, caps streaming uploads, and rate-limits sensitive APIs.",
+    "Hardens security and privacy: enables camera=(self) for the live scanner, strips borrower JPEG metadata, caps streaming uploads, and rate-limits sensitive APIs.",
     "Strengthens D1 integrity and performance with hot-path indexes (0033), atomic audit/kit/session guards, and safer offline sync handling.",
-    "Fixes scanner MediaStream leaks, match thumbnails, 44 px touch targets, mobile coordinator layout, SHA-pinned workflows, and V2.0.4 regression tests."
+    "Fixes scanner MediaStream leaks, match thumbnails, 44 px touch targets, mobile coordinator layout, pinned workflow actions, and V2.0.4 regression tests."
   ]
 }
