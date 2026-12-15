@@ -3,7 +3,7 @@
   "sourceCommit": "90abac9db03822f755d72235a76920cc9a6e73d1",
   "record": "docs/road-to-v2/releases/v2.1.md",
   "changes": [
-    "Completes RTV3-01 Foundation and Operability verification (F2/F3/F4/F7) with X-Request-Id and AI-disabled graceful degradation tests.",
-    "Adds Matt Pocock agent skills configuration in `docs/agents/` (`issue-tracker.md`, `triage-labels.md`, `domain.md`) and `AGENTS.md`."
+    "Completes V2.1 foundation work (F1-F8): offline poison-record quarantine, request IDs, and AI-disabled fallback.",
+    "Adds agent issue-tracker, triage-label, and domain guide docs for repository workflows."
   ]
 }
