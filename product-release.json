@@ -1,7 +1,7 @@
 {
-  "version": "V2.2.0",
-  "sourceCommit": "ff8f0f2dced14aec343316974d22053eb8e42e0d",
-  "record": "docs/road-to-v2/releases/v2.2.0.md",
+  "version": "V2.2",
+  "sourceCommit": "e2479cf7d4efed236a82bc20a4adeca2298a4103",
+  "record": "docs/road-to-v2/releases/v2.2.md",
   "changes": [
     "Refactors staff interactive surfaces onto React 19, React Router 8, Tailwind CSS v4, shadcn/ui, and Lucide React, splitting staff CSS and adaptive polling for slow networks.",
     "Adds a customizable D1-persisted Personal Homespace (/staff/home), a shared DoL Team Workspace (/staff/team), and a compact floating multi-field Batch Edit Dock.",

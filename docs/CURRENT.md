@@ -12,7 +12,7 @@ Visual baseline if applicable: Figma removed per 2026-12-17 owner directive; pub
 Acceptance and verification: `npm run lint`, `npm run typecheck`, `npm run build`, `npm run test:license`, `npm run verify:privacy`, Vitest unit/Worker suites, Playwright browser + Worker E2E suites, `node scripts/check-governance.mjs`, `node scripts/check-docs.mjs --staged`, and `node scripts/check-release-metadata.mjs`.
 Results / evidence / unrun checks: PASS `lint`, `typecheck`, `build` (after final edit); PASS `test:license` (352 dependencies, 0 failures); PASS `verify:privacy` (1328 files scanned, 0 matches); PASS `worker-v115-phone.spec.ts` (5/5 after final edit); PASS 118/118 key Playwright browser suite (`governance-visual`, `home`, `catalogue`, `shell`, `staff-shell`, before final 17-line `staff-core.css` coarse-pointer append); PASS 74/75 Vitest suites non-parallel + 45/47 `production-release.test.ts` (1 skipped, 1 Windows-only `bash` `spawnSync` ENOENT at line 695).
 Next exact action and stop condition: Owner review of `feat/v2.2-workspace-overhaul` at `http://127.0.0.1:8791`; stop before push, merge, or production D1/R2 migration/deploy.
-Release status: V2.1.4 on baseline `843859a`; V2.2.0 candidate (`ff8f0f2`) recorded on `feat/v2.2-workspace-overhaul` (QUALIFICATION_PENDING).
+Release status: V2.1.4 on baseline `843859a`; V2.2 candidate (`e2479cf`) recorded on `feat/v2.2-workspace-overhaul` (QUALIFICATION_PENDING).
 
 - Reviewed unchanged: QUALITY.md — V2.2.0 preserves all release gates, privacy scans, and verification requirements.
 - Reviewed unchanged: README.md — V2.2.0 release metadata (`ff8f0f2`) does not alter setup, scripts, or test commands.
@@ -20,6 +20,7 @@ Release status: V2.1.4 on baseline `843859a`; V2.2.0 candidate (`ff8f0f2`) recor
 - Reviewed unchanged: DESIGN.md — vite and minimatch security patch does not alter visual design tokens or layout.
 - Reviewed unchanged: TECHNICAL-OVERVIEW.md — vite and minimatch security patch preserves runtime stack versions and bindings.
 - Reviewed unchanged: README.md — vite and minimatch security patch does not alter setup, scripts, or test commands.
+- Reviewed unchanged: README.md — V2.2 release metadata (`e2479cf`) does not alter setup, scripts, or test commands.
 - Reviewed unchanged: CHANGELOG.md — dependency patch is included in the V2.2 release candidate before main integration.
 
 - Reviewed unchanged: README.md — licenses/assets.json sha256 update for public/theme-boot.js does not alter setup or test commands.

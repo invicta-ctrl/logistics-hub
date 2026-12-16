@@ -4,7 +4,7 @@ A concise index of what changed in each product version/revision and accepted sp
 
 ## V2.2 — Workspace, Homespace, Team, Directory & React/Tailwind Overhaul
 
-[Release record](docs/road-to-v2/releases/v2.2.md) · V2.2 candidate; pending hosted CI qualification.
+[Release record](docs/road-to-v2/releases/v2.2.md) · V2.2 candidate (`e2479cf`); pending hosted CI qualification.
 
 ### What's new
 
