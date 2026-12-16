@@ -497,4 +497,126 @@ describe("Printing system & unified operations tracking", () => {
     expect(ops.printingJobs[0]).toMatchObject({ fileCount: 2 });
     expect(ops.printingJobs[0]!.files).toHaveLength(2);
   });
+
+  it("handles USC printing jobs as no-charge, requires event/specifics, excludes from balances, and rejects payments", async () => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(
+      new Response(JSON.stringify({ id: "resend-usc" }), { status: 200, headers: { "content-type": "application/json" } })
+    );
+    const staffCookie = await signIn("staff.dol", "correct horse battery");
+
+    // Missing uscEvent / uscSpecifics -> 400
+    const missingForm = buildPrintForm({ personName: "USC Officer", studentId: "20249901", category: "FULL_COLOR", pages: "2" });
+    missingForm.set("usageType", "USC");
+    const badRes = await call("/api/public/printing/submit", { method: "POST", headers: { origin }, body: missingForm });
+    expect(badRes.status).toBe(400);
+
+    // Valid USC submission
+    const uscForm = buildPrintForm({ personName: "USC Officer", studentId: "20249901", category: "FULL_COLOR", pages: "4" });
+    uscForm.set("usageType", "USC");
+    uscForm.set("uscEvent", "General Assembly");
+    uscForm.set("uscSpecifics", "Registration sheets");
+    const okRes = await call("/api/public/printing/submit", { method: "POST", headers: { origin }, body: uscForm });
+    expect(okRes.status).toBe(201);
+    const { job } = await okRes.json() as { job: { id: string; usageType: string; uscEvent: string; uscSpecifics: string } };
+    expect(job).toMatchObject({ usageType: "USC", uscEvent: "General Assembly", uscSpecifics: "Registration sheets" });
+
+    // recordPrintPayment -> 409
+    const payRes = await call(`/api/staff/printing/${job.id}/payments`, {
+      method: "POST",
+      headers: { origin, cookie: staffCookie, "content-type": "application/json" },
+      body: JSON.stringify({ amountCentavos: 100, idempotencyKey: `usc-pay-${crypto.randomUUID()}` })
+    });
+    expect(payRes.status).toBe(409);
+
+    // Excluded from outstandingCentavos and totalChargedCentavos, paymentStatus = NO_CHARGE, balanceCentavos = 0
+    const opsRes = await call("/api/staff/operations?person=20249901", { headers: { cookie: staffCookie } });
+    expect(opsRes.status).toBe(200);
+    const ops = await opsRes.json() as {
+      summary: { totalChargedCentavos: number; outstandingCentavos: number; unpaidCount: number };
+      printingJobs: Array<{ id: string; usageType: string; balanceCentavos: number; paymentStatus: string }>;
+      balances: unknown[];
+    };
+    expect(ops.summary.totalChargedCentavos).toBe(0);
+    expect(ops.summary.outstandingCentavos).toBe(0);
+    expect(ops.summary.unpaidCount).toBe(0);
+    expect(ops.balances).toHaveLength(0);
+    expect(ops.printingJobs[0]).toMatchObject({ id: job.id, usageType: "USC", balanceCentavos: 0, paymentStatus: "NO_CHARGE" });
+  });
+
+  it("normalizes names and student IDs, adopts directory full_name, and issues sequential PR-0001 / PR-0002 references", async () => {
+    vi.spyOn(globalThis, "fetch").mockImplementation(async () =>
+      new Response(JSON.stringify({ id: "resend-norm" }), { status: 200, headers: { "content-type": "application/json" } })
+    );
+    const { normalizePrintName, normalizeStudentId } = await import("../src/printing-policy");
+    expect(normalizePrintName("  ELENA   B.   CRUZ  ")).toBe("Elena B. Cruz");
+    expect(normalizePrintName("elena b. cruz")).toBe("Elena B. Cruz");
+    expect(normalizePrintName("DeLaCruz")).toBe("DeLaCruz");
+    expect(normalizeStudentId(" 2024 1234-a ")).toBe("20241234-A");
+
+    sqlite.prepare("INSERT OR REPLACE INTO student_directory(student_id, full_name, active, generation, updated_at) VALUES ('20248888', 'MARIA CLARA REYES', 1, 1, '2026-12-16T00:00:00Z')").run();
+
+    const f1 = buildPrintForm({ personName: "wrong typed name", studentId: " 2024 8888 ", category: "BW_XEROX", pages: "1" });
+    const r1 = await call("/api/public/printing/submit", { method: "POST", headers: { origin }, body: f1 });
+    expect(r1.status).toBe(201);
+    const j1 = (await r1.json() as { job: { reference: string; personName: string; studentId: string } }).job;
+    expect(j1.reference).toBe("PR-0001");
+    expect(j1.studentId).toBe("20248888");
+    expect(j1.personName).toBe("Maria Clara Reyes");
+
+    const f2 = buildPrintForm({ personName: "juan   dela   cruz", studentId: "20247777", category: "BW_XEROX", pages: "1" });
+    const r2 = await call("/api/public/printing/submit", { method: "POST", headers: { origin }, body: f2 });
+    expect(r2.status).toBe(201);
+    const j2 = (await r2.json() as { job: { reference: string; personName: string } }).job;
+    expect(j2.reference).toBe("PR-0002");
+    expect(j2.personName).toBe("Juan Dela Cruz");
+  });
+
+  it("lists public paper items, records catalogued paper usage & STOCK_OUT, and supports manual paper fallback", async () => {
+    vi.spyOn(globalThis, "fetch").mockImplementation(async () =>
+      new Response(JSON.stringify({ id: "resend-paper" }), { status: 200, headers: { "content-type": "application/json" } })
+    );
+    sqlite.prepare("INSERT INTO items(id, name, category, stock_area, item_type, unit, status, catalog_type, reorder_threshold, lending_audience, approval_required, needs_review) VALUES ('ITM-PAPER-1', 'Short Bond Paper', 'OFFICE SUPPLIES', 'Inventory', 'Consumable', 'sheets', 'ACTIVE', 'OFFICE_INVENTORY', 10, 'NOT_AVAILABLE_FOR_LENDING', 0, 0)").run();
+    sqlite.prepare("INSERT INTO inventory_movements(id, created_at, movement_type, direction, item_id, quantity, unit, signed_quantity, actor_user_id, status) VALUES ('MOV-PAPER-OPEN', '2026-12-16T00:00:00Z', 'OPENING_BALANCE', 'IN', 'ITM-PAPER-1', 100, 'sheets', 100, 'ACC-STAFF', 'POSTED')").run();
+
+    const papersRes = await call("/api/public/printing/papers");
+    expect(papersRes.status).toBe(200);
+    const papersData = await papersRes.json() as { papers: Array<{ id: string; name: string; unit: string }> };
+    expect(papersData.papers.some((p) => p.id === "ITM-PAPER-1" && p.name === "Short Bond Paper")).toBe(true);
+
+    // Catalogued paper submission -> audit_log + STOCK_OUT
+    const catForm = buildPrintForm({ personName: "Paper User", studentId: "20246666", category: "BW_XEROX", pages: "5" });
+    catForm.set("paperItemId", "ITM-PAPER-1");
+    const catRes = await call("/api/public/printing/submit", { method: "POST", headers: { origin }, body: catForm });
+    expect(catRes.status).toBe(201);
+    const catJob = (await catRes.json() as { job: { id: string; paperItemId: string; paperLabel: string } }).job;
+    expect(catJob).toMatchObject({ paperItemId: "ITM-PAPER-1", paperLabel: "Short Bond Paper" });
+
+    const auditRow = sqlite.prepare("SELECT action, entity_id FROM audit_log WHERE action = 'PRINT_PAPER_USED' AND entity_id = 'ITM-PAPER-1'").get() as { action: string; entity_id: string } | undefined;
+    expect(auditRow).toBeTruthy();
+
+    const movRow = sqlite.prepare("SELECT movement_type, signed_quantity, related_entity_id FROM inventory_movements WHERE related_entity_type = 'PRINTING' AND related_entity_id = ?").get(catJob.id) as { movement_type: string; signed_quantity: number; related_entity_id: string } | undefined;
+    expect(movRow).toMatchObject({ movement_type: "STOCK_OUT", signed_quantity: -5, related_entity_id: catJob.id });
+
+    // Manual paper fallback
+    const manForm = buildPrintForm({ personName: "Manual Paper User", studentId: "20246667", category: "BW_XEROX", pages: "2" });
+    manForm.set("paperItemId", "MANUAL");
+    manForm.set("paperLabel", "A4 Glossy");
+    const manRes = await call("/api/public/printing/submit", { method: "POST", headers: { origin }, body: manForm });
+    expect(manRes.status).toBe(201);
+    const manJob = (await manRes.json() as { job: { paperItemId: string | null; paperLabel: string } }).job;
+    expect(manJob).toMatchObject({ paperItemId: null, paperLabel: "A4 Glossy" });
+  });
+
+  it("detects page counts from PNG, 3-page PDF, and 4-slide PPTX bytes", async () => {
+    const { detectPageCountFromBytes } = await import("../src/print-page-count");
+
+    const pngBytes = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+    expect(detectPageCountFromBytes(pngBytes, "photo.png")).toBe(1);
+
+    const pdfText = "%PDF-1.4\n1 0 obj << /Type /Pages /Count 3 >> endobj\n2 0 obj << /Type /Page >> endobj\n3 0 obj << /Type /Page >> endobj\n4 0 obj << /Type /Page >> endobj\n";
+    expect(detectPageCountFromBytes(new TextEncoder().encode(pdfText), "slides.pdf")).toBe(3);
+
+    const pptxText = "PK\x03\x04ppt/slides/slide1.xmlPK\x03\x04ppt/slides/slide2.xmlPK\x03\x04ppt/slides/slide3.xmlPK\x03\x04ppt/slides/slide4.xml";
+    expect(detectPageCountFromBytes(new TextEncoder().encode(pptxText), "deck.pptx")).toBe(4);
+  });
 });

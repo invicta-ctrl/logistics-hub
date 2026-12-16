@@ -172,6 +172,134 @@
   white-space: nowrap;
 }
 
+.print-purpose {
+  display: grid;
+  gap: .625rem;
+  min-width: 0;
+}
+
+@media (min-width: 520px) {
+  .print-purpose {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+.print-purpose__btn {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: .25rem;
+  min-height: 3.5rem;
+  padding: .75rem .875rem;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  background: var(--bg);
+  color: var(--ink);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color var(--dur-2), background-color var(--dur-2);
+}
+
+.print-purpose__btn:hover {
+  border-color: var(--brand);
+}
+
+.print-purpose__btn[aria-pressed="true"] {
+  border-color: var(--brand);
+  background: var(--brand-tint);
+}
+
+.print-purpose__btn:focus-visible {
+  outline: none;
+  box-shadow: var(--focus);
+}
+
+.print-purpose__title {
+  font-weight: 600;
+  font-size: var(--text-base);
+}
+
+.print-purpose__sub {
+  font-size: var(--text-xs);
+  color: var(--muted);
+}
+
+.print-usc-fields {
+  display: grid;
+  gap: .875rem;
+  padding: .875rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface-alt, rgba(0, 0, 0, .02));
+}
+
+.print-file-list {
+  list-style: none;
+  margin: .5rem 0 0;
+  padding: 0;
+  display: grid;
+  gap: .5rem;
+}
+
+.print-file-list__item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .75rem;
+  padding: .5rem .75rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--bg);
+}
+
+.print-file-list__meta {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: .125rem;
+}
+
+.print-file-list__name {
+  font-weight: 500;
+  font-size: var(--text-sm);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.print-file-list__sub {
+  font-size: var(--text-xs);
+  color: var(--muted);
+}
+
+.print-file-list__remove {
+  flex: none;
+  min-width: 2.75rem;
+  min-height: 2.75rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--ink);
+  font-size: 1.125rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.print-file-list__remove:hover {
+  border-color: var(--brand);
+  color: var(--brand);
+}
+
+.print-pages-hint {
+  margin: .25rem 0 0;
+  font-size: var(--text-xs);
+  color: var(--muted);
+}
+
 .print-pages-wrap {
   display: grid;
   gap: .5rem;

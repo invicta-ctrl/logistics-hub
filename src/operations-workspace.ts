@@ -6,6 +6,7 @@ import {
   type PrintEmailStatus,
   type PrintFulfillmentStatus,
   type PrintPaymentStatus,
+  type PrintUsageType,
   formatPesos
 } from "./printing-policy";
 import { type Session, loadSession, shell } from "./staff-shell";
@@ -36,6 +37,11 @@ type PrintingJob = {
   reference: string;
   personName: string;
   studentId: string;
+  usageType?: PrintUsageType;
+  uscEvent?: string | null;
+  uscSpecifics?: string | null;
+  paperItemId?: string | null;
+  paperLabel?: string | null;
   category: string;
   categoryLabel: string;
   pages: number;
@@ -152,6 +158,7 @@ function newKey(): string {
 function paymentTagClass(status: PrintPaymentStatus): string {
   if (status === "PAID") return "tag--ok";
   if (status === "PARTIALLY_PAID") return "tag--gold";
+  if (status === "NO_CHARGE") return "tag--gold";
   return "tag--warn";
 }
 
@@ -224,6 +231,7 @@ export async function operationsWorkspace(): Promise<void> {
           <option value="UNPAID" ${paymentStatus === "UNPAID" ? "selected" : ""}>Unpaid</option>
           <option value="PARTIALLY_PAID" ${paymentStatus === "PARTIALLY_PAID" ? "selected" : ""}>Partially paid</option>
           <option value="PAID" ${paymentStatus === "PAID" ? "selected" : ""}>Paid</option>
+          <option value="NO_CHARGE" ${paymentStatus === "NO_CHARGE" ? "selected" : ""}>USC (no charge)</option>
         </select>
       </div>
       <div class="op-filters__actions">
@@ -316,9 +324,13 @@ export async function operationsWorkspace(): Promise<void> {
         `${job.personName} (${job.studentId})`,
         html`
           <dl class="print-summary__list">
+            <div class="print-summary__item"><dt>Purpose</dt><dd>${job.usageType === "USC" ? html`<span class="tag tag--gold">USC</span> Recorded for USC consumption` : "Personal use"}</dd></div>
+            ${job.usageType === "USC" && job.uscEvent ? html`<div class="print-summary__item"><dt>USC event</dt><dd>${job.uscEvent}</dd></div>` : ""}
+            ${job.usageType === "USC" && job.uscSpecifics ? html`<div class="print-summary__item"><dt>Specifics</dt><dd>${job.uscSpecifics}</dd></div>` : ""}
             <div class="print-summary__item"><dt>Printing type</dt><dd>${job.categoryLabel}</dd></div>
+            ${job.paperLabel ? html`<div class="print-summary__item"><dt>Paper / size</dt><dd>${job.paperItemId ? html`<a href="/staff/items?item=${encodeURIComponent(job.paperItemId)}" data-route>${job.paperLabel}</a>` : job.paperLabel}</dd></div>` : ""}
             <div class="print-summary__item"><dt>Pages &amp; rate</dt><dd>${job.pages} × ${formatPesos(job.rateCentavos)}</dd></div>
-            <div class="print-summary__item"><dt>Total charge</dt><dd>${formatPesos(job.totalCentavos)}</dd></div>
+            <div class="print-summary__item"><dt>Total charge</dt><dd>${job.usageType === "USC" ? "₱0 (USC — no charge)" : formatPesos(job.totalCentavos)}</dd></div>
             <div class="print-summary__item"><dt>Collected</dt><dd>${formatPesos(job.paidCentavos)}</dd></div>
             <div class="print-summary__item"><dt>Outstanding balance</dt><dd><strong>${formatPesos(job.balanceCentavos)}</strong></dd></div>
             <div class="print-summary__item"><dt>Payment status</dt><dd><span class="tag ${paymentTagClass(job.paymentStatus)}">${PRINT_PAYMENT_LABELS[job.paymentStatus]}</span></dd></div>
@@ -354,24 +366,28 @@ export async function operationsWorkspace(): Promise<void> {
 
           <section class="op-sheet-section" aria-labelledby="sheet-payment-title">
             <h3 id="sheet-payment-title">Cash payment (cash only)</h3>
-            <p class="op-note">Printing payments are cash only at the Logistics Hub office.</p>
-            ${job.balanceCentavos > 0 ? html`
-              <form class="op-sheet-form" id="sheet-payment-form">
-                <div class="op-sheet-form__row">
-                  <div class="field">
-                    <label for="sheet-payment-amount">Amount in pesos (max ${formatPesos(job.balanceCentavos)})</label>
-                    <input id="sheet-payment-amount" name="amount" type="text" inputmode="decimal" value="${remainingPesos}" required />
-                  </div>
-                  <div class="field">
-                    <label for="sheet-payment-note">Note (optional)</label>
-                    <input id="sheet-payment-note" name="note" maxlength="300" autocomplete="off" placeholder="Cash at office" />
-                  </div>
-                </div>
-                <div class="op-filters__actions">
-                  <button type="submit" class="button button--primary">Record payment</button>
-                </div>
-              </form>
-            ` : html`<p class="muted">This job is paid in full.</p>`}
+            ${job.usageType === "USC"
+              ? html`<p class="muted">USC use — recorded for consumption only, no payment required</p>`
+              : html`
+                <p class="op-note">Printing payments are cash only at the Logistics Hub office.</p>
+                ${job.balanceCentavos > 0 ? html`
+                  <form class="op-sheet-form" id="sheet-payment-form">
+                    <div class="op-sheet-form__row">
+                      <div class="field">
+                        <label for="sheet-payment-amount">Amount in pesos (max ${formatPesos(job.balanceCentavos)})</label>
+                        <input id="sheet-payment-amount" name="amount" type="text" inputmode="decimal" value="${remainingPesos}" required />
+                      </div>
+                      <div class="field">
+                        <label for="sheet-payment-note">Note (optional)</label>
+                        <input id="sheet-payment-note" name="note" maxlength="300" autocomplete="off" placeholder="Cash at office" />
+                      </div>
+                    </div>
+                    <div class="op-filters__actions">
+                      <button type="submit" class="button button--primary">Record payment</button>
+                    </div>
+                  </form>
+                ` : html`<p class="muted">This job is paid in full.</p>`}
+              `}
           </section>
 
           ${isAdmin ? html`
@@ -577,8 +593,8 @@ export async function operationsWorkspace(): Promise<void> {
         : html`<ul class="op-list">${data.printingJobs.map((job) => html`
             <li class="op-row">
               <div class="op-row__main">
-                <p class="op-row__title"><span class="mono">${job.reference}</span> · ${job.personName} (<span class="mono">${job.studentId}</span>)</p>
-                <p class="op-row__meta">${job.categoryLabel} · ${job.pages} ${job.pages === 1 ? "page" : "pages"} · ${job.fileName} · ${formatDateTime(job.createdAt)}</p>
+                <p class="op-row__title"><span class="mono">${job.reference}</span> · ${job.personName} (<span class="mono">${job.studentId}</span>)${job.usageType === "USC" ? html` <span class="tag tag--gold">USC</span>` : ""}</p>
+                <p class="op-row__meta">${job.categoryLabel}${job.paperLabel ? ` · ${job.paperLabel}` : ""} · ${job.pages} ${job.pages === 1 ? "page" : "pages"} · ${job.fileName} · ${formatDateTime(job.createdAt)}${job.usageType === "USC" && job.uscEvent ? ` · ${job.uscEvent}${job.uscSpecifics ? ` — ${job.uscSpecifics}` : ""}` : ""}</p>
                 <div class="op-badges">
                   <span class="tag ${emailTagClass(job.emailStatus)}">${emailLabel(job.emailStatus)}</span>
                   <span class="tag">${job.fulfillmentLabel}</span>
@@ -586,7 +602,7 @@ export async function operationsWorkspace(): Promise<void> {
                 </div>
               </div>
               <div class="op-row__end">
-                <span class="op-row__amount">${formatPesos(job.totalCentavos)}${job.balanceCentavos > 0 ? html` <span class="muted">(${formatPesos(job.balanceCentavos)} due)</span>` : ""}</span>
+                <span class="op-row__amount">${job.usageType === "USC" ? "₱0 (USC)" : html`${formatPesos(job.totalCentavos)}${job.balanceCentavos > 0 ? html` <span class="muted">(${formatPesos(job.balanceCentavos)} due)</span>` : ""}`}</span>
                 ${job.emailStatus === "FAILED" ? html`<button type="button" class="button button--secondary button--sm" data-retry-job="${job.id}">Retry email</button>` : ""}
                 <button type="button" class="button button--primary button--sm" data-open-job="${job.id}">Details &amp; payments</button>
               </div>

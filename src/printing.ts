@@ -13,19 +13,22 @@ import {
   type PrintEmailStatus,
   type PrintFulfillmentStatus,
   type PrintPaymentStatus,
+  type PrintUsageType,
   calculatePrintTotal,
   derivePaymentStatus,
   formatPesos,
   hasAllowedPrintExtension,
-  isPrintCategory
+  isPrintCategory,
+  isPrintUsageType,
+  normalizePrintName,
+  normalizeStudentId
 } from "./printing-policy";
 
 export const PRINT_JOB_ID = /^PRN-[0-9a-f-]{36}$/;
-const PRINT_REFERENCE_PATTERN = /^PR-[0-9A-HJ-NP-TV-Z]{4}-[0-9A-HJ-NP-TV-Z]{4}$/;
+const PRINT_REFERENCE_PATTERN = /^PR-(?:\d{4,}|[0-9A-HJ-NP-TV-Z]{4}-[0-9A-HJ-NP-TV-Z]{4})$/;
 const IDEMPOTENCY_KEY = /^[A-Za-z0-9-]{8,80}$/;
 const TEMP_PREFIX = "printing-tmp/";
 const TEMP_TTL_MS = 24 * 60 * 60 * 1000;
-const REFERENCE_ALPHABET = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
 
 export type PrintEmailEnv = {
   RESEND_API_KEY?: string;
@@ -40,6 +43,11 @@ export type PrintJobReceipt = {
   reference: string;
   personName: string;
   studentId: string;
+  usageType: PrintUsageType;
+  uscEvent: string | null;
+  uscSpecifics: string | null;
+  paperItemId: string | null;
+  paperLabel: string | null;
   category: PrintCategory;
   categoryLabel: string;
   pages: number;
@@ -62,6 +70,11 @@ type JobRow = {
   idempotencyKey: string;
   personName: string;
   studentId: string;
+  usageType: PrintUsageType;
+  uscEvent: string | null;
+  uscSpecifics: string | null;
+  paperItemId: string | null;
+  paperLabel: string | null;
   category: PrintCategory;
   pages: number;
   rateCentavos: number;
@@ -145,14 +158,55 @@ function sanitizeFileName(rawName: string): string {
   return cleaned || "document";
 }
 
-function makeReference(id: string): string {
-  let bits = Number.parseInt(id.replace(/^PRN-/, "").replace(/-/g, "").slice(0, 10), 16);
-  let code = "";
-  for (let i = 0; i < 8; i++) {
-    code = REFERENCE_ALPHABET[bits % 32] + code;
-    bits = Math.floor(bits / 32);
+async function nextPrintReference(db: D1Database): Promise<string> {
+  const row = await db.prepare(
+    "SELECT COALESCE(MAX(CAST(SUBSTR(reference, 4) AS INTEGER)), 0) AS maxNum FROM printing_jobs WHERE reference GLOB 'PR-[0-9]*'"
+  ).first<{ maxNum: number }>();
+  const next = (row?.maxNum ?? 0) + 1;
+  return `PR-${String(next).padStart(4, "0")}`;
+}
+
+async function resolvePrintPerson(
+  db: D1Database,
+  rawName: string,
+  rawStudentId: string
+): Promise<{
+  personName: string;
+  studentId: string;
+  directoryPersonId: string | null;
+  directoryAccountId: string | null;
+  directoryDepartment: string | null;
+  directorySource: "STAFF_DIRECTORY" | "STUDENT_DIRECTORY" | "UNMATCHED";
+}> {
+  const studentId = normalizeStudentId(rawStudentId);
+  let personName = normalizePrintName(rawName);
+  let directoryPersonId: string | null = null;
+  let directoryAccountId: string | null = null;
+  let directoryDepartment: string | null = null;
+  let directorySource: "STAFF_DIRECTORY" | "STUDENT_DIRECTORY" | "UNMATCHED" = "UNMATCHED";
+
+  const staffMatch = await db.prepare(
+    "SELECT id, account_id AS accountId, department, full_name AS fullName FROM staff_directory WHERE UPPER(REPLACE(TRIM(student_id), ' ', '')) = ? AND active = 1 LIMIT 1"
+  ).bind(studentId).first<{ id: string; accountId: string | null; department: string | null; fullName: string }>();
+  if (staffMatch) {
+    directoryPersonId = staffMatch.id;
+    directoryAccountId = staffMatch.accountId;
+    directoryDepartment = staffMatch.department;
+    directorySource = "STAFF_DIRECTORY";
+    const canonicalName = normalizePrintName(staffMatch.fullName);
+    if (canonicalName) personName = canonicalName;
+  } else {
+    const studentMatch = await db.prepare(
+      "SELECT student_id AS studentId, full_name AS fullName FROM student_directory WHERE UPPER(REPLACE(TRIM(student_id), ' ', '')) = ? AND active = 1 LIMIT 1"
+    ).bind(studentId).first<{ studentId: string; fullName: string }>();
+    if (studentMatch) {
+      directorySource = "STUDENT_DIRECTORY";
+      const canonicalName = normalizePrintName(studentMatch.fullName);
+      if (canonicalName) personName = canonicalName;
+    }
   }
-  return `PR-${code.slice(0, 4)}-${code.slice(4)}`;
+
+  return { personName, studentId, directoryPersonId, directoryAccountId, directoryDepartment, directorySource };
 }
 
 async function sha256Hex(bytes: Uint8Array): Promise<string> {
@@ -177,6 +231,11 @@ function toReceipt(row: JobRow, alreadySubmitted = false): PrintJobReceipt {
     reference: row.reference,
     personName: row.personName,
     studentId: row.studentId,
+    usageType: row.usageType ?? "PERSONAL",
+    uscEvent: row.uscEvent ?? null,
+    uscSpecifics: row.uscSpecifics ?? null,
+    paperItemId: row.paperItemId ?? null,
+    paperLabel: row.paperLabel ?? null,
     category: row.category,
     categoryLabel: PRINT_CATEGORY_LABELS[row.category],
     pages: row.pages,
@@ -209,12 +268,29 @@ interface PrintFilePayload extends PrintFileMeta {
   bytes: Uint8Array;
 }
 
+export type PrintPaperItem = {
+  id: string;
+  name: string;
+  unit: string;
+};
+
+export async function listPrintPaperItems(db: D1Database): Promise<PrintPaperItem[]> {
+  const { results } = await db.prepare(
+    "SELECT id, name, unit FROM items WHERE status = 'ACTIVE' AND (LOWER(name) LIKE '%paper%' OR LOWER(COALESCE(aliases, '')) LIKE '%paper%') ORDER BY name ASC LIMIT 100"
+  ).all<PrintPaperItem>();
+  return results;
+}
+
 export async function sendPrintEmail(
   env: PrintEmailEnv,
   job: {
     reference: string;
     personName: string;
     studentId: string;
+    usageType?: PrintUsageType;
+    uscEvent?: string | null;
+    uscSpecifics?: string | null;
+    paperLabel?: string | null;
     category: PrintCategory;
     pages: number;
     rateCentavos: number;
@@ -243,6 +319,7 @@ export async function sendPrintEmail(
   }
 
   const categoryLabel = PRINT_CATEGORY_LABELS[job.category];
+  const isUsc = job.usageType === "USC";
   const subject = `[Printing ${job.reference}] ${job.personName} (${job.studentId}) — ${categoryLabel}, ${job.pages} ${job.pages === 1 ? "page" : "pages"}`;
   const text = [
     "HAU USC Department of Logistics — Printing Submission",
@@ -251,10 +328,14 @@ export async function sendPrintEmail(
     `Submitted at: ${job.createdAt}`,
     `Name: ${job.personName}`,
     `Student ID: ${job.studentId}`,
+    `Purpose: ${isUsc ? "USC use (no charge)" : "Personal use"}`,
+    ...(isUsc && job.uscEvent ? [`USC event: ${job.uscEvent}`] : []),
+    ...(isUsc && job.uscSpecifics ? [`USC specifics: ${job.uscSpecifics}`] : []),
     `Printing type: ${categoryLabel}`,
+    ...(job.paperLabel ? [`Paper / size: ${job.paperLabel}`] : []),
     `Pages: ${job.pages}`,
-    `Rate per page: ${formatPesos(job.rateCentavos)}`,
-    `Estimated total: ${formatPesos(job.totalCentavos)}`,
+    `Rate per page: ${isUsc ? "₱0 (USC)" : formatPesos(job.rateCentavos)}`,
+    `Estimated total: ${isUsc ? "₱0 (USC — no charge)" : formatPesos(job.totalCentavos)}`,
     `Attachment: ${job.fileName}`
   ].join("\n");
 
@@ -307,6 +388,8 @@ async function sweepExpiredTempFiles(db: D1Database, bucket: R2Bucket): Promise<
 }
 
 const JOB_SELECT = `SELECT id, reference, idempotency_key AS idempotencyKey, person_name AS personName, student_id AS studentId,
+  usage_type AS usageType, usc_event AS uscEvent, usc_specifics AS uscSpecifics,
+  paper_item_id AS paperItemId, paper_label AS paperLabel,
   category, pages, rate_centavos AS rateCentavos, total_centavos AS totalCentavos, file_name AS fileName, file_mime AS fileMime,
   file_size AS fileSize, file_sha256 AS fileSha256, file_count AS fileCount, files_json AS filesJson,
   temp_r2_keys_json AS tempR2KeysJson, directory_person_id AS directoryPersonId,
@@ -346,10 +429,48 @@ export async function submitPrintJob(
     return retryStoredPrintJob(db, bucket, env, existing, "PUBLIC");
   }
 
-  const personName = cleanText(form.get("personName"), "Full name", 120, true)!;
-  const studentIdRaw = cleanText(form.get("studentId"), "Student ID number", 30, true)!.toUpperCase();
-  if (!PRINT_STUDENT_ID_PATTERN.test(studentIdRaw)) {
+  const rawPersonName = cleanText(form.get("personName"), "Full name", 120, true)!;
+  const rawStudentId = cleanText(form.get("studentId"), "Student ID number", 30, true)!;
+  const normalizedId = normalizeStudentId(rawStudentId);
+  if (!PRINT_STUDENT_ID_PATTERN.test(normalizedId)) {
     throw new InputError(400, "Student ID number may use only letters, digits, and dashes (3 to 30 characters).");
+  }
+
+  const rawUsageType = form.get("usageType");
+  let usageType: PrintUsageType = "PERSONAL";
+  if (rawUsageType !== null && rawUsageType !== undefined && String(rawUsageType).trim() !== "") {
+    const trimmedUsage = String(rawUsageType).trim().toUpperCase();
+    if (!isPrintUsageType(trimmedUsage)) {
+      throw new InputError(400, "Choose either Personal use or USC use.");
+    }
+    usageType = trimmedUsage;
+  }
+  const uscEvent = usageType === "USC" ? cleanText(form.get("uscEvent"), "USC event", 120, true)! : null;
+  const uscSpecifics = usageType === "USC" ? cleanText(form.get("uscSpecifics"), "USC specifics", 300, true)! : null;
+
+  const rawPaperItemId = form.get("paperItemId");
+  const paperItemIdInput = typeof rawPaperItemId === "string" ? rawPaperItemId.trim() : "";
+  let paperItemId: string | null = null;
+  let paperItemUnit: string | null = null;
+  let paperOnHand = 0;
+  let paperLabel: string | null = null;
+  if (paperItemIdInput && paperItemIdInput !== "MANUAL") {
+    const item = await db.prepare("SELECT id, name, unit FROM items WHERE id = ? AND status = 'ACTIVE' LIMIT 1")
+      .bind(paperItemIdInput).first<{ id: string; name: string; unit: string }>();
+    if (!item) {
+      throw new InputError(400, "Selected paper item was not found in active inventory.");
+    }
+    paperItemId = item.id;
+    paperItemUnit = item.unit;
+    paperLabel = item.name;
+    const stockRow = await db.prepare(
+      "SELECT COALESCE(SUM(CASE WHEN status = 'POSTED' THEN signed_quantity ELSE 0 END), 0) AS onHand FROM inventory_movements WHERE item_id = ?"
+    ).bind(item.id).first<{ onHand: number }>();
+    paperOnHand = stockRow?.onHand ?? 0;
+  } else if (paperItemIdInput === "MANUAL") {
+    paperLabel = cleanText(form.get("paperLabel"), "Paper size", 120, true)!;
+  } else {
+    paperLabel = cleanText(form.get("paperLabel"), "Paper size", 120, false);
   }
 
   const rawCategory = form.get("category");
@@ -395,49 +516,61 @@ export async function submitPrintJob(
   const fileSha256 = primary.sha256;
   const filesJson = JSON.stringify(filePayloads.map(({ name, mime, size, sha256 }) => ({ name, mime, size, sha256 })));
 
-  // Server-side directory lookup (never exposed publicly)
-  let directoryPersonId: string | null = null;
-  let directoryAccountId: string | null = null;
-  let directoryDepartment: string | null = null;
-  let directorySource: "STAFF_DIRECTORY" | "STUDENT_DIRECTORY" | "UNMATCHED" = "UNMATCHED";
-  const staffMatch = await db.prepare(
-    "SELECT id, account_id AS accountId, department FROM staff_directory WHERE UPPER(TRIM(student_id)) = ? AND active = 1 LIMIT 1"
-  ).bind(studentIdRaw).first<{ id: string; accountId: string | null; department: string | null }>();
-  if (staffMatch) {
-    directoryPersonId = staffMatch.id;
-    directoryAccountId = staffMatch.accountId;
-    directoryDepartment = staffMatch.department;
-    directorySource = "STAFF_DIRECTORY";
-  } else {
-    const studentMatch = await db.prepare(
-      "SELECT student_id AS studentId FROM student_directory WHERE UPPER(TRIM(student_id)) = ? AND active = 1 LIMIT 1"
-    ).bind(studentIdRaw).first<{ studentId: string }>();
-    if (studentMatch) {
-      directorySource = "STUDENT_DIRECTORY";
+  const resolved = await resolvePrintPerson(db, rawPersonName, normalizedId);
+  const { personName, studentId: studentIdRaw, directoryPersonId, directoryAccountId, directoryDepartment, directorySource } = resolved;
+
+  const id = `PRN-${crypto.randomUUID()}`;
+  const now = new Date().toISOString();
+  const deductPaper = Boolean(
+    paperItemId &&
+    paperItemUnit &&
+    ["sheet", "sheets", "page", "pages", "piece", "pieces"].includes(paperItemUnit.trim().toLowerCase()) &&
+    paperOnHand >= pages
+  );
+  let reference = "";
+  for (let attempt = 0; attempt < 5; attempt++) {
+    reference = await nextPrintReference(db);
+    try {
+      const statements: D1PreparedStatement[] = [
+        db.prepare(`INSERT INTO printing_jobs(
+          id, reference, idempotency_key, person_name, student_id, usage_type, usc_event, usc_specifics,
+          paper_item_id, paper_label, category, pages, rate_centavos, total_centavos,
+          file_name, file_mime, file_size, file_sha256, file_count, files_json,
+          directory_person_id, directory_account_id, directory_department, directory_source,
+          email_status, email_attempts, fulfillment_status, created_at, updated_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'PENDING', 0, 'PENDING', ?, ?)`)
+          .bind(id, reference, idempotencyKey, personName, studentIdRaw, usageType, uscEvent, uscSpecifics,
+            paperItemId, paperLabel, category, pages, rateCentavos, totalCentavos,
+            fileName, fileMime, totalFileSize, fileSha256, filePayloads.length, filesJson,
+            directoryPersonId, directoryAccountId, directoryDepartment, directorySource,
+            now, now),
+        audit(db, null, "PRINT_JOB_CREATED", "PRINTING", id, { reference, usageType, category, pages, totalCentavos, fileCount: filePayloads.length, ...(paperItemId ? { paperItemId } : {}), ...(paperLabel ? { paperLabel } : {}) }),
+        db.prepare(BUMP_REVISION)
+      ];
+      if (paperItemId) {
+        statements.push(
+          audit(db, null, "PRINT_PAPER_USED", "ITEM", paperItemId, { reference, jobId: id, pages, fileCount: filePayloads.length, usageType, paperLabel })
+        );
+        if (deductPaper && paperItemUnit) {
+          statements.push(
+            db.prepare(`INSERT INTO inventory_movements(
+              id, created_at, movement_type, direction, item_id, quantity, unit, signed_quantity,
+              related_entity_type, related_entity_id, actor_user_id, idempotency_key, notes, reason, status
+            ) VALUES (?, ?, 'STOCK_OUT', 'OUT', ?, ?, ?, ?, 'PRINTING', ?, NULL, ?, ?, 'CONSUMED', 'POSTED')`)
+              .bind(`MOV-PRT-${id}`, now, paperItemId, pages, paperItemUnit, -pages, id, `print:${id}`, `Printing ${reference} (${pages} pages)`)
+          );
+        }
+      }
+      await db.batch(statements);
+      break;
+    } catch (error) {
+      const isRefConflict = error instanceof Error && /UNIQUE constraint failed: printing_jobs\.reference/i.test(error.message);
+      if (!isRefConflict || attempt === 4) throw error;
     }
   }
 
-  const id = `PRN-${crypto.randomUUID()}`;
-  const reference = makeReference(id);
-  const now = new Date().toISOString();
-
-  await db.batch([
-    db.prepare(`INSERT INTO printing_jobs(
-      id, reference, idempotency_key, person_name, student_id, category, pages, rate_centavos, total_centavos,
-      file_name, file_mime, file_size, file_sha256, file_count, files_json,
-      directory_person_id, directory_account_id, directory_department, directory_source,
-      email_status, email_attempts, fulfillment_status, created_at, updated_at
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'PENDING', 0, 'PENDING', ?, ?)`)
-      .bind(id, reference, idempotencyKey, personName, studentIdRaw, category, pages, rateCentavos, totalCentavos,
-        fileName, fileMime, totalFileSize, fileSha256, filePayloads.length, filesJson,
-        directoryPersonId, directoryAccountId, directoryDepartment, directorySource,
-        now, now),
-    audit(db, null, "PRINT_JOB_CREATED", "PRINTING", id, { reference, category, pages, totalCentavos, fileCount: filePayloads.length }),
-    db.prepare(BUMP_REVISION)
-  ]);
-
   const created: JobRow = {
-    id, reference, idempotencyKey, personName, studentId: studentIdRaw, category, pages,
+    id, reference, idempotencyKey, personName, studentId: studentIdRaw, usageType, uscEvent, uscSpecifics, paperItemId, paperLabel, category, pages,
     rateCentavos, totalCentavos, fileName, fileMime, fileSize: totalFileSize, fileSha256,
     fileCount: filePayloads.length, filesJson, tempR2KeysJson: null,
     directoryPersonId, directoryAccountId, directoryDepartment, directorySource,
@@ -687,12 +820,12 @@ export async function updatePrintFulfillment(
 }
 
 async function jobPaymentSummary(db: D1Database, jobId: string) {
-  return db.prepare(`SELECT j.id, j.reference, j.total_centavos AS totalCentavos, j.fulfillment_status AS fulfillmentStatus,
+  return db.prepare(`SELECT j.id, j.reference, j.usage_type AS usageType, j.total_centavos AS totalCentavos, j.fulfillment_status AS fulfillmentStatus,
     COALESCE(SUM(p.amount_centavos), 0) AS paidCentavos
     FROM printing_jobs j LEFT JOIN printing_payments p ON p.job_id = j.id
     WHERE j.id = ? GROUP BY j.id`)
     .bind(jobId)
-    .first<{ id: string; reference: string; totalCentavos: number; fulfillmentStatus: PrintFulfillmentStatus; paidCentavos: number }>();
+    .first<{ id: string; reference: string; usageType: PrintUsageType; totalCentavos: number; fulfillmentStatus: PrintFulfillmentStatus; paidCentavos: number }>();
 }
 
 export async function recordPrintPayment(
@@ -743,6 +876,9 @@ export async function recordPrintPayment(
 
   const summary = await jobPaymentSummary(db, jobId);
   if (!summary) throw new InputError(404, "Printing job not found.");
+  if (summary.usageType === "USC") {
+    throw new InputError(409, "USC printing jobs are recorded for consumption only and are not paid.");
+  }
   const jobStatus = await db.prepare("SELECT fulfillment_status AS fulfillmentStatus FROM printing_jobs WHERE id = ?")
     .bind(jobId).first<{ fulfillmentStatus: string }>();
   if (jobStatus?.fulfillmentStatus === "CANCELLED") {
@@ -838,6 +974,9 @@ export async function recordPrintCorrection(
 
   const summary = await jobPaymentSummary(db, jobId);
   if (!summary) throw new InputError(404, "Printing job not found.");
+  if (summary.usageType === "USC") {
+    throw new InputError(409, "USC printing jobs are recorded for consumption only and are not paid.");
+  }
   const nextPaid = summary.paidCentavos + amountCentavos;
   if (nextPaid < 0 || nextPaid > summary.totalCentavos) {
     throw new InputError(400, `Correction would make collected amount ${formatPesos(nextPaid)}, outside ₱0 to ${formatPesos(summary.totalCentavos)}.`);

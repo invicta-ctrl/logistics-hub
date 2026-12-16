@@ -32,7 +32,7 @@ import { linkedPerson } from "./staff-directory";
 import { openReorder, stockOverview, updateReorder } from "./stock";
 import { heldPhoto, networkOf, readBatch, resolveReview, reviewDecisions, selfServiceCatalog, selfServiceRecords, selfServiceReview, syncEvents } from "./self-service";
 import { operationsOverview, printingJobDetail } from "./operations";
-import { recordPrintCorrection, recordPrintPayment, retryPublicPrintEmail, retryStaffPrintEmail, submitPrintJob, updatePrintFulfillment } from "./printing";
+import { listPrintPaperItems, recordPrintCorrection, recordPrintPayment, retryPublicPrintEmail, retryStaffPrintEmail, submitPrintJob, updatePrintFulfillment } from "./printing";
 
 export type Env = {
   DB: D1Database;
@@ -766,6 +766,11 @@ async function route(request: Request, env: Env, url: URL, ctx?: ExecutionContex
   if (path === "/api/self-service/location-report") return selfServiceLocationReport(request, env, url);
   if (path === "/api/self-service/decisions") {
     return request.method === "GET" ? json(await reviewDecisions(env.DB, url.searchParams.get("ids"))) : json({ error: "Method not allowed." }, 405, { allow: "GET" });
+  }
+  if (path === "/api/public/printing/papers") {
+    return request.method === "GET"
+      ? json({ papers: await listPrintPaperItems(env.DB) })
+      : json({ error: "Method not allowed." }, 405, { allow: "GET" });
   }
   if (path === "/api/public/printing/submit") {
     if (request.method !== "POST") return json({ error: "Method not allowed." }, 405, { allow: "POST" });
