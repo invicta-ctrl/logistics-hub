@@ -698,4 +698,42 @@ describe("Printing system & unified operations tracking", () => {
       claimNote: "Printer jam"
     });
   });
+
+  it("filters printable paper items via isPrintablePaperItem, sorts Bond Paper first, and rejects non-printable paperItemId with 400", async () => {
+    const { isPrintablePaperItem } = await import("../src/printing-policy");
+    const included = ["Bond Paper - A4", "Sticker Paper (Gloss) - A4", "Vellum Paper - A4", "Parchment Paper - A4", "Special Paper"];
+    const excluded = ["33mm Paper Clips", "Crepe Paper", "Construction Paper", "Art Paper", "Paper Plates", "Paper Bowl Lid", "Oslo Paper", "Manila Paper"];
+    for (const name of included) expect(isPrintablePaperItem(name), name).toBe(true);
+    for (const name of excluded) expect(isPrintablePaperItem(name), name).toBe(false);
+
+    const insertItem = (id: string, name: string) =>
+      sqlite.prepare("INSERT OR REPLACE INTO items(id, name, category, stock_area, item_type, unit, status, catalog_type, reorder_threshold, lending_audience, approval_required, needs_review) VALUES (?, ?, 'OFFICE SUPPLIES', 'Inventory', 'Consumable', 'sheets', 'ACTIVE', 'OFFICE_INVENTORY', 10, 'NOT_AVAILABLE_FOR_LENDING', 0, 0)").run(id, name);
+
+    insertItem("ITM-PRN-BOND", "Bond Paper - A4");
+    insertItem("ITM-PRN-STICKER", "Sticker Paper (Gloss) - A4");
+    insertItem("ITM-PRN-VELLUM", "Vellum Paper - A4");
+    insertItem("ITM-PRN-PARCHMENT", "Parchment Paper - A4");
+    insertItem("ITM-PRN-SPECIAL", "Special Paper");
+    insertItem("ITM-NON-CLIPS", "33mm Paper Clips");
+    insertItem("ITM-NON-CREPE", "Crepe Paper");
+    insertItem("ITM-NON-CONSTR", "Construction Paper");
+    insertItem("ITM-NON-ART", "Art Paper");
+    insertItem("ITM-NON-PLATES", "Paper Plates");
+    insertItem("ITM-NON-BOWL", "Paper Bowl Lid");
+    insertItem("ITM-NON-OSLO", "Oslo Paper");
+    insertItem("ITM-NON-MANILA", "Manila Paper");
+
+    const res = await call("/api/public/printing/papers");
+    expect(res.status).toBe(200);
+    const { papers } = await res.json() as { papers: Array<{ id: string; name: string }> };
+    const names = papers.map((p) => p.name);
+    for (const name of included) expect(names).toContain(name);
+    for (const name of excluded) expect(names).not.toContain(name);
+    expect(names.indexOf("Bond Paper - A4")).toBeLessThan(names.indexOf("Parchment Paper - A4"));
+
+    const badForm = buildPrintForm({ personName: "Paper Reject", studentId: "20249201", category: "BW_XEROX", pages: "1" });
+    badForm.set("paperItemId", "ITM-NON-CREPE");
+    const badRes = await call("/api/public/printing/submit", { method: "POST", headers: { origin }, body: badForm });
+    expect(badRes.status).toBe(400);
+  });
 });

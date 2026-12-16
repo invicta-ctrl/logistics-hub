@@ -20,6 +20,7 @@ import {
   hasAllowedPrintExtension,
   isPrintCategory,
   isPrintUsageType,
+  isPrintablePaperItem,
   normalizePrintName,
   normalizeStudentId
 } from "./printing-policy";
@@ -278,9 +279,16 @@ export type PrintPaperItem = {
 
 export async function listPrintPaperItems(db: D1Database): Promise<PrintPaperItem[]> {
   const { results } = await db.prepare(
-    "SELECT id, name, unit FROM items WHERE status = 'ACTIVE' AND (LOWER(name) LIKE '%paper%' OR LOWER(COALESCE(aliases, '')) LIKE '%paper%') ORDER BY name ASC LIMIT 100"
+    "SELECT id, name, unit FROM items WHERE status = 'ACTIVE' AND (LOWER(name) LIKE '%paper%' OR LOWER(name) LIKE '%cardstock%' OR LOWER(COALESCE(aliases, '')) LIKE '%paper%') ORDER BY name ASC LIMIT 200"
   ).all<PrintPaperItem>();
-  return results;
+  return results
+    .filter((item) => isPrintablePaperItem(item.name))
+    .sort((a, b) => {
+      const aBond = /\bbond\s+paper\b/i.test(a.name) ? 0 : 1;
+      const bBond = /\bbond\s+paper\b/i.test(b.name) ? 0 : 1;
+      if (aBond !== bBond) return aBond - bBond;
+      return a.name.localeCompare(b.name);
+    });
 }
 
 export async function sendPrintEmail(
@@ -461,6 +469,9 @@ export async function submitPrintJob(
       .bind(paperItemIdInput).first<{ id: string; name: string; unit: string }>();
     if (!item) {
       throw new InputError(400, "Selected paper item was not found in active inventory.");
+    }
+    if (!isPrintablePaperItem(item.name)) {
+      throw new InputError(400, "Selected item is not printable paper.");
     }
     paperItemId = item.id;
     paperItemUnit = item.unit;

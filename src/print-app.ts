@@ -655,7 +655,7 @@ export function printingPage(): void {
                 <div class="field">
                   <label for="print-paper">Paper / size</label>
                   <select id="print-paper" name="paperItemId" required>
-                    ${papers.map((p) => html`<option value="${p.id}" ${paperItemId === p.id ? "selected" : ""}>${p.name} (${p.unit})</option>`)}
+                    ${papers.map((p) => html`<option value="${p.id}" ${paperItemId === p.id ? "selected" : ""}>${p.name}</option>`)}
                     <option value="MANUAL" ${paperItemId === "MANUAL" || papers.length === 0 ? "selected" : ""}>Other / not in inventory (enter manually)</option>
                   </select>
                 </div>
