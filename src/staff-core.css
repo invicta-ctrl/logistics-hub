@@ -1,0 +1,1065 @@
+/* ==========================================================================
+   Staff workspace
+   ========================================================================== */
+/* LH-IP02-S01: the staff frame is the HAU USC oxblood (deep oxblood in staff-dark). On desktop and tablet header.app-bar is a fixed rail
+   and each page sits in a rounded work panel inside the frame; --app-bar is then the panel's top inset, so every sticky offset that reads it
+   stays right. On phones header.app-bar is a top bar and the sections move to a bottom bar. */
+:root { --frame: #f7f4f0; --rail: 15rem; --rail-border: rgb(43 24 22 / 9%); --rail-hover: rgb(43 24 22 / 6%); --rail-active: rgb(118 22 40 / 10%); --rail-search-bg: #ffffff; --rail-current: var(--brand); --rail-current-icon: var(--brand); }
+:root[data-theme="dark"] { --frame: #140d0c; --rail-border: rgb(255 232 214 / 10%); --rail-hover: rgb(255 232 214 / 7%); --rail-active: rgb(255 232 214 / 12%); --rail-search-bg: rgb(255 232 214 / 6%); --rail-current: var(--text); --rail-current-icon: var(--gold-action); }
+.app-bar { position: sticky; top: 0; z-index: 30; container-type: inline-size; border-bottom: 1px solid var(--line); background: var(--frame); color: var(--text); }
+.app-bar__inner { display: flex; min-height: var(--app-bar); align-items: center; gap: var(--space-6); max-width: 90rem; margin-inline: auto; padding-inline: max(var(--gutter), env(safe-area-inset-left, 0px)) max(var(--gutter), env(safe-area-inset-right, 0px)); }
+.app-bar :focus-visible { outline-color: var(--brand); }
+.app-bar__brand { display: flex; min-width: 0; flex: 0 1 auto; align-items: center; gap: var(--space-3); border-radius: var(--radius-lg); color: var(--text); text-decoration: none; transition: background-color var(--dur-1); }
+.app-bar__brand .crest { width: auto; height: 2.5rem; }
+.app-bar__brand > :first-child { flex: none; }
+.app-bar__title { min-width: 0; overflow: hidden; font-size: var(--text-md); font-weight: 600; letter-spacing: -.005em; line-height: 1.25; text-overflow: ellipsis; white-space: nowrap; }
+/* On a 320 px phone, or when large text leaves no room beside the avatar, the crest alone stands for the name (the page title says where you are). */
+@container (max-width: 21rem) { .app-bar__title { display: none; } }
+.app-bar__dept { display: none; }
+/* Sections: the rail's grouped list on desktop and tablet; on phones Home, Find and More form the bottom bar. */
+.app-nav { display: flex; align-self: stretch; }
+.app-nav__group { display: contents; }
+.app-nav__label { display: none; }
+.app-nav__link { position: relative; isolation: isolate; display: inline-flex; align-items: center; gap: var(--space-2); padding-inline: var(--space-3); border: 0; background: none; color: var(--text-2); font-size: var(--text-base); font-weight: 500; text-decoration: none; white-space: nowrap; transition: color var(--dur-1), background-color var(--dur-1); }
+.app-nav__link > .icon { display: none; }
+.app-nav__link::after { position: absolute; right: var(--space-3); bottom: 0; left: var(--space-3); height: 2px; border-radius: 2px 2px 0 0; background: var(--brand); content: ""; opacity: 0; }
+.app-nav__link:hover { color: var(--text); }
+.app-nav__link:focus-visible { border-radius: var(--radius); outline-offset: -.375rem; }
+.app-nav__link[aria-current="page"], .app-nav__more.is-current { color: var(--brand); }
+.app-nav__link[aria-current="page"]::after, .app-nav__more.is-current::after { opacity: 1; }
+.app-nav__text { display: inline-flex; align-items: center; }
+.app-nav__more, .app-nav__find, .app-nav__scan { display: none; }
+.nav-badge { display: inline-grid; min-width: 1.25rem; height: 1.25rem; margin-left: var(--space-2); padding-inline: var(--space-1); place-items: center; border-radius: var(--radius-pill); background: var(--gold-action); color: var(--brand-deep); font-size: var(--text-sm); font-weight: 700; line-height: 1; }
+/* The signed-in identity: the avatar opens the account menu. */
+.account { display: inline-flex; min-height: var(--target); flex: none; align-items: center; gap: var(--space-3); margin-left: auto; padding: var(--space-1) var(--space-3) var(--space-1) var(--space-1); border: 0; border-radius: var(--radius-pill); background: none; color: inherit; font-size: var(--text-sm); font-weight: 500; text-align: left; transition: background-color var(--dur-1); }
+.account:hover, .account[aria-expanded="true"] { background: var(--hover); }
+.account__name { display: grid; line-height: 1.2; }
+.account__name small { color: var(--text-3); font-size: var(--text-sm); font-weight: 400; }
+.avatar { display: inline-grid; width: 2rem; height: 2rem; flex: none; place-items: center; border-radius: 50%; background: var(--gold-action); color: var(--brand-deep); font-size: var(--text-sm); font-weight: 600; line-height: 1; }
+/* Global search (V1.11): a quiet field-like button on wide screens, an icon beside the bell below them. */
+.app-search { display: inline-flex; min-height: 2.5rem; flex: none; align-items: center; gap: var(--space-2); margin-left: auto; padding: 0 var(--space-2) 0 var(--space-3); border: 1px solid var(--line); border-radius: var(--radius-pill); background: var(--surface); color: var(--text-2); font-size: var(--text-sm); font-weight: 500; transition: background-color var(--dur-1), color var(--dur-1); }
+.app-search:hover { background: var(--hover); color: var(--text); }
+.app-search:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+.app-search .icon { --icon-size: var(--icon-sm); }
+.app-search__text { min-width: 4rem; text-align: left; }
+.app-search__keys { height: 1.25rem; border-color: var(--line); background: transparent; color: var(--text-3); font-size: .75rem; }
+.app-search + .app-bell { margin-left: 0; }
+/* The shell's bell: always visible, beside the account, with the count only when there is one. */
+.app-bell { position: relative; display: inline-grid; flex: none; width: var(--target); height: var(--target); margin-left: auto; place-items: center; border-radius: var(--radius-pill); color: inherit; text-decoration: none; }
+.app-bell + .account { margin-left: 0; }
+.app-bell:hover, .app-bell[aria-current="page"] { background: var(--hover); }
+.app-bell:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+.app-bell .nav-badge { position: absolute; top: .125rem; right: .0625rem; min-width: 1.125rem; height: 1.125rem; margin: 0; font-size: .6875rem; }
+.attn-slot { display: contents; }
+.attn-slot:empty { display: none; }
+/* Account menu (a popover: Escape and an outside click close it). On phones it is the More sheet. */
+.menu { position: fixed; inset: calc(var(--app-bar) - var(--space-1)) max(var(--gutter), calc((100% - 90rem) / 2 + var(--gutter))) auto auto; width: min(18rem, calc(100vw - 2 * var(--gutter))); margin: 0; padding: var(--space-2); overflow-y: auto; border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--surface); box-shadow: var(--shadow-lg); color: var(--text); overscroll-behavior: contain; }
+.menu::backdrop { background: transparent; }
+.menu__identity { display: flex; align-items: center; gap: var(--space-3); margin-bottom: var(--space-2); padding: var(--space-2) var(--space-3) var(--space-3); border-bottom: 1px solid var(--line); }
+.menu__identity p { display: grid; min-width: 0; line-height: 1.3; overflow-wrap: anywhere; }
+.menu__identity span { color: var(--text-3); font-size: var(--text-sm); }
+.menu__list { display: grid; gap: 2px; }
+.menu__list--more { display: none; }
+.menu__item { display: flex; width: 100%; min-height: var(--target-min); align-items: center; gap: var(--space-3); padding: var(--space-2) var(--space-3); border: 0; border-radius: var(--radius); background: none; color: var(--text); font-size: var(--text-base); font-weight: 500; text-align: left; text-decoration: none; transition: background-color var(--dur-1); }
+.menu__item .icon { color: var(--text-3); }
+/* A trailing mark (opens in a new tab) sits at the row's end, smaller than the item's own icon. */
+.menu__theme { position: relative; display: grid; width: 2.125rem; height: 2.125rem; flex: none; margin-left: auto; place-items: center; border: 1px solid var(--line-strong); border-radius: 50%; background: var(--surface); color: var(--text); cursor: pointer; -webkit-tap-highlight-color: transparent; transition: border-color var(--dur-2); }
+.menu__theme::before { position: absolute; inset: -.375rem; content: ""; }
+.menu__theme .icon { grid-area: 1 / 1; transition: transform var(--dur-3) var(--ease), opacity var(--dur-2); }
+.menu__theme[aria-pressed="true"] .icon:first-child, .menu__theme[aria-pressed="false"] .icon:last-child { opacity: 0; transform: rotate(-90deg) scale(.5); }
+.menu__theme:focus-visible { outline: none; box-shadow: var(--focus); }
+@media (hover: hover) { .menu__theme:hover { border-color: var(--brand); } }
+.menu__aside { display: inline-flex; margin-left: auto; }
+.menu__aside .icon { --icon-size: var(--icon-xs); }
+@media (hover: hover) { .menu__item:hover { background: var(--subtle); } }
+.menu__item:focus-visible { outline: 2px solid var(--brand); outline-offset: -2px; }
+.menu__item[aria-current="page"] { background: var(--brand-tint); color: var(--brand-hover); }
+.menu__item[aria-current="page"] .icon { color: var(--brand); }
+.row-menu { display: inline-flex; }
+.row-menu__trigger .icon { --icon-size: var(--icon-sm); }
+.menu.menu--row { position: fixed; inset: auto; width: min(14rem, calc(100vw - 2 * var(--gutter))); max-height: min(18rem, calc(100dvh - 2 * var(--gutter))); padding: var(--space-2); border-radius: var(--radius-lg); }
+.menu.menu--row::before { display: none; }
+.row-menu--fallback { display: flex; flex: 1 0 100%; flex-wrap: wrap; gap: var(--space-2); }
+.menu.menu--row.menu--row-fallback { position: static; width: 100%; max-height: none; opacity: 1; transform: none; }
+.app-main { width: 100%; max-width: 90rem; margin-inline: auto; padding: 0 max(var(--gutter), env(safe-area-inset-right, 0px)) var(--space-16) max(var(--gutter), env(safe-area-inset-left, 0px)); }
+.page-header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3) var(--space-8); padding-block: var(--space-6) var(--space-4); }
+/*
+ * LH-IP02-S04 · One page frame for every staff page: the title is the page's (Newsreader 48/56, 36/44 on phones, as Home's), with one lede
+ * line under it and the page's actions level with that line. A page header inside a sheet (the Catalog's summary) keeps its own size.
+ */
+.app-main .page-header:not(.cat > .page-header) { align-items: flex-end; padding-block: var(--space-6) var(--space-4); }
+.app-main .page-header:not(.cat > .page-header) h1 { font: 500 3rem/3.5rem var(--serif); letter-spacing: -.022em; }
+.app-main .page-header:not(.cat > .page-header) p { font-size: var(--text-base); }
+/* A long lede wraps beside the actions rather than pushing them onto a line of their own. */
+.app-main .page-header:not(.cat > .page-header) > .page-header__title { flex: 1 1 24rem; }
+.app-main .page-header:not(.cat > .page-header) > .page-header__actions { flex: none; }
+@media (max-width: 600px) { .app-main .page-header:not(.cat > .page-header) h1 { font-size: 2.25rem; line-height: 2.75rem; } }
+.page-header h1 { font-family: var(--serif); font-size: var(--text-2xl); font-weight: 500; letter-spacing: -.01em; line-height: 1.15; }
+.page-header p { margin-top: var(--space-1); color: var(--text-2); font-size: var(--text-sm); }
+.page-header__title { display: grid; gap: var(--space-1); min-width: 0; }
+.page-header__up { margin: 0; font-size: .8125rem; line-height: 1.25rem; }
+/* At least 24 px tall to press (WCAG 2.5.8), without moving the title below it. */
+.page-header__up a { display: inline-flex; min-height: 1.5rem; align-items: center; margin-block: -.125rem; color: var(--text-2); font-weight: 500; text-decoration: none; }
+.page-header__up a:hover { color: var(--brand); text-decoration: underline; }
+.page-header__actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3) var(--space-5); }
+/* The smallest phones at large text: a long word in a title breaks and an action wraps its words, rather than either widening the
+   page past the edge, where it would be cut off. */
+.page-header h1, .ws-head__title h1 { min-width: 0; overflow-wrap: anywhere; }
+.page-header__actions .button { max-width: 100%; white-space: normal; }
+.review-meter { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-3); color: var(--text-2); font-size: var(--text-sm); }
+.review-meter p { margin: 0; }
+.review-meter strong { color: var(--text); font-variant-numeric: tabular-nums; }
+.review-meter progress { width: 7rem; height: .375rem; overflow: hidden; border: 0; border-radius: var(--radius-pill); background: var(--subtle); appearance: none; }
+.review-meter progress::-webkit-progress-bar { background: var(--subtle); }
+.review-meter progress::-webkit-progress-value { border-radius: var(--radius-pill); background: var(--ok-dot); }
+.review-meter progress::-moz-progress-bar { border-radius: var(--radius-pill); background: var(--ok-dot); }
+.review-meter .text-link { font-size: var(--text-sm); }
+.table-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); padding-block: var(--space-5) var(--space-4); }
+.table-toolbar .search-field { flex: 0 1 30rem; }
+.table-toolbar .search-field input, .search-field--pill input { height: 2.5rem; border-radius: var(--radius-pill); }
+.filters-toggle { display: inline-flex; flex: none; border-radius: var(--radius-pill); }
+.table-filters { display: none; flex: 1 0 100%; flex-wrap: wrap; gap: var(--space-2); }
+.table-filters.is-open { display: flex; }
+.table-toolbar__count { margin-left: auto; color: var(--text-3); font-size: var(--text-sm); font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+.data-table-wrap { overflow: clip; border-top: 1px solid var(--line); }
+.data-table-wrap--responsive { container-type: inline-size; }
+.table-more { display: flex; justify-content: center; margin: var(--space-3) 0 0; }
+.table-more .button { height: auto; min-height: 2.75rem; max-width: 100%; white-space: normal; text-align: center; }
+
+/* V1.16.12 pager (src/pager.ts): numbered pages under a long list on desktop. The current page is filled, the rest are quiet. */
+.pager { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3) var(--space-4); margin: var(--space-4) 0 0; }
+.pager__range { margin: 0; color: var(--text); font-size: var(--text-sm); font-variant-numeric: tabular-nums; font-weight: 600; }
+.pager__range span { color: var(--text-3); font-weight: 400; }
+.pager__pages { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1); margin: 0; padding: 0; list-style: none; }
+.pager__n, .pager__step { display: inline-flex; min-width: 2.5rem; min-height: 2.5rem; align-items: center; justify-content: center; gap: var(--space-1); padding: 0 var(--space-3); border: 1px solid transparent; border-radius: var(--radius); background: transparent; color: var(--text-2); font: inherit; font-size: var(--text-sm); font-variant-numeric: tabular-nums; font-weight: 500; cursor: pointer; transition: background-color var(--dur-1), border-color var(--dur-1), color var(--dur-1); }
+.pager__step { border-color: var(--line); color: var(--text); }
+.pager__step .icon { --icon-size: var(--icon-sm); }
+.pager__n:hover, .pager__step:hover:not(:disabled) { background: var(--hover); color: var(--text); }
+.pager__n[aria-current="page"] { border-color: var(--brand); background: var(--brand); color: var(--on-brand); cursor: default; }
+.pager__step:disabled { cursor: default; opacity: .45; }
+.pager__n:focus-visible, .pager__step:focus-visible { outline: none; box-shadow: var(--focus); }
+.pager__gap { min-width: 1.5rem; color: var(--text-3); text-align: center; }
+
+/* On a phone the activity feed can grow to 300 entries as it scrolls: rows out of sight skip layout and paint until they come near (V1.16.12). */
+@media (max-width: 760px) { .activity-row { content-visibility: auto; contain-intrinsic-size: auto 4.5rem; } }
+.data-table { width: 100%; border-collapse: collapse; font-size: var(--text-base); }
+.data-table th { position: sticky; top: var(--app-bar); z-index: 1; height: 2.75rem; padding: 0 var(--space-4); border-bottom: 1px solid var(--line); background: var(--bg); color: var(--text-3); font-size: .75rem; font-weight: 600; letter-spacing: .08em; text-align: left; text-transform: uppercase; white-space: nowrap; }
+.data-table td { height: 3.5rem; padding: var(--space-2) var(--space-4); border-bottom: 1px solid var(--line); vertical-align: middle; }
+/* A row that opens something says so on hover with a chevron at its end; a static table has none. */
+.data-table:not(.data-table--static) tbody td:last-child { position: relative; padding-right: var(--space-10); }
+.data-table:not(.data-table--static) tbody td:last-child::after { position: absolute; top: 50%; right: var(--space-3); width: 1rem; height: 1rem; margin-top: -.5rem; background: currentColor; color: var(--text-3); content: ""; opacity: 0; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m9 6 6 6-6 6'/%3E%3C/svg%3E") center / contain no-repeat; transition: opacity var(--dur-1); }
+.data-table:not(.data-table--static) tbody tr:is(:hover, :focus-within) td:last-child::after { opacity: 1; }
+.data-table tbody tr { cursor: pointer; transition: background-color var(--dur-1); }
+.data-table tbody tr:hover { background: var(--hover); }
+.data-table tbody tr.is-open { background: var(--brand-tint); }
+/* LH-UI-88 S2 · A pressed row shows the open tint at once, so the tap is answered before the sheet arrives. */
+.data-table:not(.data-table--static) tbody tr:active { background: var(--brand-tint); transition-duration: 0s; }
+.data-table tbody tr.is-inactive .row-link, .data-table tbody tr.is-inactive .qty { color: var(--text-3); }
+.data-table tbody tr:last-child td { border-bottom: 0; }
+/* A list on the page ends on a rule like every row; a table inside a boxed panel keeps the panel's edge. */
+.data-table-wrap > .data-table tbody tr:last-child td { border-bottom: 1px solid var(--line); }
+/* Inside a sheet the sticky header takes the sheet's surface, not the page's paper. */
+.sheet .data-table th { background: var(--surface); }
+.data-table tbody tr.is-changed { animation: highlight 2s var(--ease); }
+.sort-button { display: inline-flex; align-items: center; gap: var(--space-1); margin-left: calc(-1 * var(--space-2)); padding: var(--space-1) var(--space-2); border: 0; border-radius: var(--radius); background: none; color: inherit; font: inherit; }
+.sort-button:hover { background: var(--line); color: var(--text); }
+/* A sortable header reads like the others (a button does not inherit the header's case or spacing by itself). */
+.data-table th .sort-button { letter-spacing: inherit; text-transform: inherit; }
+.sort-button .icon { --icon-size: var(--icon-xs); opacity: 0; }
+.sort-button:is(:hover, :focus-visible) .icon { opacity: .45; }
+[aria-sort="ascending"] .sort-button .icon, [aria-sort="descending"] .sort-button .icon { opacity: 1; color: var(--brand); }
+.col-id { width: 7rem; color: var(--text-3); font-family: var(--mono); font-size: var(--text-sm); white-space: nowrap; }
+th.col-id { font-family: var(--sans); font-size: var(--text-sm); }
+.col-qty { width: 8rem; text-align: right !important; white-space: nowrap; }
+th.col-qty .sort-button { margin-right: calc(-1 * var(--space-2)); margin-left: 0; }
+.col-location { color: var(--text-2); }
+.col-status { width: 14rem; }
+.row-link { display: block; min-height: 1.5rem; padding: 0; border: 0; background: none; color: var(--text); font-weight: 500; text-align: left; }
+.row-link:hover { color: var(--brand); text-decoration: underline; }
+.row-link:focus-visible { border-radius: 2px; outline-offset: 3px; }
+.cell-sub { display: block; margin-top: .0625rem; color: var(--text-3); font-size: var(--text-sm); }
+.cell-alias { font-style: normal; }
+/* The ID moves under the name once the ID column no longer fits. */
+.cell-id { display: none; font-family: var(--mono); }
+.qty { font-weight: 600; font-variant-numeric: tabular-nums; }
+.qty-unit { color: var(--text-3); font-size: var(--text-sm); }
+
+/* Item photos (V1.2). Every image box has a fixed size, so rows and the profile never shift as pictures arrive. */
+/* V1.16.7 · Stock's lists (Low & out of stock, Restock, Pantry) show the same thumbnail (.col-item--thumb); only All items opens the viewer from it. */
+.data-table--items td.col-item, .data-table td.col-item--thumb { position: relative; padding-left: calc(var(--space-4) + 2.5rem + var(--space-3)); }
+.col-item--thumb .thumb [data-photo] { cursor: inherit; }
+.thumb { position: absolute; top: 50%; left: var(--space-4); width: 2.5rem; height: 2.5rem; margin-top: -1.25rem; border-radius: var(--radius); background: var(--subtle); }
+.thumb [data-photo] { cursor: zoom-in; }
+.profile { position: relative; display: grid; grid-template-columns: 9rem minmax(0, 1fr); gap: var(--space-5); align-items: start; }
+.profile__photo { min-width: 0; }
+.profile > input[type=file] { top: 0; left: 0; }
+.profile__actions { display: grid; grid-column: 1 / -1; min-width: 0; gap: var(--space-2); justify-items: start; }
+.profile__actions:empty { display: none; }
+.photo-tile { position: relative; display: grid; width: 100%; aspect-ratio: 1; place-items: center; overflow: hidden; padding: 0; border: 0; border-radius: var(--radius-lg); background: var(--stage); box-shadow: inset 0 0 0 1px var(--stage-edge); }
+.photo-tile img { width: 100%; height: 100%; object-fit: contain; }
+.photo-tile[data-view] { cursor: zoom-in; }
+.photo-tile--preview img { object-fit: contain; }
+.photo-tile .item-visual { color: var(--stage-brand); }
+.theater .photo-tile .item-visual { color: var(--brand); }
+.photo-tile--add { align-content: center; justify-items: center; gap: var(--space-2); border: 1.5px dashed var(--line-strong); background: var(--surface); box-shadow: none; color: var(--text-2); font-size: var(--text-sm); font-weight: 500; transition: border-color var(--dur-2), background-color var(--dur-2), color var(--dur-2); }
+.photo-tile--add:hover { border-color: var(--brand); background: var(--brand-tint); color: var(--brand); }
+.photo-tile--add .icon { --icon-size: var(--icon-xl); }
+.photo-tile--busy { padding: var(--space-3); color: var(--stage-ink); font-size: var(--text-sm); text-align: center; }
+.photo-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.profile__info { display: grid; gap: var(--space-2); align-content: start; min-width: 0; }
+.profile__meta { color: var(--text-2); font-size: var(--text-sm); }
+.profile__meta--place, .profile__meta--kits { display: flex; align-items: flex-start; gap: var(--space-2); }
+.profile__meta--place { flex-wrap: wrap; row-gap: 0; }
+.profile__meta--place > .profile__label { flex-basis: 100%; }
+.profile__meta--place > span:last-child { flex: 1; min-width: 0; }
+.profile__meta--place .icon, .profile__meta--kits .icon { --icon-size: var(--icon-sm); color: var(--text-3); }
+/* V1.7: how fresh the record is (seen in a check, counted), and a check's finding still to settle. */
+.profile__meta--fresh, .profile__meta--finding { display: flex; align-items: flex-start; gap: var(--space-2); }
+.profile__meta--fresh .icon { --icon-size: var(--icon-sm); color: var(--text-3); }
+.profile__meta--finding { color: var(--warn-ink); }
+.profile__meta--finding .icon { --icon-size: var(--icon-sm); color: var(--warn); }
+.profile__label { display: block; color: var(--text-3); font-size: .75rem; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; }
+
+/* Plate (2026-10-14): a lit surface for editorial areas (an item's profile, Home's stage). Its drafting grid and crop marks were
+   removed 2026-10-14 (HAU-UI-MEDIA-THEME-001): they carried no information. */
+.drafting { position: relative; isolation: isolate; border-radius: var(--radius-xl); background: var(--surface); box-shadow: inset 0 0 0 1px var(--line); }
+
+/* Dark: the icon needs no white highlight on a dark plate, and the add-photo hover lifts with the theme's own hover tone. */
+:root[data-theme="dark"] .theater .photo-tile .item-visual > .item-icon { filter: none; }
+:root[data-theme="dark"] .theater .photo-tile--add:hover { background: var(--hover); }
+
+/* Resource Theater (2026-10-14; V1.16.7): an item's sheet opens on a stage that holds only its picture, at the stage's own proportions on
+   every screen. A photo stands whole in the stage, lifted by its shadow, and the same picture, blurred, fills the stage around it, so
+   nothing of the item is cropped. Without a photo, its icon stands centred with Add photo under it. What the item is reads on the
+   Overview (.item-profile). */
+.profile.theater { grid-template-columns: minmax(0, 1fr); grid-template-areas: "photo" "actions"; gap: 0; padding: var(--space-2); }
+.theater > .profile__photo { position: relative; grid-area: photo; }
+.theater > .profile__actions { grid-area: actions; justify-items: start; }
+/* The photo's menu is a popover and takes no room; a hint, message or confirmation under the stage does. */
+.theater > .profile__actions:has(> :not([popover])) { padding: var(--space-3) var(--space-2) var(--space-1); }
+.theater .photo-tile { isolation: isolate; aspect-ratio: 16 / 10; max-height: min(30rem, 60svh); border-radius: calc(var(--radius-xl) - var(--space-1)); background: var(--stage); box-shadow: var(--edge-light), inset 0 0 0 1px var(--stage-edge); }
+.theater .photo-tile .item-visual { position: relative; z-index: 1; background: transparent; }
+.theater .photo-tile .item-visual > .item-icon { width: 56%; height: 56%; max-width: none; max-height: none; stroke-width: 1.25; }
+.theater .photo-tile > img:not(.photo-tile__ambient) { position: relative; z-index: 1; }
+/* LH-UI-88: the picture stands whole on the flat stone stage. The blurred halo, the tint wash and the lifted shadow are gone. */
+.theater .photo-tile__ambient { display: none; }
+/* A cleaned picture's pedestal is a square scene, centred in the wider stage. */
+.theater .photo-tile--pedestal .pedestal { right: auto; left: 50%; width: auto; height: 100%; aspect-ratio: 1; transform: translateX(-50%); }
+/* No photo yet: the icon stands centred on the stage over a soft contact shadow, with Add photo under it. */
+/* Nothing in it is cropped, so it is not clipped: with large text the stage grows taller than 16:10 to hold the icon and the words. */
+.theater .photo-tile--icon { grid-template-rows: minmax(4.5rem, 1fr) auto; align-content: stretch; justify-items: center; gap: var(--space-3); overflow: visible; padding: 7% var(--space-3) var(--space-4); border: 0; color: var(--text-2); }
+.theater .photo-tile--icon .profile-visual { width: auto; height: 100%; aspect-ratio: 1; overflow: visible; }
+/* At stage size the icon's line is drawn finer, so it keeps the weight it has at list size instead of growing heavy with it. */
+.theater .photo-tile--icon .item-visual > .item-icon { width: 78%; height: 78%; stroke-width: 1; }
+.theater .photo-tile--icon .photo-tile__cta { position: static; max-width: 100%; transform: none; }
+.theater .photo-tile--add:hover { background: color-mix(in srgb, var(--stage) 86%, var(--brand-tint)); }
+/* A place without a picture: the camera stands on the stage with Add picture under it, as an item's icon does. */
+.theater .photo-tile--add:not(.photo-tile--icon) { gap: var(--space-3); overflow: visible; padding: var(--space-4) var(--space-3); border: 0; color: var(--text-2); }
+.theater .photo-tile--add:not(.photo-tile--icon) > .icon { --icon-size: 3rem; color: var(--brand); }
+.theater .photo-tile--add:not(.photo-tile--icon) > span { display: inline-flex; min-height: 2rem; align-items: center; padding: .25rem .75rem; border-radius: var(--radius-pill); background: var(--surface); box-shadow: var(--edge-light), inset 0 0 0 1px var(--line), var(--shadow-sm); font-weight: 500; }
+@media (max-width: 760px) {
+  .profile.theater { padding: var(--space-1); }
+}
+
+/* V1.16.7 · What the item is, on the Overview under its count (the count keeps its rule): its next step, then the readings the Hub holds. */
+.item-profile { display: grid; gap: var(--space-3); }
+.item-profile .profile__meta--place { margin-top: var(--space-1); }
+.item-profile .profile__meta--fresh { margin-top: 0; padding-left: calc(var(--icon-sm) + var(--space-2)); line-height: 1.45; }
+.item-profile .profile__meta--fresh .icon { display: none; }
+/* V1.16.7 · A place's Overview: where it is and its last check, then the items kept here, each a row that opens the item's sheet. */
+.place-profile { display: grid; gap: var(--space-2); }
+.place-profile .where__buttons { margin-top: var(--space-2); }
+.kept-list { display: grid; border-top: 1px solid var(--line); }
+.kept-row { position: relative; display: grid; min-height: 3.75rem; align-content: center; gap: .125rem; padding: var(--space-2) var(--space-2) var(--space-2) calc(2.5rem + var(--space-3)); border-bottom: 1px solid var(--line); color: inherit; text-decoration: none; transition: background-color var(--dur-1); }
+.kept-row .thumb { left: 0; }
+.kept-row .thumb [data-photo] { cursor: inherit; }
+.kept-row__name { font-weight: 500; overflow-wrap: anywhere; }
+.kept-row__sub { color: var(--text-3); font-size: var(--text-sm); }
+.kept-row:hover { background: var(--hover); }
+.kept-row:hover .kept-row__name { color: var(--brand); text-decoration: underline; text-underline-offset: .15em; }
+
+/* The photo viewer: a full-screen modal dialog; the thumbnail grows into it where view transitions exist. */
+.viewer { width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; background: transparent; color: #fff; }
+.viewer::backdrop { background: var(--scrim-media); }
+.viewer[open] { display: block; }
+.viewer__figure { display: grid; grid-template-rows: minmax(0, 1fr) auto; place-items: center; gap: var(--space-3); width: 100%; height: 100%; padding: var(--space-12) var(--space-4) var(--space-6); touch-action: pinch-zoom; }
+.viewer__image { width: auto; height: auto; max-width: 100%; max-height: 100%; min-height: 0; border-radius: var(--radius); background: var(--subtle); object-fit: contain; }
+.viewer figcaption { color: rgb(255 255 255 / 85%); font-size: var(--text-base); text-align: center; }
+.viewer__close { position: absolute; top: max(var(--space-3), env(safe-area-inset-top)); right: var(--space-3); color: #fff; background: rgb(255 255 255 / 14%); }
+.viewer__close:hover { background: rgb(255 255 255 / 24%); }
+.viewer__close:focus-visible { outline-color: #fff; }
+.viewer__edit { position: absolute; top: max(var(--space-3), env(safe-area-inset-top)); left: var(--space-3); min-height: var(--target); color: #fff; background: rgb(255 255 255 / 14%); }
+.viewer__edit:hover { background: rgb(255 255 255 / 24%); }
+::view-transition-group(root) { animation-duration: var(--dur-2); }
+::view-transition-group(item-photo) { animation-duration: var(--dur-3); animation-timing-function: var(--ease); }
+::view-transition-old(item-photo), ::view-transition-new(item-photo) { height: 100%; object-fit: contain; overflow: clip; }
+
+/* Stock */
+/* The lists take the page; Update stock is a sheet (LH-IP02-S04), and its panel waits in a hidden home between uses. */
+.stock-layout { display: block; }
+.stock-main { min-width: 0; }
+.stock-main .views { margin-bottom: var(--space-4); }
+.record-home { display: none; }
+.record-panel { display: grid; gap: var(--space-4); max-height: calc(100dvh - var(--app-bar) - var(--space-8)); overflow-y: auto; padding: var(--space-5); border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--surface); overscroll-behavior: contain; }
+.record-panel__title { font-size: var(--text-lg); }
+.record-panel .field-grid { grid-template-columns: minmax(0, 1fr); gap: var(--space-4); }
+.record-panel .form-actions .button { width: 100%; }
+.sheet .record-panel { max-height: none; overflow: visible; padding: 0; border: 0; }
+.sheet .record-panel__title { display: none; }
+.record-card { display: grid; gap: var(--space-1); padding: var(--space-3); border-radius: var(--radius); background: var(--subtle); font-size: var(--text-sm); }
+.record-card__name { color: var(--text); font-weight: 600; }
+.record-card__meta { color: var(--text-2); }
+.record-card__meta strong { color: var(--text); font-variant-numeric: tabular-nums; }
+.form-context { padding: var(--space-2) var(--space-3); border-radius: var(--radius); background: var(--warn-tint); color: var(--warn-ink); font-size: var(--text-sm); }
+.receipts { display: grid; gap: var(--space-1); padding-top: var(--space-3); border-top: 1px solid var(--line); font-size: var(--text-sm); }
+.receipts:empty { display: none; }
+.receipts strong { font-variant-numeric: tabular-nums; }
+.row-actions { display: inline-flex; align-items: center; justify-content: flex-end; gap: var(--space-2); white-space: nowrap; }
+.data-table .col-actions:has(.row-actions) { width: 1%; }
+.data-table td.col-item { min-width: 12rem; }
+.col-level, .col-desired { width: 8rem; white-space: nowrap; text-align: right !important; font-variant-numeric: tabular-nums; }
+/* A cell's own label is for a narrow row, where the table's headings are hidden. */
+.data-table .cell-label { display: none; }
+.input-compact { width: 6rem !important; min-height: 2.25rem !important; padding-block: var(--space-1) !important; text-align: right; font-variant-numeric: tabular-nums; }
+.chips--flush { margin: 0 0 var(--space-4); padding: 0; flex-wrap: wrap; overflow: visible; }
+/* Items' To do (V1.16.4 §4.2): only the tasks that have any, on a line that wraps, so nothing scrolls sideways. */
+.todo-line { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin: 0 0 var(--space-4); }
+.todo-line[hidden] { display: none; }
+/* A chip wider than the line (a phone at large text) wraps its words instead of running past the edge. */
+.todo-line .chip, .chips--flush .chip { flex: 0 1 auto; min-width: 0; text-align: left; }
+.todo-line__label { margin-right: var(--space-1); color: var(--text-3); font-size: .75rem; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; }
+.hint-line { display: flex; align-items: flex-start; gap: var(--space-2); margin-bottom: var(--space-4); color: var(--text-2); font-size: var(--text-sm); }
+.hint-line .icon { --icon-size: var(--icon-sm); color: var(--text-3); }
+.subsection { margin-top: var(--space-8); }
+.subsection__title { margin-bottom: var(--space-3); color: var(--text-2); font-size: var(--text-sm); font-weight: 600; letter-spacing: .06em; text-transform: uppercase; }
+.plain-list { border-top: 1px solid var(--line); }
+.plain-list li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2) var(--space-4); padding: var(--space-3) 0; border-bottom: 1px solid var(--line); font-size: var(--text-sm); }
+.plain-list--muted li { color: var(--text-2); }
+.activity-range { margin-bottom: var(--space-4); }
+/* LH-IP02-S04 · The feed by day: a quiet heading, then each entry on a rule with its time, its module's icon, its sentence and, for stock, the change. */
+.activity-day + .activity-day { margin-top: var(--space-8); }
+.activity-day__title { margin-bottom: var(--space-2); color: var(--text-3); font-size: .75rem; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; }
+.activity-list { border-top: 1px solid var(--line); }
+.activity-row { position: relative; display: grid; grid-template-columns: 4.5rem 1.25rem minmax(0, 1fr) auto; grid-template-areas: "time icon main change"; align-items: baseline; gap: var(--space-1) var(--space-4); padding: var(--space-4) 0; border-bottom: 1px solid var(--line); }
+.activity-row__time { grid-area: time; color: var(--text-3); font-size: var(--text-sm); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.activity-row__icon { grid-area: icon; align-self: start; padding-top: .125rem; color: var(--text-3); }
+.activity-row__icon .icon { --icon-size: 1.125rem; }
+.activity-row__main { grid-area: main; min-width: 0; }
+/* Stock's movements carry their time in the sentence and no module icon: no empty columns before the item. */
+.activity-row.activity-row--plain { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "main change"; }
+.activity-row__change { grid-area: change; font-weight: 600; font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
+.activity-row.is-in .activity-row__change { color: var(--ok); }
+.activity-row.is-out .activity-row__change { color: var(--bad); }
+.activity-row__main .row-link { display: inline; }
+.activity-row__main .activity-row__summary { display: block; }
+.activity-row__change--none { color: var(--text-3); font-size: var(--text-sm); font-weight: 400; }
+/* An entry with nothing about stock (catalog and account entries) shows no change. */
+.activity-row__change:empty { display: none; }
+.activity-row__note { margin-top: var(--space-1); color: var(--text-2); font-size: var(--text-sm); overflow-wrap: anywhere; }
+.activity-row .cell-sub a { color: var(--brand); }
+/* V1.16.7 · On Activity each entry is one line that opens in place to its detail; the line is the button, its target the whole row. */
+.activity-row--fold { padding: 0; }
+.activity-row--fold > .activity-row__time, .activity-row--fold > .activity-row__icon, .activity-row--fold > .activity-row__change { padding-top: var(--space-3); pointer-events: none; }
+.activity-row__toggle { display: flex; align-items: baseline; gap: var(--space-2); width: 100%; min-height: 2.75rem; padding: var(--space-3) 0; border: 0; background: none; color: var(--text); font: inherit; text-align: start; cursor: pointer; }
+.activity-row__toggle::after { position: absolute; inset: 0; content: ""; }
+.activity-row__toggle:focus-visible { outline: none; }
+.activity-row__toggle:focus-visible::after { border-radius: var(--radius); outline: 2px solid var(--brand); outline-offset: -2px; }
+.activity-row--fold:hover { background: var(--hover); }
+.activity-row__line { min-width: 0; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.activity-row--fold.is-open .activity-row__line { overflow: visible; white-space: normal; overflow-wrap: anywhere; }
+.activity-row__toggle .tag { flex: none; }
+.activity-row__detail { grid-column: 1 / -1; padding: 0 0 var(--space-4) calc(4.5rem + 1.25rem + 2 * var(--space-4)); }
+.activity-row__detail a { position: relative; z-index: 1; }
+.activity-detail { grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr)); }
+.activity-row--fold.is-open .activity-row__detail { animation: activity-open var(--dur-2) var(--ease); }
+@keyframes activity-open { from { opacity: 0; transform: translateY(-.25rem); } }
+.activity-more { display: grid; justify-items: center; gap: var(--space-2); margin-top: var(--space-4); font-size: var(--text-sm); }
+.chip .icon { --icon-size: var(--icon-xs); }
+
+/* Administration and My account */
+.data-table--static tbody tr { cursor: default; }
+.cell-strong { display: block; font-weight: 500; }
+.col-actions { width: 8rem; text-align: right; }
+.section-title { margin-bottom: var(--space-4); font-size: var(--text-lg); }
+.activity { margin-top: var(--space-10); max-width: 48rem; }
+.ss-trial, .admin-block { margin-top: var(--space-10); }
+.ss-trial p, .admin-block p { max-width: 65ch; margin-bottom: var(--space-4); color: var(--text-2); }
+.ss-trial__frame { display: block; width: min(100%, 24.5rem); height: min(80vh, 52rem); border: 1px solid var(--line-strong); border-radius: var(--radius-lg); background: var(--surface); box-shadow: var(--shadow-sm); }
+.panels { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-5); align-items: start; }
+.panel { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); padding: var(--space-5); border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--surface); }
+.panel .form-actions { justify-content: flex-start; }
+/* A long action label wraps rather than pushing the panel off a narrow screen at large text sizes. */
+.panel .button { white-space: normal; }
+.panel--wide { grid-column: 1 / -1; }
+/* LH-IP02-S04 · My account: what you change (password, profile) in the main column; your sessions and the owner's recovery key beside it. */
+@media (min-width: 961px) {
+  .panels--account { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); grid-auto-flow: row dense; }
+  .panels--account > #password-form, .panels--account > #profile-form { grid-column: 1; }
+  .panels--account > [aria-labelledby="sessions-title"], .panels--account > [aria-labelledby="recovery-title"] { grid-column: 2; }
+}
+.panel__title { font-size: var(--text-lg); }
+.form-actions--start { justify-content: flex-start; flex-wrap: wrap; }
+.callout--action { margin-bottom: var(--space-6); border-color: var(--line-brand); background: var(--brand-tint); color: var(--brand-hover); }
+.callout--action .icon { color: var(--brand); }
+.callout--action .button { flex: none; align-self: center; margin-left: auto; }
+.recovery-status { display: flex; align-items: center; gap: var(--space-3); color: var(--text-2); font-size: var(--text-sm); }
+.secret { display: grid; gap: var(--space-2); padding: var(--space-4); border: 1px solid var(--line-ok); border-radius: var(--radius); background: var(--ok-tint); }
+.secret__label { font-size: var(--text-sm); font-weight: 600; }
+.secret__row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); }
+.secret code { padding: var(--space-2) var(--space-3); border-radius: var(--radius); background: var(--surface); font: 600 var(--text-md)/1.4 var(--mono); letter-spacing: .02em; word-break: break-all; user-select: all; }
+.secret__note { color: var(--text-2); font-size: var(--text-sm); }
+.secret + .form-actions { margin-top: var(--space-3); }
+
+/* ==========================================================================
+   Quantity editor — the on-hand figure is the input
+   ========================================================================== */
+/* The editor sits centred (Earl, V1.16.8): the figure between its two steps, its unit and the change it makes on lines of their own under it. */
+.qty-editor { display: grid; justify-items: center; gap: var(--space-2); text-align: center; }
+.qty-editor__row { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: var(--space-2) var(--space-3); }
+/* Two classes: the editor must outrank the global full-width input rule. */
+.qty-editor__row .qty-editor__input { width: 6.5ch; flex: none; min-width: 0; padding: .125rem var(--space-2); border: 1px solid transparent; border-bottom-color: var(--line-strong); border-radius: var(--radius) var(--radius) 0 0; background: transparent; color: var(--text); font-family: var(--serif); font-size: var(--text-display); font-variant-numeric: tabular-nums; line-height: 1.1; text-align: center; transition: border-color var(--dur-2), background-color var(--dur-2), box-shadow var(--dur-2); }
+.qty-editor__row .qty-editor__input:hover:not(:disabled, :focus) { border-color: var(--line-strong); background: var(--surface); }
+.qty-editor__row .qty-editor__input:focus-visible { border-color: var(--gold); border-radius: var(--radius); background: var(--surface); box-shadow: var(--focus); outline: none; }
+.qty-editor__row .qty-editor__input.is-edited { border-color: var(--brand); border-radius: var(--radius); background: var(--brand-tint); }
+.qty-editor__row .qty-editor__input.is-saved { border-color: var(--ok-dot); border-radius: var(--radius); background: var(--ok-tint); }
+.qty-editor__step { display: grid; width: 2.75rem; height: 2.75rem; flex: none; place-items: center; border: 1px solid var(--line-strong); border-radius: 50%; background: var(--surface); color: var(--text-2); transition: background-color var(--dur-1), color var(--dur-1); }
+.qty-editor__step:hover:not(:disabled) { background: var(--subtle); color: var(--text); }
+.qty-editor__unit { flex-basis: 100%; color: var(--text-2); font-size: var(--text-base); text-align: center; }
+.qty-editor__unit:empty { display: none; }
+.qty-editor__change { min-height: 1.375rem; color: var(--text-2); font-size: var(--text-base); font-variant-numeric: tabular-nums; }
+.qty-editor__change:empty { display: none; }
+.qty-editor__change strong { color: var(--text); font-weight: 600; }
+.qty-editor__change .is-up { color: var(--ok); font-weight: 600; }
+.qty-editor__change .is-down { color: var(--bad); font-weight: 600; }
+.qty-editor__change .is-error { color: var(--bad); }
+.qty-editor__stale { display: inline-flex; align-items: center; gap: var(--space-1); color: var(--warn); font-size: var(--text-sm); }
+.qty-editor__stale .icon { --icon-size: var(--icon-sm); }
+.qty-editor__details { display: grid; gap: var(--space-4); padding: var(--space-4); border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--subtle); }
+.qty-editor__count { justify-self: center; display: inline-flex; align-items: center; gap: var(--space-2); font-size: var(--text-sm); }
+.qty-editor__count .icon { --icon-size: var(--icon-sm); }
+.qty-editor__details .form-actions { justify-content: flex-start; }
+.quantity .quantity__context { margin-top: var(--space-1); }
+
+.reason-picker { min-width: 0; margin: 0; padding: 0; border: 0; }
+.reason-picker legend { margin-bottom: var(--space-2); padding: 0; font-size: var(--text-sm); font-weight: 600; }
+.field__required { color: var(--brand); font-weight: 400; }
+.reason-picker__options { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.reason-chip { position: relative; display: inline-flex; min-height: 2.5rem; align-items: center; padding: var(--space-2) var(--space-4); border: 1px solid var(--line-strong); border-radius: var(--radius-pill); background: var(--surface); color: var(--text-2); font-size: var(--text-sm); font-weight: 500; cursor: pointer; transition: background-color var(--dur-2), border-color var(--dur-2), color var(--dur-2); }
+.reason-chip input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.reason-chip:hover { border-color: var(--text-3); color: var(--text); }
+.reason-chip:has(input:checked) { border-color: var(--brand); background: var(--brand); color: var(--on-brand); }
+.reason-chip:has(input:focus-visible) { box-shadow: var(--focus); }
+.reason-chip:has(input[aria-invalid="true"]) { border-color: var(--bad); }
+
+/* ==========================================================================
+   Loans — rows, photo, return dialog, dashboard
+   ========================================================================== */
+.loan-list { display: grid; border-top: 1px solid var(--line); }
+.loan-list__empty { font-size: var(--text-sm); }
+.loan-row { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-4); padding: var(--space-3) var(--space-4); border-bottom: 1px solid var(--line); }
+.loan-row:last-child { border-bottom: 1px solid var(--line); }
+/* Overdue is said once, quietly: a flat red tint and the red due tag. No edge stripe and no gradient. */
+.loan-row.is-overdue { background: var(--bad-tint); }
+@media (forced-colors: active) { .loan-row.is-overdue { border-inline-start: 3px solid CanvasText; } }
+.loan-track { width: 4.5rem; height: .5rem; flex: none; overflow: visible; }
+.loan-track line { vector-effect: non-scaling-stroke; stroke-linecap: butt; }
+.loan-track__rail { stroke: var(--line-strong); stroke-width: 2; }
+.loan-track__used { stroke: var(--text-3); stroke-width: 2; }
+.loan-track__late { stroke: var(--bad); stroke-width: 2; }
+.loan-track__due { stroke: var(--text-2); stroke-width: 1.5; }
+.loan-row__main { display: grid; min-width: 0; gap: .1875rem; }
+.loan-row__who { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-2); font-size: var(--text-base); }
+.loan-row__who strong { font-weight: 600; overflow-wrap: anywhere; }
+.loan-row__what { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-2); color: var(--text-2); font-size: var(--text-sm); }
+.loan-row__what .row-link { font-weight: 500; }
+.loan-row__note { color: var(--text-2); font-size: var(--text-sm); overflow-wrap: anywhere; }
+.loan-row__meta { color: var(--text-3); font-size: var(--text-sm); }
+.loan-row__actions { display: flex; flex: none; flex-direction: column; align-items: flex-end; gap: var(--space-2); }
+.loan-row__photo { font-size: var(--text-sm); }
+/* V1.16.7 · On Loans a row leads with the hand-over photo's thumbnail (the camera until it has one) and opens the loan's sheet:
+   the borrower's name is the button, stretched over the row; the item link and Return stay their own targets above it. */
+.loan-row--open { position: relative; justify-content: flex-start; }
+.loan-row--open .loan-row__main { flex: 1; }
+.loan-row--open:hover { background: var(--hover); }
+.loan-row--open.is-overdue:hover { background: color-mix(in srgb, var(--bad-tint) 70%, var(--hover)); }
+.loan-row__open { padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: start; cursor: pointer; }
+.loan-row__open::after { position: absolute; inset: 0; content: ""; }
+.loan-row__open:focus-visible { outline: none; }
+.loan-row__open:focus-visible::after { border-radius: var(--radius); outline: 2px solid var(--brand); outline-offset: -2px; }
+.loan-row--open .row-link, .loan-row--open .loan-row__actions { position: relative; z-index: 1; }
+.loan-thumb { position: relative; display: grid; flex: none; place-items: center; overflow: hidden; width: 3rem; height: 3rem; border-radius: var(--radius); background: var(--subtle); color: var(--text-3); }
+.loan-thumb .icon { --icon-size: 1.25rem; }
+.loan-thumb img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.loan-thumb--none { background: none; }
+.loan-sheet__photo { overflow: hidden; margin: 0; border-radius: var(--radius-lg); background: var(--subtle); }
+.loan-sheet__photo img { display: block; width: 100%; max-height: min(60vh, 32rem); object-fit: contain; }
+.loan-sheet__nophoto { display: flex; align-items: center; gap: var(--space-2); font-size: var(--text-sm); }
+.loan-sheet__facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.loan-trail { display: grid; }
+.loan-trail li { padding: var(--space-3) 0; border-bottom: 1px solid var(--line); }
+.loan-trail li:last-child { border-bottom: 0; }
+@media (max-width: 520px) { .loan-sheet__facts { grid-template-columns: minmax(0, 1fr); } .loan-thumb { width: 2.5rem; height: 2.5rem; } }
+.loan-list--closed .loan-row__who strong { font-weight: 500; }
+
+/* Open units (Part 5B): one row per open unit, condition chips, Mark empty as the one primary action. */
+.open-units[aria-busy="true"] { opacity: .7; }
+#record-open-units:empty { display: none; }
+.open-unit-list { display: grid; border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--surface); }
+.open-unit { display: grid; gap: var(--space-2); padding: var(--space-3) var(--space-4); border-bottom: 1px solid var(--line); }
+.open-unit:last-child { border-bottom: 0; }
+.open-unit__title { font-weight: 600; }
+.open-unit .chips--flush { margin: 0; }
+.open-unit__actions { flex-wrap: wrap; justify-content: flex-start; white-space: normal; }
+.inline-confirm { display: grid; gap: var(--space-2); padding: var(--space-3); border: 1px solid var(--line-warn); border-radius: var(--radius); background: var(--warn-tint); color: var(--warn-ink); font-size: var(--text-sm); }
+.inline-confirm__actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.quantity__sealed { color: var(--text-2); font-weight: 500; }
+
+.photo-field { display: grid; gap: var(--space-2); }
+.photo-field__pick { display: flex; min-height: 6rem; flex-direction: column; align-items: center; justify-content: center; gap: var(--space-2); border: 1.5px dashed var(--line-strong); border-radius: var(--radius-lg); background: var(--surface); color: var(--text-2); font-size: var(--text-base); font-weight: 500; transition: border-color var(--dur-2), background-color var(--dur-2), color var(--dur-2); }
+.photo-field__pick:hover { border-color: var(--brand); background: var(--brand-tint); color: var(--brand); }
+.photo-field__pick .icon { --icon-size: var(--icon-xl); }
+.photo-field__pick[aria-invalid="true"] { border-color: var(--bad); }
+.photo-field__preview { width: 100%; max-height: 16rem; border-radius: var(--radius-lg); background: var(--subtle); object-fit: contain; }
+.photo-field__actions { display: flex; gap: var(--space-2); }
+.photo-field__busy { padding: var(--space-6); border-radius: var(--radius-lg); background: var(--subtle); color: var(--text-2); font-size: var(--text-sm); text-align: center; }
+
+.dialog { width: min(calc(100% - 2rem), 30rem); max-height: min(calc(100dvh - 2rem - env(safe-area-inset-top, 0px) - var(--safe-bottom)), 44rem); margin: auto; padding: 0; overflow-y: auto; border: 0; border-radius: var(--radius-xl); background: var(--surface); box-shadow: var(--shadow-md); color: var(--text); overscroll-behavior: contain; }
+.dialog::backdrop { background: var(--scrim); }
+.dialog__body { display: grid; gap: var(--space-4); padding: var(--space-5) var(--space-6) var(--space-6); }
+.dialog__header { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-4); }
+.dialog__header h2 { margin-top: var(--space-1); font-size: var(--text-lg); overflow-wrap: anywhere; }
+.dialog__lede { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-2); color: var(--text-2); font-size: var(--text-sm); }
+.dialog__lede strong { color: var(--text); }
+.dialog__photo { width: 100%; max-height: 14rem; border-radius: var(--radius); background: var(--subtle); object-fit: contain; }
+.dialog .form-actions { justify-content: flex-start; }
+
+.page-header__title .is-bad { color: var(--bad); font-weight: 600; }
+.period-switch { margin-bottom: var(--space-5); }
+.stat-strip { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); margin-bottom: var(--space-6); border-block: 1px solid var(--line); }
+.stat { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: var(--space-1); padding: var(--space-4) var(--space-5); border-left: 1px solid var(--line); }
+.stat:first-child { padding-left: 0; border-left: 0; }
+/* A label longer than its column at large text ("UNCLASSIFIED") breaks rather than running into the next. */
+.stat dt { color: var(--text-2); font-size: var(--text-sm); font-weight: 600; letter-spacing: .06em; text-transform: uppercase; overflow-wrap: anywhere; }
+.stat dd { display: grid; gap: var(--space-2); }
+.stat__value { font-size: var(--text-2xl); font-weight: 600; font-variant-numeric: tabular-nums; line-height: 1; }
+.stat__note { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1); color: var(--text-3); font-size: var(--text-sm); }
+.stat--warn .stat__value { color: var(--warn); }
+.split-bar { display: flex; height: .375rem; overflow: hidden; border-radius: var(--radius-pill); background: var(--gold); }
+.split-bar__individual { width: calc(var(--share, 0) * 100%); background: var(--brand); }
+.dot { display: inline-block; width: .5rem; height: .5rem; border-radius: 50%; }
+.dot--individual { background: var(--brand); }
+.dot--usc { background: var(--gold); }
+.stat__part { display: inline-flex; align-items: center; gap: var(--space-1); margin-right: var(--space-2); white-space: nowrap; }
+.rank-row__name .mono, .loan-row__who .mono, .dialog__lede .mono { white-space: nowrap; }
+.leaderboards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-4); }
+.leaderboard { padding: var(--space-5); border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--surface); }
+.leaderboard__head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-3); margin-bottom: var(--space-2); font-size: var(--text-sm); }
+.leaderboard__head h3 { font-size: var(--text-base); }
+.leaderboard__empty { padding-block: var(--space-4); font-size: var(--text-sm); }
+.rank-list { display: grid; }
+.rank-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: var(--space-3); padding-block: var(--space-3); border-top: 1px solid var(--line); }
+.rank-row:first-child { border-top: 0; }
+.rank-row__main { display: grid; min-width: 0; gap: var(--space-2); }
+.rank-row__name { overflow-wrap: anywhere; }
+.rank-row__name strong { font-weight: 600; }
+.rank-row__bar { display: block; width: calc(var(--share, 0) * 100%); min-width: .375rem; height: .375rem; border-radius: var(--radius-pill); background: var(--brand); }
+.leaderboards > :nth-child(2) .rank-row__bar { background: var(--gold); }
+.rank-row__bar--item { background: var(--text-3); }
+.rank-row__meta { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1); color: var(--text-3); font-size: var(--text-sm); }
+.rank-row__value { color: var(--text-2); font-size: var(--text-sm); text-align: right; white-space: nowrap; }
+.rank-row__value strong { color: var(--text); font-size: var(--text-lg); font-variant-numeric: tabular-nums; }
+
+@media (max-width: 1100px) {
+  .col-location, .data-table .col-id { display: none; }
+  /* The photo takes room from the name, so the item column gets the larger share. */
+  .data-table--items td.col-item { width: 44%; }
+  .cell-id { display: inline; }
+  /* Row actions stack so the item name keeps its width on tablets. */
+  .data-table .row-actions { flex-direction: column; align-items: stretch; }
+}
+@media (max-width: 1180px) {
+  /* Below desktop width the avatar stands for the name, keeping room for the sections; search becomes an icon. */
+  .app-bar__inner { gap: var(--space-4); }
+  .app-search { width: var(--target); height: var(--target); justify-content: center; padding: 0; border: 0; background: none; color: inherit; }
+  .app-search .icon { --icon-size: var(--icon-md); }
+  .app-search__text { position: absolute; width: 1px; height: 1px; min-width: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .app-search__keys { display: none; }
+  .account { padding: var(--space-1); }
+  .account__name { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+}
+@media (min-width: 761px) and (max-width: 1180px) {
+  .app-bar__title { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .app-nav__link { padding-inline: var(--space-2); }
+  .app-nav__link::after { right: var(--space-2); left: var(--space-2); }
+}
+@media (max-width: 960px) {
+  /* Two columns, or one once large text needs more than half the width (8rem grows with the text). */
+  .stat-strip { grid-template-columns: repeat(auto-fit, minmax(min(100%, max(8rem, 50% - 1px)), 1fr)); }
+  .leaderboards { grid-template-columns: minmax(0, 1fr); }
+  .stock-layout { grid-template-columns: minmax(0, 1fr); }
+  .record-home { display: none; }
+  .panels { grid-template-columns: minmax(0, 1fr); }
+}
+@container (max-width: 44rem) {
+  .data-table-wrap--responsive .data-table thead { display: none; }
+  .data-table-wrap--responsive .data-table, .data-table-wrap--responsive .data-table tbody, .data-table-wrap--responsive .data-table tr, .data-table-wrap--responsive .data-table td { display: block; }
+  .data-table-wrap--responsive .data-table tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--space-1) var(--space-4); padding: var(--space-4) 0; border-bottom: 1px solid var(--line); }
+  .data-table-wrap--responsive .data-table tbody tr:last-child { border-bottom: 1px solid var(--line); }
+  .data-table-wrap--responsive .data-table tbody tr:last-child td { border-bottom: 0; }
+  /* LH-IP02-S04 · A narrow row keeps only the picture, the name (with its reference and kind), and the quantity over the status. */
+  .data-table-wrap--responsive .data-table--items :is(.cell-place, .cell-alias) { display: none; }
+  /* V1.16.12: an Items card out of sight skips layout and paint, so "Show 25 more" stays as quick on the tenth press as on the first.
+     Items only: Stock's cards open menus that paint containment would clip. */
+  .data-table-wrap--responsive .data-table--items tbody tr { content-visibility: auto; contain-intrinsic-size: auto 5.5rem; }
+  .data-table-wrap--responsive .data-table--items td.col-item { grid-row: 1 / span 2; }
+  .data-table-wrap--responsive .data-table--items .col-qty .cell-sub { display: none; }
+  .data-table-wrap--responsive .data-table.data-table--items td.col-status { grid-row: 2; grid-column: 2; justify-self: end; max-width: min(9rem, 40cqi); text-align: right; }
+  /* LH-UI-88 S2 · One status per phone row, the most urgent, with "+N" for the rest; the others stay readable to screen readers. */
+  .data-table-wrap--responsive .data-table--items .col-status .tags { justify-content: flex-end; align-items: baseline; gap: var(--space-1) var(--space-2); }
+  .data-table-wrap--responsive .data-table--items .col-status .tag:not(.is-primary) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .data-table-wrap--responsive .data-table--items .col-status .tag { white-space: normal; text-align: left; }
+  .data-table-wrap--responsive .data-table--items .tags__more { display: inline; color: var(--text-3); font-size: var(--text-sm); font-variant-numeric: tabular-nums; }
+  /* The reference never splits at its hyphen, and the line may still break after it. */
+  .data-table-wrap--responsive .data-table--items .cell-id { display: inline-block; white-space: nowrap; }
+  .data-table-wrap--responsive .data-table:not(.data-table--static) tbody td:last-child { padding-right: 0; }
+  .data-table-wrap--responsive .data-table:not(.data-table--static) tbody td:last-child::after { display: none; }
+  /* Select mode: the checkbox takes its own column beside the picture, so a row keeps its two lines. */
+  .data-table-wrap--responsive .data-table.data-table--items tr:has(> td.col-select) { grid-template-columns: auto minmax(0, 1fr) auto; }
+  .data-table-wrap--responsive .data-table.data-table--items tr:has(> td.col-select) > td.col-select { grid-row: 1 / span 2; grid-column: 1; align-self: center; width: auto; padding: 0; }
+  .data-table-wrap--responsive .data-table.data-table--items tr:has(> td.col-select) > td.col-item { grid-column: 2; }
+  .data-table-wrap--responsive .data-table.data-table--items tr:has(> td.col-select) > :is(td.col-qty, td.col-status) { grid-column: 3; }
+  .data-table-wrap--responsive .data-table td { height: auto; padding: 0; border: 0; }
+  .data-table-wrap--responsive .data-table .col-id, .data-table-wrap--responsive .data-table .col-category, .data-table-wrap--responsive .data-table .col-location { display: none; }
+  .data-table-wrap--responsive .data-table--items td.col-item { width: auto; }
+  .data-table-wrap--responsive .data-table--items td.col-item, .data-table-wrap--responsive .data-table td.col-item--thumb { min-height: 2.5rem; padding-left: 3.25rem; }
+  .data-table-wrap--responsive .data-table--items .cell-id { display: inline; }
+  .data-table-wrap--responsive .thumb { left: 0; }
+  .data-table-wrap--responsive .data-table .col-qty { grid-row: 1; grid-column: 2; width: auto; max-width: 8rem; white-space: normal; }
+  .data-table-wrap--responsive .data-table .col-status { grid-column: 1 / -1; width: auto; }
+  .data-table-wrap--responsive .data-table .col-actions { grid-column: 1 / -1; width: auto; text-align: left; }
+  .data-table-wrap--responsive .data-table .col-actions .row-actions { flex-direction: row; justify-content: flex-start; }
+  .data-table-wrap--responsive .data-table .col-actions .row-actions:has(.row-menu--fallback) { flex-wrap: wrap; }
+  .data-table-wrap--responsive .data-table td.col-item { min-width: 0; }
+  .data-table-wrap--responsive .data-table .col-level { width: auto; color: var(--text-2); font-size: var(--text-sm); }
+  .data-table-wrap--responsive .data-table .cell-label { display: inline; }
+  .data-table-wrap--responsive .data-table .col-desired { width: auto; }
+}
+/* LH-UI-88 S2 · On phones (a list under 26rem) the status takes its own line under the name, so neither squeezes the other. */
+@container (max-width: 26rem) {
+  .data-table-wrap--responsive .data-table.data-table--items td.col-status { grid-row: 3; grid-column: 1 / -1; justify-self: start; max-width: none; padding-left: 3.25rem; text-align: left; }
+  .data-table-wrap--responsive .data-table.data-table--items tr:has(> td.col-select) > td.col-status { grid-column: 2 / -1; padding-left: 3.25rem; }
+  .data-table-wrap--responsive .data-table--items .col-status .tags { justify-content: flex-start; }
+}
+@media (max-width: 760px) {
+  .page-header__actions { width: 100%; justify-content: space-between; }
+  .table-toolbar .search-field { flex: 1 0 100%; }
+  .filters-toggle { display: inline-flex; flex: none; }
+  .table-filters { display: none; width: 100%; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-2); }
+  .table-filters.is-open { display: grid; }
+  .table-toolbar__count { margin-left: auto; }
+  .profile { grid-template-columns: 6rem minmax(0, 1fr); gap: var(--space-4); }
+  /* The photo's menu is an action sheet from the bottom on a phone, as the More menu is: it never depends on where the photo sits. */
+  .menu.menu--row.photo-menu { inset: auto 0 0 !important; width: 100%; max-width: none; max-height: 85dvh; padding: var(--space-3) var(--space-3) calc(var(--space-3) + var(--safe-bottom)); border-width: 1px 0 0; border-radius: var(--radius-xl) var(--radius-xl) 0 0; }
+  .menu.menu--row.photo-menu::backdrop { background: var(--scrim); }
+}
+@media (max-width: 520px) {
+  .profile { grid-template-columns: 7.5rem minmax(0, 1fr); gap: var(--space-4); }
+  .loan-row { flex-direction: column; gap: var(--space-2); }
+  .loan-row__actions { flex-direction: row; align-items: center; justify-content: space-between; width: 100%; }
+  .stat { padding: var(--space-3); }
+  .dialog__body { padding: var(--space-4); }
+  .profile__actions, .photo-actions { width: 100%; }
+  .photo-actions > .button { white-space: normal; }
+  .profile__actions > .photo-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .profile__actions [data-save-clean], .profile__actions [data-enable-cleanup] { grid-column: 1 / -1; }
+  .profile__actions > .photo-actions:not(:has(> :nth-child(2))) { grid-template-columns: minmax(0, 1fr); }
+}
+
+
+/* ==========================================================================
+   LH-IP02-S01 staff rail (desktop and tablet) and the phone bottom bar's Home · Find · More.
+   Last in the file so it settles the earlier top-bar rules at the same widths.
+   ========================================================================== */
+@media (min-width: 761px) {
+  :root { --app-bar: 1rem; }
+  body:has(.app-bar) { background: var(--frame); }
+  .app-bar { position: fixed; inset: 0 auto 0 0; width: var(--rail); border: 0; border-right: 1px solid var(--rail-border); container-type: normal; }
+  .app-bar__inner { position: relative; height: 100%; min-height: 0; flex-direction: column; align-items: stretch; gap: var(--space-4); max-width: none; margin: 0; padding: var(--space-4); }
+  .app-bar__inner > * { flex-shrink: 0; }
+  .app-bar__brand { margin-right: 2.75rem; padding: var(--space-1) var(--space-2); }
+  .app-bar__brand:hover { background: var(--rail-hover); }
+  .app-bar__brand .crest { height: 2.75rem; }
+  .app-search { width: 100%; min-height: 2.5rem; margin: 0; justify-content: flex-start; border-color: var(--rail-border); border-radius: var(--radius-lg); background: var(--rail-search-bg); }
+  .app-search__text { flex: 1; }
+  .app-bell { position: absolute; top: var(--space-5); right: var(--space-3); width: 2.5rem; height: 2.5rem; margin: 0; }
+  .app-bell:hover { background: var(--rail-hover); }
+  .app-nav { flex: 1 1 auto; min-height: 0; flex-direction: column; gap: var(--space-4); margin-inline: calc(-1 * var(--space-2)); padding-inline: var(--space-2); overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--line-strong) transparent; }
+  .app-nav__group { display: grid; gap: 2px; }
+  .app-nav__label { display: block; margin: 0 0 var(--space-1); padding-inline: var(--space-3); color: var(--text-2); font-size: .75rem; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; }
+  .app-nav__link { min-height: 2.5rem; gap: var(--space-3); padding-inline: var(--space-3); border-radius: var(--radius-lg); font-size: .875rem; }
+  .app-nav__link > .icon { --icon-size: 1.25rem; display: block; transition: transform var(--dur-2) var(--ease-settle), color var(--dur-1); }
+  .app-nav__link::after { display: none; }
+  .app-nav__link:hover { background: var(--rail-hover); }
+  .app-nav__link:hover > .icon { transform: translateX(2px); }
+  .app-nav__link[aria-current="page"] { background: var(--rail-active); color: var(--rail-current); }
+  .app-nav__link[aria-current="page"] > .icon { color: var(--rail-current-icon); }
+  .app-nav__text { flex: 1; justify-content: space-between; }
+  .app-bar__dept { display: flex; align-items: center; gap: var(--space-3); margin: 0; padding: var(--space-3) var(--space-2) 0; border-top: 1px solid var(--rail-border); color: var(--text-2); }
+  .app-bar__dept .mark { width: auto; height: 1.75rem; }
+  .app-bar__dept-text { display: grid; color: var(--text); font-size: .8125rem; font-weight: 500; line-height: 1.3; }
+  .app-bar__dept-text small { color: var(--text-2); font-size: .75rem; font-weight: 400; }
+  .account { width: 100%; margin: 0; padding: var(--space-2); border-radius: var(--radius-lg); }
+  .account:hover, .account[aria-expanded="true"] { background: var(--rail-hover); }
+  .app-main { width: auto; max-width: none; min-height: calc(100dvh - 2 * var(--app-bar)); margin: var(--space-2) var(--space-2) var(--space-2) var(--rail); padding-top: var(--space-2); border: 1px solid var(--line); border-radius: var(--radius-xl); background: var(--bg); box-shadow: var(--shadow-sm); }
+  .menu { inset: auto auto var(--space-3) calc(var(--rail) + var(--space-2)); }
+  /* Nothing runs across the top here, so table headers hold to the top edge itself. */
+  .data-table th { top: 0; }
+}
+/* The rail's tooltip: one label in the top layer, so no scrolling rail clips it. Only the icon rail shows it. */
+.rail-tip { position: fixed; inset: auto; top: 0; left: 0; z-index: 60; margin: 0; padding: var(--space-1) var(--space-2); transform: translateY(-50%); border: 0; border-radius: var(--radius); background: var(--text); box-shadow: var(--shadow-md); color: var(--bg); font-size: .8125rem; font-weight: 500; line-height: 1.25rem; white-space: nowrap; pointer-events: none; }
+.app-nav__all { display: none; }
+/* Tablet: the rail keeps every destination as an icon; names stay in the accessibility tree. */
+@media (min-width: 761px) and (max-width: 1180px) {
+  .app-nav__all { display: flex; }
+  /* "All destinations" and the account open the same menu, which names every destination here. */
+  .menu__list--more { display: grid; margin-bottom: var(--space-2); padding-bottom: var(--space-2); border-bottom: 1px solid var(--line); }
+  :root { --rail: 4.5rem; }
+  .app-bar__inner { align-items: center; padding-inline: var(--space-2); }
+  .app-bar__title, .app-nav__text, .app-search__text, .app-bar__dept-text, .account__name { position: absolute; width: 1px; height: 1px; min-width: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .app-bar__brand { margin: 0; padding: var(--space-1); }
+  .app-search { width: var(--target); height: var(--target); justify-content: center; padding: 0; }
+  .app-search__keys { display: none; }
+  .app-bell { position: static; }
+  .app-nav { align-items: center; gap: var(--space-3); margin: 0; padding: 0; }
+  .app-nav__label { display: none; }
+  .app-nav__group { justify-items: center; }
+  .app-nav__group + .app-nav__group { padding-top: var(--space-3); border-top: 1px solid var(--rail-border); }
+  .app-nav__link { width: var(--target); min-height: var(--target); justify-content: center; padding: 0; }
+  .app-nav__link:hover > .icon { transform: none; }
+  .app-bar__dept { justify-content: center; padding-inline: 0; }
+  .account { width: auto; justify-content: center; padding: var(--space-1); }
+}
+/* Tablet rail targets are 40 px circles. */
+@media (min-width: 761px) and (max-width: 1180px) {
+  .app-nav__link, .app-search, .app-bell { width: 2.5rem; min-height: 2.5rem; height: 2.5rem; border-radius: 50%; }
+}
+/* On a short window the rail tightens, so every destination stays in view without scrolling the list. */
+@media (min-width: 761px) and (max-height: 960px) {
+  .app-bar__inner { gap: var(--space-3); padding-block: var(--space-3); }
+  .app-nav { gap: var(--space-2); }
+  .app-nav__link { min-height: 2rem; }
+  .app-nav__group + .app-nav__group { padding-top: var(--space-2); }
+}
+@media (min-width: 1181px) and (max-height: 800px) {
+  .app-bar__inner { gap: var(--space-2); padding-block: var(--space-2); }
+  .app-bar__brand .crest { height: 2rem; }
+  .app-search { min-height: 2.125rem; }
+  .app-nav { gap: var(--space-1); }
+  .app-nav__group + .app-nav__group { padding-top: var(--space-1); }
+  .app-nav__label { margin-bottom: 0; font-size: .6875rem; line-height: 1.1; }
+  .app-nav__link { min-height: 1.75rem; }
+  .app-bar__dept { padding-top: var(--space-1); }
+  .account { min-height: 2.25rem; padding-block: 2px; }
+}
+.facts--spaced { margin-top: var(--space-3); }
+/* A phone on its side gets the rail: it and the panel stay clear of the notch and the home indicator. */
+@media (min-width: 761px) {
+  .app-bar { width: calc(var(--rail) + env(safe-area-inset-left, 0px)); padding: 0 0 env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px); }
+  .app-main { margin-left: calc(var(--rail) + env(safe-area-inset-left, 0px)); margin-bottom: calc(var(--space-2) + env(safe-area-inset-bottom, 0px)); }
+  .menu { left: calc(var(--rail) + env(safe-area-inset-left, 0px) + var(--space-2)); bottom: calc(var(--space-3) + env(safe-area-inset-bottom, 0px)); }
+}
+/* Phones: the bottom bar is Home, Items, Scan, Loans and More; every other destination is listed under More, and Search sits in the top bar. */
+@media (max-width: 760px) {
+  .app-nav__all, .app-nav__find { display: none; }
+  .app-bar .app-search { width: var(--target); min-height: var(--target); height: var(--target); padding: 0; justify-content: center; border-radius: 50%; margin-left: auto; }
+  .app-bar .app-search__text { position: absolute; width: 1px; height: 1px; min-width: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .app-bar .app-search__keys { display: none; }
+}
+
+/* ==========================================================================
+   V1.16.4 §4.2: Items is a parent. Its children sit indented under it in the wide rail and are listed under it, in the same order,
+   in the tablet's All destinations and the phone's More. The parent is marked as the current set; the child is the current page.
+   ========================================================================== */
+.app-nav__children { display: none; margin: 0; padding: 0; list-style: none; }
+.menu__parent { display: grid; gap: 2px; }
+.menu__heading { margin: var(--space-1) 0 0; padding: 0 var(--space-3); color: var(--text-3); font-size: .75rem; font-weight: 600; letter-spacing: .08em; line-height: 1.5rem; text-transform: uppercase; }
+.menu__children { display: grid; gap: 2px; margin: 0; padding: 0 0 var(--space-1); list-style: none; }
+.menu__children .menu__item { padding-left: var(--space-5); }
+.app-nav__link[aria-current="true"] { color: var(--rail-current); }
+@media (max-width: 760px) {
+  .app-nav .app-nav__link[aria-current="true"] { color: var(--brand); }
+}
+@media (min-width: 761px) {
+  .app-nav__link[aria-current="true"] > .icon { color: var(--rail-current-icon); }
+}
+/* The icon rail shows only the parent, so there it carries the current page's mark and the Stock count. */
+@media (min-width: 761px) and (max-width: 1180px) {
+  .app-nav__link[aria-current="true"] { background: var(--rail-active); }
+}
+@media (min-width: 1181px) {
+  .app-nav__children { display: grid; gap: 2px; }
+  .app-nav__child { display: flex; min-height: 2.25rem; padding-left: calc(var(--space-3) + 1.25rem + var(--space-3)); color: var(--text-2); font-size: .8125rem; }
+  .app-nav__child[aria-current="page"] { color: var(--rail-current); font-weight: 600; }
+  .app-nav [data-parent] .attn-slot { display: none; }
+}
+@media (min-width: 1181px) and (max-height: 800px) {
+  .app-nav__child { min-height: 2rem; }
+}
+
+/* ==========================================================================
+   V1.16.7 · Workspace depth slice 3 (its accepted direction): the rail as raised plates, one lit plate that travels, groups that fold.
+   Every motion is transform or opacity on one spring (--spring); the two continuous lights rest while the tab is hidden, and reduced
+   motion keeps none of it.
+   ========================================================================== */
+:root { --spring: linear(0, .009, .035 2.1%, .141 4.4%, .723 12.9%, .938 16.7%, 1.017 20.9%, 1.016 24.4%, 1.003 32.4%, .999 41.7%, 1); }
+/* The wrappers that let groups fold take no part in the layout where groups do not fold (the phone's bar, the tablet's icon rail). */
+.app-nav__head > .app-nav__fold, .app-nav__items > .app-nav__fold { display: none; }
+.app-nav__head { display: contents; }
+.app-nav__members, .app-nav__fold-inner, .app-nav__items { display: contents; }
+.rail-lit { display: none; }
+@media (min-width: 761px) {
+  .app-nav__group { gap: 4px; }
+  /* LH-UI-88: each destination is a flat row, 4 px from the next: no bevel, no shadow, no lift. Hover and press only change its fill. */
+  .app-nav__link:not(.app-nav__child) { background: transparent; box-shadow: none; transition: background-color var(--dur-1), color var(--dur-1); }
+  .app-nav__link:not(.app-nav__child):hover { background: var(--rail-hover); }
+  .app-nav__link:not(.app-nav__child):active { background: var(--rail-active); }
+  /* The current destination is marked by one flat lighter fill that travels between rows (staff-shell.ts). No gold edge or ring on a
+     rail (Earl, 2026-11-04: it read as a crescent on the rounded plate; keep it out of every rail from here on). */
+  .app-nav__link[aria-current]:not(.app-nav__child) { background: transparent; box-shadow: none; color: var(--rail-current); }
+  .rail-lit { position: absolute; inset: 0; z-index: -1; display: block; overflow: hidden; border-radius: inherit; background: var(--rail-active); pointer-events: none; }
+  .app-nav__fold:focus-visible { outline: 2px solid var(--brand); outline-offset: 1px; }
+}
+/* The wide rail folds: Circulation, Records and Manage by a chevron on their label, Items by one inside its own plate, at its end (Items
+   stays a link; the chevron is its own button over it). The chevron points down while folded and up while open. Folded, Items keeps the
+   Low & out of stock count on itself. Folding eases out without overshoot and the rows fade as they go (V1.16.8). */
+@media (min-width: 1181px) {
+  .app-nav__head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); }
+  .app-nav__head .app-nav__label { margin: 0; }
+  .app-nav__head > .app-nav__fold, .app-nav__items > .app-nav__fold { display: grid; }
+  .app-nav__fold { width: 1.75rem; height: 1.75rem; flex: none; place-items: center; margin-right: var(--space-1); padding: 0; border: 0; border-radius: var(--radius); background: none; color: var(--text-2); cursor: pointer; transition: background-color var(--dur-1), color var(--dur-1); }
+  .app-nav__fold:hover { background: var(--rail-hover); color: var(--text); }
+  .app-nav__fold > .icon { --icon-size: 1rem; transform: rotate(-90deg); transition: transform var(--dur-2) var(--ease); }
+  .app-nav__fold[aria-expanded="false"] > .icon { transform: rotate(90deg); }
+  .app-nav__items { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; }
+  .app-nav__items > .app-nav__link, .app-nav__items > .app-nav__fold { grid-row: 1; grid-column: 1; }
+  .app-nav__items > .app-nav__link { padding-right: 2.75rem; }
+  .app-nav__items > .app-nav__fold { z-index: 1; align-self: center; justify-self: end; margin-right: 6px; }
+  .app-nav__items > .app-nav__fold:hover { background: var(--rail-hover); }
+  .app-nav__items:has(> .app-nav__link[aria-current]) > .app-nav__fold { margin-top: -2px; }
+  .app-nav__items > .app-nav__members { grid-row: 2; }
+  .app-nav__members { display: grid; grid-template-rows: 1fr; transition: grid-template-rows var(--dur-3) var(--ease); }
+  /* Room around the rows inside the clip that folds them. */
+  .app-nav__fold-inner { display: grid; min-height: 0; gap: 4px; margin: -3px -4px; padding: 3px 4px; overflow: hidden; transition: opacity var(--dur-2) var(--ease), transform var(--dur-3) var(--ease); }
+  .app-nav__items .app-nav__fold-inner { margin-top: -4px; }
+  .is-folded > .app-nav__members { grid-template-rows: 0fr; }
+  .is-folded > .app-nav__members > .app-nav__fold-inner { opacity: 0; transform: translateY(-6px); visibility: hidden; transition: opacity var(--dur-1) var(--ease), transform var(--dur-3) var(--ease), visibility 0s var(--dur-3); }
+  .app-nav .app-nav__items.is-folded [data-parent] .attn-slot { display: contents; }
+  .app-nav .app-nav__items.is-folded [data-parent] .attn-slot:empty { display: none; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  /* Sheets slide in on the spring in 200 ms (LH-UI-88) and close on their ease-in exit. */
+  .sheet[open]:not(.is-closing) { animation-timing-function: var(--spring); animation-duration: var(--dur-2); }
+  /* V1.16.9: the lit plate's glint, which crossed it every 8 seconds, is gone. Nothing on a staff page animates while idle. */
+}
+@media (prefers-reduced-motion: no-preference) and (min-width: 761px) {
+  .sheet[open][data-origin]:not(.is-closing) { animation-timing-function: var(--spring); }
+}
+
+@media (max-width: 760px) {
+  /* Phones: time, sentence and change; the module's icon gives way to the text. */
+  .activity-row { grid-template-columns: 3.5rem minmax(0, 1fr) auto; grid-template-areas: "time main change"; gap: var(--space-1) var(--space-3); }
+  .activity-row__icon { display: none; }
+  .activity-row__detail { padding-left: calc(3.5rem + var(--space-3)); }
+  /* Phones: the four daily sections and More sit in a bottom bar within thumb reach; More opens the account menu as a sheet. */
+  html:has(.app-nav) { scroll-padding-bottom: calc(var(--bottom-bar) + var(--safe-bottom) + var(--space-4)); }
+  .app-bar__inner { gap: var(--space-3); }
+  .app-nav { position: fixed; right: 0; bottom: 0; left: 0; z-index: 30; display: grid; container-type: inline-size; font-size: .75rem; min-height: calc(var(--bottom-bar) + var(--safe-bottom)); grid-auto-columns: auto; grid-auto-flow: column; justify-content: stretch; column-gap: var(--space-1); padding: 0 var(--space-1) var(--safe-bottom); border-top: 1px solid var(--line); background: var(--surface); }
+  .app-nav .app-nav__link { color: var(--text-2); }
+  .app-nav .app-nav__link[aria-current="page"], .app-nav .app-nav__link:hover, .app-nav .app-nav__more.is-current { color: var(--brand); }
+  .app-nav .app-nav__link[aria-current="page"] > .icon, .app-nav .app-nav__more.is-current > .icon { color: var(--brand); }
+  .app-nav .app-nav__link::after { background: var(--brand-tint); }
+  .app-nav :focus-visible { outline-color: var(--brand); }
+  /* Each section is as wide as its label needs and the spare width is shared out, so a long label ("Self-Service" on a
+     320 px phone) is never cut short. Icons sit at one height whatever the labels do. Larger text first wraps a label at its
+     hyphen; only a bar narrower than five wrapped labels (200% text on a 320 px phone; measured in label-ems, so text size
+     counts) puts labels back on one line, shortened with an ellipsis, so every section stays on screen and its full name
+     stays in the accessibility tree. The column gap keeps neighbouring labels apart at every size. */
+  /* The focus ring hugs the section's edge: an inset ring would cross a label that fills its column. */
+  .app-nav__link:focus-visible { outline-offset: -2px; }
+  .app-nav__link { min-width: 0; flex-direction: column; justify-content: flex-start; gap: .1875rem; padding: .625rem 0 var(--space-2); font-size: 1em; font-weight: 600; }
+  .app-nav__link > .icon { --icon-size: var(--icon-lg); display: block; }
+  .app-nav__text { display: block; max-width: 100%; overflow: hidden; line-height: 1.25; text-align: center; text-overflow: ellipsis; text-wrap: balance; white-space: normal; }
+  @container (max-width: 15em) { .app-nav__text { white-space: nowrap; } }
+  /* Large text on a narrow phone (from about 140% text on 320 px; the bar measured in its own ems): the mark gives way (Items
+     is in the bottom bar) and search keeps a 44 px target rather than growing with the text, so search, the bell and the
+     account all stay on screen without overlapping. */
+  @container (max-width: 15em) {
+    .app-bar__inner { gap: var(--space-2); }
+    .app-bar__brand { display: none; }
+    .app-search { width: 44px; height: 44px; }
+  }
+  /* The active section gets a pill behind its icon instead of the desktop underline. */
+  .app-nav__link::after { top: .4375rem; right: max(var(--space-1), calc(50% - 1.75rem)); bottom: auto; left: max(var(--space-1), calc(50% - 1.75rem)); z-index: -1; height: 1.75rem; border-radius: var(--radius-pill); }
+  .app-nav__link .nav-badge { position: absolute; top: .25rem; left: calc(50% + .375rem); min-width: 1.125rem; height: 1.125rem; margin: 0; font-size: .6875rem; }
+  .app-nav__link--more { display: none; }
+  .app-nav__scan { display: flex; order: 3; }
+  .app-nav__scan > .icon { color: var(--brand); }
+  .app-nav__link[href="/staff/home"] { order: 1; }
+  .app-nav [data-parent] { order: 2; }
+  .app-nav__link[href="/staff/loans"] { order: 4; }
+  .app-nav__more { display: flex; order: 5; }
+  #app:has(.app-nav) .app-main { padding-bottom: calc(var(--bottom-bar) + var(--safe-bottom) + var(--space-6)); }
+  body:has(.app-nav) .toasts { bottom: calc(var(--bottom-bar) + var(--safe-bottom) + var(--space-3)); }
+  .menu { inset: auto 0 0; width: 100%; max-height: 85dvh; padding: var(--space-3) var(--space-3) calc(var(--space-3) + var(--safe-bottom)); border-width: 1px 0 0; border-radius: var(--radius-xl) var(--radius-xl) 0 0; }
+  .menu::backdrop { background: var(--scrim); }
+  .menu::before { display: block; width: 2.5rem; height: .25rem; margin: calc(-1 * var(--space-1)) auto var(--space-2); border-radius: var(--radius-pill); background: var(--line-strong); content: ""; }
+  .menu__list--more { display: grid; margin-bottom: var(--space-2); padding-bottom: var(--space-2); border-bottom: 1px solid var(--line); }
+  .menu__item { min-height: var(--target); font-size: var(--text-md); }
+}
+
+/* ==========================================================================
+   V2.2.0 — Tactile feel, Account avatar, & Floating Batch Edit Dock
+   ========================================================================== */
+
+.button,
+.chip,
+.app-nav__link,
+.segmented label,
+.icon-button {
+  transition: transform var(--dur-1) var(--ease), background-color var(--dur-1) var(--ease), border-color var(--dur-1) var(--ease), color var(--dur-1) var(--ease), box-shadow var(--dur-1) var(--ease);
+}
+
+.button:not(:disabled):active,
+.chip:not(:disabled):active,
+.icon-button:not(:disabled):active {
+  transform: scale(0.975);
+}
+
+.app-nav__link:active {
+  transform: scale(0.985);
+}
+
+.avatar__img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: inherit;
+  display: block;
+}
+
+.avatar {
+  position: relative;
+  overflow: hidden;
+}
+
+/* Floating Batch Edit Dock (quiet until items are selected) */
+.bulk-dock {
+  position: fixed;
+  left: 50%;
+  bottom: max(1.25rem, calc(var(--safe-bottom) + 0.75rem));
+  transform: translateX(-50%);
+  z-index: 45;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+  max-width: min(calc(100vw - 2rem), 62rem);
+  padding: 0.625rem 0.875rem;
+  background: color-mix(in srgb, var(--surface) 94%, transparent);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-xl);
+  box-shadow: var(--shadow-lg);
+  animation: dockIn 180ms var(--ease-settle);
+}
+
+.bulk-dock[hidden] {
+  display: none;
+}
+
+.bulk-dock__count {
+  margin: 0;
+  font-size: var(--text-sm);
+  font-weight: 500;
+  color: var(--text);
+  white-space: nowrap;
+  padding-right: 0.25rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.bulk-dock__count strong {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.5rem;
+  padding: 0.1rem 0.45rem;
+  margin-right: 0.35rem;
+  border-radius: var(--radius-pill);
+  background: var(--brand);
+  color: var(--on-brand);
+  font-weight: 600;
+}
+
+.bulk-dock__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.bulk-dock__divider {
+  width: 1px;
+  height: 1.25rem;
+  background: var(--line);
+  margin: 0 0.15rem;
+}
+
+.bulk-multi-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr));
+  gap: 0.85rem 1rem;
+}
+
+@keyframes dockIn {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 10px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, 0) scale(1);
+  }
+}
+
+@media (max-width: 760px) {
+  .bulk-dock {
+    bottom: calc(var(--bottom-bar) + var(--safe-bottom) + 0.5rem);
+    width: calc(100vw - 1.5rem);
+    justify-content: space-between;
+    padding: 0.6rem 0.75rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .button,
+  .chip,
+  .app-nav__link,
+  .segmented label,
+  .icon-button,
+  .bulk-dock {
+    transition: none;
+    animation: none;
+  }
+}
+
+@media (pointer: coarse) {
+  .row-link { padding: .75rem .5rem; margin: -.75rem -.5rem; }
+  .page-header__up a { min-height: var(--target); margin-block: calc((1.25rem - var(--target)) / 2); }
+  .qty-editor__row .qty-editor__input, .app-bar__brand, .dir-index a { min-height: var(--target); }
+  .account { min-width: var(--target); }
+}
+@media (pointer: coarse), (max-width: 760px) {
+  .pager__n, .pager__step { min-height: var(--target); }
+}

@@ -1,4 +1,5 @@
 import "./admin.css";
+import * as React from "react";
 import { ACCESS_HINT, type AccountEvent, accessChoices, accessTag, bindCopy, eventText, oneTime } from "./account-ui";
 import { DEPARTMENTS, DEPARTMENT_CODES, type DepartmentCode } from "./directory-policy";
 import { type Loan, loanRow, openReturn } from "./loan-form";
@@ -9,7 +10,7 @@ import { formEdits } from "./unsaved";
 import { Folds, ListPager, foldMarkup, landOn, landOnFold, onLayoutChange, onPhone } from "./pager";
 import { type Access, type Role, accessLabel, initials, loadSession, shell } from "./staff-shell";
 import { adminTabs, placeMarker } from "./admin-frame";
-import { type Html, api, categoryName, emptyState, failure, formatDate, formatDateTime, formatQuantity, formatTime, html, icon, label, mount, navigate, officeDay, onLeave, ownQuery, plural, setMessage, sheet as createSheet, sheetContent, toast, units, working, writeParams } from "./ui";
+import { type Html, api, categoryName, emptyState, failure, formatDate, formatDateTime, formatQuantity, formatTime, html, icon, label, mount, navigate, officeDay, onLeave, ownQuery, plural, setMessage, sheet as createSheet, sheetContent, shrinkPhoto, toast, units, working, writeParams } from "./ui";
 
 /*
  * Administration → Staff Directory (V1.3). One page: the directory as a wall of cards by department, and a person's profile in
@@ -22,7 +23,7 @@ import { type Html, api, categoryName, emptyState, failure, formatDate, formatDa
 
 type Person = {
   id: string; name: string; department: string; position: string | null; officer: boolean; studentId: string | null; active: boolean; sourceKey: string | null;
-  createdAt: string; updatedAt: string; hasId: boolean; account: { id: string; username: string; displayName: string; role: Role; access: Access; active: boolean; lastLoginAt: string | null } | null;
+  createdAt: string; updatedAt: string; hasId: boolean; hasAvatar?: boolean; account: { id: string; username: string; displayName: string; role: Role; access: Access; active: boolean; lastLoginAt: string | null } | null;
 };
 type SignIn = { at: string; until: string; state: "OPEN" | "ENDED" | "EXPIRED" };
 type AccessInfo = { account: null; suggestedUsername: string } | {
@@ -52,14 +53,18 @@ const matchable = (person: Pick<Person, "name" | "studentId">) => Boolean(person
 const cardInitials = (name: string) => { const words = name.split(/\s+/).filter(Boolean); return words.length > 1 ? `${words[0]![0]}${words.at(-1)![0]}`.toUpperCase() : initials(name); };
 const toElement = (markup: Html): HTMLElement => { const host = document.createElement("div"); mount(host, markup); return host.firstElementChild as HTMLElement; };
 /** Usage rows drawn at first, and added by each "Show more". */
-const picture = (person: Pick<Person, "id">, kind: "thumb" | "face") => `/api/staff/admin/directory/${person.id}/id/${kind}`;
+const picture = (person: Pick<Person, "id">, kind: "thumb" | "face" | "avatar") =>
+  kind === "avatar" ? `/api/staff/admin/directory/${person.id}/avatar` : `/api/staff/admin/directory/${person.id}/id/${kind}`;
 // A card imported before thumbnails were made has none yet: its picture is dropped and the drawn card or the initials show.
 document.addEventListener("error", (event) => {
   const image = event.target;
   if (image instanceof HTMLImageElement && image.matches("img[data-thumb], img[data-face-pic]")) image.remove();
 }, true);
-/** Initials where the photo goes, under the person's photo from their ID when there is one. */
-const photo = (person: Person, withPicture = true) => html`<span class="person-card__photo" aria-hidden="true">${cardInitials(person.name)}${person.hasId && withPicture ? html`<img src="${picture(person, "face")}" alt="" data-face-pic decoding="async" />` : ""}</span>`;
+/** Initials where the photo goes, under the person's standalone avatar or ID face when there is one. */
+const photo = (person: Person, withPicture = true) => {
+  const src = person.hasAvatar ? picture(person, "avatar") : person.hasId ? picture(person, "face") : null;
+  return html`<span class="person-card__photo" aria-hidden="true">${cardInitials(person.name)}${src && withPicture ? html`<img src="${src}" alt="" data-face-pic decoding="async" />` : ""}</span>`;
+};
 
 /** What the wall shows for a person: the front of their uploaded USC ID, or, without one, the card drawn from their record. */
 function wallFace(person: Person): Html {
@@ -86,7 +91,7 @@ export async function staffDirectory(): Promise<void> {
   if (!session) return;
   if (session.role === "STAFF") { navigate("/staff/items", true); return; }
   const owner = session.role === "OWNER";
-  shell(session, "admin", html`<div id="directory"></div><dialog class="sheet sheet--wide" id="sheet" aria-labelledby="sheet-title"></dialog>`);
+  shell(session, "directory", html`<div id="directory"></div><dialog class="sheet sheet--wide" id="sheet" aria-labelledby="sheet-title"></dialog>`);
   const root = document.querySelector<HTMLElement>("#directory")!;
   const sheetElement = document.querySelector<HTMLDialogElement>("#sheet")!;
   // The open sheet's own check (V1.16.4 §4.7): the editor's fields against how they were drawn, or an import chosen and not yet sent.
@@ -97,11 +102,12 @@ export async function staffDirectory(): Promise<void> {
   onLeave(forgetScans);
 
   // Bound once: the list re-renders into the same root on every filter, search or return from a profile.
-  root.addEventListener("click", (event) => {
-    const target = event.target as HTMLElement;
-    if (target.closest("[data-add]")) openEditor(null);
-    if (target.closest("[data-import]")) openImport();
-  });
+    root.addEventListener("click", (event) => {
+      const target = event.target as HTMLElement;
+      if (target.closest("[data-add]")) openEditor(null);
+      if (target.closest("[data-import]")) openImport();
+      if (target.closest("[data-sync-roster]")) openSync();
+    });
 
   const load = () => loading ??= api<{ people: Person[] }>("/api/staff/admin/directory").then((result) => { people = result.people; }).finally(() => { loading = null; });
 
@@ -117,6 +123,7 @@ export async function staffDirectory(): Promise<void> {
       <header class="page-header">
         <div class="page-header__title"><h1>Staff Directory</h1><p>USC officers and staff by department. Private to administrators; opening a USC ID is recorded in Activity.</p></div>
         <div class="page-header__actions">
+          ${owner ? html`<button class="button button--secondary" type="button" data-sync-roster>${icon("upload")}Sync 2627 roster</button>` : ""}
           ${owner ? html`<button class="button button--secondary" type="button" data-import>${icon("stack")}Import ID scans</button>` : ""}
           <button class="button button--primary" type="button" data-add>${icon("plus")}Add person</button>
         </div>
@@ -352,6 +359,36 @@ export async function staffDirectory(): Promise<void> {
     sheetElement.addEventListener("close", () => { if (!new URLSearchParams(window.location.search).get("person")) void list(); }, { once: true });
   }
 
+  function openSync(): void {
+    let host = root.querySelector<HTMLElement>("#sync-react-host");
+    if (!host) {
+      host = document.createElement("div");
+      host.id = "sync-react-host";
+      root.append(host);
+    }
+    const target = host;
+    void Promise.all([import("./app/react-staff"), import("./features/directory/DirectorySyncSheet")]).then(
+      ([{ renderReactInto }, { DirectorySyncSheet }]) => {
+        const render = (open: boolean) => {
+          renderReactInto(
+            target,
+            React.createElement(DirectorySyncSheet, {
+              open,
+              onOpenChange: (next: boolean) => {
+                if (!next) render(false);
+              },
+              onSynced: async () => {
+                people = null;
+                await list();
+              }
+            })
+          );
+        };
+        render(true);
+      }
+    );
+  }
+
   /* ---------- A person ---------- */
 
   async function profile(id: string, tab: Tab): Promise<void> {
@@ -437,12 +474,41 @@ export async function staffDirectory(): Promise<void> {
           ${row("USC ID", card ? html`On file. ${cardSource(card)}` : html`<span class="muted">Not on file</span>`)}
           ${row("Record", `Added ${formatDateTime(person.createdAt)}; last changed ${formatDateTime(person.updatedAt)}.`)}
         </dl>
-        <div class="form-actions form-actions--start"><button class="button button--secondary button--sm" type="button" data-edit-here>Edit details</button></div>
+        <div class="form-actions form-actions--start">
+          <button class="button button--secondary button--sm" type="button" data-edit-here>Edit details</button>
+          <label class="button button--secondary button--sm">${icon("camera")}${person.hasAvatar ? "Change photo" : "Add photo"}<input type="file" accept="image/*" hidden data-avatar-input /></label>
+          ${person.hasAvatar ? html`<button class="button button--ghost button--sm" type="button" data-avatar-remove>Remove photo</button>` : ""}
+          ${person.studentId ? html`<button class="button button--ghost button--sm" type="button" data-copy="${person.studentId}">Copy Student ID</button>` : ""}
+        </div>
       </section>
       <section class="panel" aria-labelledby="link-title"><h2 class="panel__title" id="link-title">Sign-in and access</h2><div data-access></div></section>
       ${!person.active && card && owner ? html`<p class="callout">${icon("info")}<span>${person.name} is inactive and their ID scans are still on file. Remove them in USC ID once they are no longer needed.</span></p>` : ""}
     </div>`);
+    bindCopy(host);
     host.querySelector("[data-edit-here]")!.addEventListener("click", () => openEditor(person, reload));
+    host.querySelector<HTMLInputElement>("[data-avatar-input]")?.addEventListener("change", async (event) => {
+      const file = (event.target as HTMLInputElement).files?.[0];
+      if (!file) return;
+      try {
+        const blob = await shrinkPhoto(file, 400_000, 900, 0.84);
+        const fd = new FormData();
+        fd.append("avatar", new File([blob], "avatar.jpg", { type: "image/jpeg" }));
+        await api(`/api/staff/admin/directory/${encodeURIComponent(person.id)}/avatar`, { method: "PUT", body: fd });
+        toast("Profile photo updated.");
+        await reload();
+      } catch (error) {
+        toast(failure(error), "error");
+      }
+    });
+    host.querySelector("[data-avatar-remove]")?.addEventListener("click", async () => {
+      try {
+        await api(`/api/staff/admin/directory/${encodeURIComponent(person.id)}/avatar`, { method: "DELETE" });
+        toast("Profile photo removed.");
+        await reload();
+      } catch (error) {
+        toast(failure(error), "error");
+      }
+    });
     void accessSection(host.querySelector<HTMLElement>("[data-access]")!, person, reload);
   }
 

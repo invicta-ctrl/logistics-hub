@@ -99,7 +99,7 @@ test("moving between pages keeps the bar, the rail and the page area, and moves 
     return state.bar === document.querySelector(".app-bar") && state.main === document.querySelector("#main-content");
   })).toBe(true);
   await expect(sections.getByRole("link", { name: "All items" })).toHaveAttribute("aria-current", "page");
-  await expect(sections.getByRole("link", { name: "Items", exact: true })).toHaveAttribute("aria-current", "true");
+  await expect(sections.getByRole("link", { name: "Inventory", exact: true })).toHaveAttribute("aria-current", "true");
   await expect(sections.getByRole("link", { name: "Administration" })).not.toHaveAttribute("aria-current", /.+/);
   await expect(page.locator("#main-content")).not.toHaveAttribute("aria-busy", "true");
 });

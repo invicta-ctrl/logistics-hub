@@ -67,7 +67,7 @@ test.describe("unsaved edits (§4.7)", () => {
     await staffPages(page);
     await page.goto("/staff/stock");
     await expect(page.getByRole("heading", { name: "Stock", level: 1 })).toBeVisible();
-    await page.locator(".app-nav").getByRole("link", { name: "Items", exact: true }).click();
+    await page.locator(".app-nav").getByRole("link", { name: "Inventory", exact: true }).click();
     await expect(page.getByRole("heading", { name: "Items", level: 1 })).toBeVisible();
     await page.getByRole("button", { name: "Sample marker" }).first().click();
     const sheet = page.getByRole("dialog", { name: "Sample marker" });
@@ -75,7 +75,7 @@ test.describe("unsaved edits (§4.7)", () => {
     await page.locator("#f-name").fill("Changed Name");
 
     // A rail link.
-    await page.locator(".app-nav").getByRole("link", { name: "Low & out of stock" }).dispatchEvent("click");
+    await page.locator(".app-nav").getByRole("link", { name: "Low stock" }).dispatchEvent("click");
     await expect(question(page)).toBeVisible();
     await page.getByRole("button", { name: "Keep editing" }).click();
     await expect(page).toHaveURL(/\/staff\/items/);
@@ -133,7 +133,7 @@ test.describe("kept answers and polling (§4.8)", () => {
     const { inventoryAsks } = await staffPages(page);
     await page.goto("/staff/items");
     await expect(page.getByRole("button", { name: "Sample marker" }).first()).toBeVisible();
-    await page.locator(".app-nav").getByRole("link", { name: "Low & out of stock" }).click();
+    await page.locator(".app-nav").getByRole("link", { name: "Low stock" }).click();
     await expect(page.getByRole("heading", { name: "Stock", level: 1 })).toBeVisible();
     // Hold the check back: the kept list must show without it.
     let release: () => void = () => {};
@@ -143,7 +143,7 @@ test.describe("kept answers and polling (§4.8)", () => {
       await held;
       await route.fulfill({ status: 304, headers: { etag: '"r1"' } });
     });
-    await page.locator(".app-nav").getByRole("link", { name: "Items", exact: true }).click();
+    await page.locator(".app-nav").getByRole("link", { name: "Inventory", exact: true }).click();
     await expect(page.getByRole("button", { name: "Sample marker" }).first()).toBeVisible({ timeout: 1_500 });
     await expect(page.locator("#live-status")).toHaveText(/^Showing data from /);
     release();
@@ -247,7 +247,7 @@ test.describe("other tabs and releases (§4.8)", () => {
       await route.fulfill({ headers: { etag: '"r2"' }, json: { revision: 2, items: [{ ...item, id: "ITM-0002", name: "Second list" }], categories: ["SUPPLIES"], locations: [], units: ["piece"] } });
     });
     const asked = inventoryAsks.length;
-    await page.locator(".app-nav").getByRole("link", { name: "Items", exact: true }).click();
+    await page.locator(".app-nav").getByRole("link", { name: "Inventory", exact: true }).click();
     await expect(page.getByRole("heading", { name: "Items", level: 1 })).toBeVisible();
     await expect.poll(() => inventoryAsks.length).toBeGreaterThan(asked);
     expect(inventoryAsks.at(-1)).toBeUndefined();
@@ -274,14 +274,14 @@ test.describe("other tabs and releases (§4.8)", () => {
     await page.goto("/staff/items");
     await expect(page.getByRole("heading", { name: "Items", level: 1 })).toBeVisible();
     await page.evaluate(() => { (window as Window & { marker?: boolean }).marker = true; });
-    await page.locator(".app-nav").getByRole("link", { name: "Low & out of stock" }).click();
+    await page.locator(".app-nav").getByRole("link", { name: "Low stock" }).click();
     await expect(page.getByRole("heading", { name: "Stock", level: 1 })).toBeVisible();
     // A fresh load: what the old page set is gone.
     expect(await page.evaluate(() => (window as Window & { marker?: boolean }).marker)).toBeUndefined();
     await expect(page).toHaveURL(/\/staff\/stock$/);
     // Still "older" after reloading (a mixed deploy): the next move does not reload again.
     await page.evaluate(() => { (window as Window & { marker?: boolean }).marker = true; });
-    await page.locator(".app-nav").getByRole("link", { name: "Items", exact: true }).click();
+    await page.locator(".app-nav").getByRole("link", { name: "Inventory", exact: true }).click();
     await expect(page.getByRole("heading", { name: "Items", level: 1 })).toBeVisible();
     expect(await page.evaluate(() => (window as Window & { marker?: boolean }).marker)).toBe(true);
   });

@@ -1,0 +1,106 @@
+import { beforeEach, describe, expect, it } from "vitest";
+import worker, { type Env } from "../src/worker";
+import { hashPassword } from "../src/session";
+import { memoryR2, migratedD1 } from "./d1-sqlite";
+
+const origin = "https://hub.example.test";
+let env: Env;
+let sqlite: ReturnType<typeof migratedD1>["sqlite"];
+let staffCookie: string;
+let officerCookie: string;
+
+const as = (cookie: string, path: string, method = "GET", body?: unknown) =>
+  worker.fetch(
+    new Request(`${origin}${path}`, {
+      method,
+      headers: { origin, cookie, "content-type": "application/json" },
+      body: body === undefined ? undefined : JSON.stringify(body)
+    }),
+    env
+  );
+
+async function seedAccount(id: string, username: string, role: string, group?: string) {
+  sqlite.prepare("INSERT INTO staff_accounts(id, username, display_name, password_hash, role) VALUES(?, ?, ?, ?, ?)")
+    .run(id, username, username, await hashPassword("correct horse battery"), role);
+  if (group) {
+    sqlite.prepare("INSERT INTO system_settings(key, value, updated_at) VALUES(?, ?, ?)").run(`account_access:${id}`, group, new Date().toISOString());
+  }
+  const res = await worker.fetch(new Request(`${origin}/api/staff/login`, {
+    method: "POST",
+    headers: { origin, "content-type": "application/json", "cf-connecting-ip": `ip-${username}` },
+    body: JSON.stringify({ username, password: "correct horse battery" })
+  }), env);
+  return res.headers.get("set-cookie")!.split(";")[0]!;
+}
+
+beforeEach(async () => {
+  const db = migratedD1();
+  sqlite = db.sqlite;
+  env = {
+    DB: db.d1,
+    EVIDENCE: memoryR2().bucket,
+    CATALOG_MEDIA: memoryR2().bucket,
+    STAFF_IDS: memoryR2().bucket,
+    ASSETS: { fetch: async () => new Response("asset") } as unknown as Fetcher,
+    SESSION_SECRET: "test-secret"
+  };
+  staffCookie = await seedAccount("ACC-DOL", "dol.staff", "STAFF");
+  officerCookie = await seedAccount("ACC-OFF", "other.officer", "STAFF", "OFFICER");
+});
+
+describe("Personal Homespace & Shared DoL Team Workspace", () => {
+  it("persists per-account Homespace preferences in D1 and blocks non-hub accounts", async () => {
+    expect((await as(officerCookie, "/api/staff/home/preferences")).status).toBe(403);
+
+    const defRes = await as(staffCookie, "/api/staff/home/preferences");
+    expect(defRes.status).toBe(200);
+    const defData = await defRes.json() as { prefs: { layout: string; density: string } };
+    expect(defData.prefs.layout).toBe("balanced");
+
+    const saveRes = await as(staffCookie, "/api/staff/home/preferences", "PUT", {
+      layout: "dense",
+      density: "compact",
+      mood: "paper",
+      greetingNote: "Inventory week",
+      widgets: [{ id: "team_tasks", visible: true }, { id: "attention", visible: false }],
+      shortcuts: ["team", "items"]
+    });
+    expect(saveRes.status).toBe(200);
+
+    const reloadRes = await as(staffCookie, "/api/staff/home/preferences");
+    const reloaded = await reloadRes.json() as { prefs: { layout: string; density: string; mood: string; greetingNote: string } };
+    expect(reloaded.prefs).toMatchObject({ layout: "dense", density: "compact", mood: "paper", greetingNote: "Inventory week" });
+  });
+
+  it("manages shared DoL tasks and calendar events linked to DoL hub accounts", async () => {
+    expect((await as(officerCookie, "/api/staff/team")).status).toBe(403);
+
+    const taskRes = await as(staffCookie, "/api/staff/team/tasks", "POST", {
+      title: "Audit storeroom shelf A",
+      priority: "URGENT",
+      dueDate: "2026-12-20",
+      assigneeId: "ACC-DOL"
+    });
+    expect(taskRes.status).toBe(201);
+    const { id: taskId } = await taskRes.json() as { id: string };
+
+    const eventRes = await as(staffCookie, "/api/staff/team/events", "POST", {
+      title: "DoL General Inventory",
+      eventDate: "2026-12-20",
+      startTime: "09:00",
+      category: "INVENTORY"
+    });
+    expect(eventRes.status).toBe(201);
+    const { id: eventId } = await eventRes.json() as { id: string };
+
+    const overviewRes = await as(staffCookie, "/api/staff/team");
+    expect(overviewRes.status).toBe(200);
+    const overview = await overviewRes.json() as { members: Array<{ id: string }>; tasks: Array<{ id: string; status: string }>; events: Array<{ id: string }> };
+    expect(overview.members.map((m) => m.id)).toEqual(["ACC-DOL"]);
+    expect(overview.tasks).toHaveLength(1);
+    expect(overview.events).toHaveLength(1);
+
+    expect((await as(staffCookie, `/api/staff/team/tasks/${taskId}`, "PATCH", { status: "DONE" })).status).toBe(200);
+    expect((await as(staffCookie, `/api/staff/team/events/${eventId}`, "DELETE")).status).toBe(200);
+  });
+});

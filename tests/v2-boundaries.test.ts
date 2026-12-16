@@ -53,7 +53,7 @@ function seedPointers() {
     VALUES('LN-BOUNDARY', 'ITM-NONE', 1, 'INDIVIDUAL', 'A Borrower', 'S-1', 'loans/LN-BOUNDARY.jpg', 'MV-BOUNDARY', ?, 'ACC-STAFF')`).run(now);
   sqlite.prepare(`INSERT INTO self_service_events(id, device_id, seq, event_type, item_id, quantity, person_name, photo_key, device_time, sent_at, occurred_at, received_at, applied, review)
     VALUES(?, 'DEV-1', 1, 'BORROW', 'ITM-NONE', 1, 'A Borrower', 'self-service/held.jpg', ?, ?, ?, ?, 0, 'HELD')`).run(UUID, now, now, now, now);
-  sqlite.prepare("INSERT INTO staff_directory(id, full_name, department, created_at, updated_at) VALUES(?, 'A Person', 'USC', ?, ?)").run(PERSON, now, now);
+  sqlite.prepare("INSERT INTO staff_directory(id, full_name, department, avatar_media_id, created_at, updated_at) VALUES(?, 'A Person', 'USC', ?, ?, ?)").run(PERSON, UUID, now, now);
   sqlite.prepare("INSERT INTO staff_id_cards(person_id, media_id, front_width, front_height, back_width, back_height, created_at) VALUES(?, ?, 100, 63, 100, 63, ?)").run(PERSON, UUID, now);
   sqlite.exec("PRAGMA foreign_keys = ON");
 }
@@ -68,7 +68,8 @@ const PRIVATE: Array<{ path: string; bucket: Bucket; adminOnly: boolean; cache: 
   { path: `/api/staff/admin/directory/${PERSON}/id/front`, bucket: "STAFF_IDS", adminOnly: true, cache: "private, no-store" },
   { path: `/api/staff/admin/directory/${PERSON}/id/back`, bucket: "STAFF_IDS", adminOnly: true, cache: "private, no-store" },
   { path: `/api/staff/admin/directory/${PERSON}/id/thumb`, bucket: "STAFF_IDS", adminOnly: true, cache: "private, no-store" },
-  { path: `/api/staff/admin/directory/${PERSON}/id/face`, bucket: "STAFF_IDS", adminOnly: true, cache: "private, no-store" }
+  { path: `/api/staff/admin/directory/${PERSON}/id/face`, bucket: "STAFF_IDS", adminOnly: true, cache: "private, no-store" },
+  { path: `/api/staff/admin/directory/${PERSON}/avatar`, bucket: "STAFF_IDS", adminOnly: true, cache: "private, no-store" }
 ];
 
 beforeEach(() => {

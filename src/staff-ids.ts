@@ -34,11 +34,11 @@ const scans = new Map<string, { at: number; url: Promise<string> }>();
 const scanFailure = (error: unknown): Error => error instanceof ApiError ? error
   : error instanceof DOMException && (error.name === "TimeoutError" || error.name === "AbortError") ? new Error("This scan is taking too long to open. Check your connection and try again.")
   : new Error("This scan could not be opened. Check your connection and try again.");
-export function scan(personId: string, mediaId: string, side: Side): Promise<string> {
+export function scan(personId: string, mediaId: string, side: Side, customUrl?: string): Promise<string> {
   const key = `${personId}/${mediaId}/${side}`;
   const kept = scans.get(key);
   if (kept && Date.now() - kept.at < KEEP_MS) return kept.url;
-  const url = fetch(`/api/staff/admin/directory/${personId}/id/${side}`, { credentials: "same-origin", cache: "no-store", signal: AbortSignal.timeout(SCAN_TIMEOUT_MS) }).then(async (response) => {
+  const url = fetch(customUrl ?? `/api/staff/admin/directory/${personId}/id/${side}`, { credentials: "same-origin", cache: "no-store", signal: AbortSignal.timeout(SCAN_TIMEOUT_MS) }).then(async (response) => {
     if (!response.ok) throw new ApiError(response.status, response.status === 429 ? "Too many ID scans opened in a short time. Please wait a few minutes." : "This scan could not be opened.");
     return dataUrl(await response.blob());
   }).catch((error: unknown) => { throw scanFailure(error); });
@@ -127,6 +127,8 @@ export type Opening = {
   hasId: boolean;
   /** The tile the card flies from and back into for a view, if any; its data-shows says which face it is ("cover" or a view). */
   tileFor: (view: View) => HTMLElement | null;
+  /** Optional override URL for loading ID scans (used by self-access My USC ID). */
+  scanUrl?: (side: Side) => string;
 };
 
 /**
@@ -202,7 +204,7 @@ export async function openCard(person: Who, opening: Opening): Promise<void> {
   /** Fetches a side's scan once (the Worker records the opening) and resolves when it can be drawn. */
   const loadSide = (side: Side) => sides[side].ready ??= loadCard().then((loaded) => {
     if (!loaded) throw new Error("No USC ID is on file.");
-    return scan(person.id, loaded.mediaId, side);
+    return scan(person.id, loaded.mediaId, side, opening.scanUrl?.(side));
   }).then(async (url) => {
     sides[side].image.src = url;
     await sides[side].image.decode().catch(() => undefined);
@@ -804,4 +806,57 @@ export function importArchive(host: HTMLElement, existing: Existing, done: () =>
 export function cardSource(card: Card): Html {
   const sources = [card.sourceFront, card.sourceBack].filter(Boolean).map((source) => source!.split("/").at(-1));
   return html`Added ${formatDateTime(card.createdAt)}${card.createdBy ? ` by ${card.createdBy}` : ""}${sources.length ? html` from <span class="mono">${sources.join(" and ")}</span>` : ""}.`;
+}
+
+/** Opens the signed-in user's own linked USC ID card from anywhere in the Hub. */
+export async function openMyCard(): Promise<void> {
+  const data = await api<{
+    person: { id: string; name: string; department: string; position: string | null; officer: boolean; studentId: string | null; hasId: boolean; hasAvatar: boolean };
+    card: Card | null;
+  }>("/api/staff/me/id");
+  const { person, card } = data;
+  const deptName = DEPARTMENTS[person.department as DepartmentCode] ?? person.department;
+  const avatarUrl = person.hasAvatar ? "/api/staff/me/id/avatar" : person.hasId ? "/api/staff/me/id/face" : null;
+  const initialsText = person.name.split(/\s+/).filter(Boolean).slice(0, 2).map((p) => p[0]!.toUpperCase()).join("");
+
+  const makeCover = () => {
+    const el = document.createElement("div");
+    mount(el, html`<span class="person-card person-card--cover dept-${person.department} ${person.officer ? "is-officer" : ""}">
+      <span class="person-card__band"><span class="person-card__org">University Student Council</span><span class="person-card__code">${person.department}</span></span>
+      <span class="person-card__photo" aria-hidden="true">${initialsText}${avatarUrl ? html`<img src="${avatarUrl}" alt="" decoding="async" />` : ""}</span>
+      <span class="person-card__body"><span class="person-card__name">${person.name}</span>
+        <span class="person-card__role">${person.position ?? "Staff"}</span>
+        <span class="person-card__dept">${deptName}</span></span>
+      <span class="person-card__foot">${person.officer ? html`<span class="person-card__badge">Officer</span>` : ""}${person.studentId ? html`<span class="person-card__mark mono">${person.studentId}</span>` : ""}</span>
+    </span>`);
+    return el.firstElementChild as HTMLElement;
+  };
+
+  const details = document.createElement("div");
+  mount(details, html`<div class="person-card person-card--details dept-${person.department} ${person.officer ? "is-officer" : ""}">
+    <div class="person-card__band"><span class="person-card__org">University Student Council</span><span class="person-card__code">${person.department}</span></div>
+    <div class="person-card__body">
+      <p class="person-card__name">${person.name}</p>
+      <p class="person-card__role">${person.position ?? "Staff"} · ${deptName}</p>
+      <dl class="facts facts--rows facts--spaced">
+        <div><dt>Department</dt><dd>${deptName}</dd></div>
+        <div><dt>Student ID</dt><dd class="mono">${person.studentId ?? "Not set"}</dd></div>
+        <div><dt>USC ID scan</dt><dd>${card ? "On file" : "Not uploaded yet"}</dd></div>
+      </dl>
+    </div>
+    <div class="person-card__foot"><a class="button button--secondary button--sm" href="/staff/account" data-leave>Account settings</a></div>
+  </div>`);
+
+  await openCard(
+    { id: person.id, name: person.name, department: person.department },
+    {
+      start: card ? "profile" : "details",
+      cover: makeCover,
+      details,
+      card,
+      hasId: Boolean(card),
+      tileFor: () => null,
+      scanUrl: (side) => `/api/staff/me/id/${side}`
+    }
+  );
 }

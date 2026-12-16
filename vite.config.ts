@@ -1,5 +1,7 @@
 import { createHash } from "node:crypto";
 import { readFileSync, readdirSync } from "node:fs";
+import tailwindcss from "@tailwindcss/vite";
+import react from "@vitejs/plugin-react";
 import { build, defineConfig, type Plugin, type Rollup } from "vite";
 
 /** The two apps' pages: Self-Service and the staff workspace share index.html; the Catalog has its own, so it installs as itself. */
@@ -112,7 +114,7 @@ function serviceWorker(): Plugin {
 }
 
 export default defineConfig({
-  build: { sourcemap: true, rollupOptions: { input: PAGES } },
-  plugins: [serviceWorker()],
+  build: { sourcemap: "hidden", rollupOptions: { input: PAGES } },
+  plugins: [react(), tailwindcss(), serviceWorker()],
   server: { host: "127.0.0.1", port: 4173, strictPort: true }
 });

@@ -242,7 +242,6 @@ export async function workspace(): Promise<void> {
       <div class="bulk-bar" id="bulk-bar" role="region" aria-label="Selected items" hidden></div>
       <div id="inventory-results" aria-busy="true">${tableSkeleton()}</div>
       <dialog class="sheet" id="sheet" aria-labelledby="sheet-title"></dialog>
-      <dialog class="sheet" id="bulk-sheet" aria-labelledby="sheet-title"></dialog>
       <dialog class="sheet sheet--picture" id="picture-sheet" aria-labelledby="picture-sheet-title"></dialog>`);
 
   const params = new URLSearchParams(window.location.search);
@@ -400,7 +399,7 @@ export async function workspace(): Promise<void> {
   };
 
   /** The ticked items that still exist, as the bulk dialog needs them. */
-  const bulk = bulkBar(document.querySelector<HTMLElement>("#bulk-bar")!, document.querySelector<HTMLDialogElement>("#bulk-sheet")!, {
+  const bulk = bulkBar(document.querySelector<HTMLElement>("#bulk-bar")!, null, {
     selected: () => (inventory?.items ?? []).filter((item) => selected.has(item.id)),
     places: () => placeList(inventory?.locations ?? []),
     categories: () => inventory?.categories ?? [],

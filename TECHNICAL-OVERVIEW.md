@@ -6,12 +6,12 @@
 - Sources: [configuration](governance.json), [specifications](docs/specs/), [checkpoint](docs/CURRENT.md), [plan](PLAN.md).
 
 ## Technology
-Current stack: semantic HTML/CSS, TypeScript 5.9, Vite 7, Wrangler 4, Workers, D1, R2, Vitest 4 and Playwright; exact versions in package-lock.json. CI evidence for Node 22.23.4: PR #96 job 131078297553. Target React/React Router/Tailwind and shared UI per ENGINEERING-BASELINE.md, not yet implemented.
+Current stack: TypeScript 5.9, React 19.3, React Router 8.5, Tailwind CSS 4.3, shadcn/ui, Lucide React, Vite 7, Wrangler 4, Workers, D1, R2, Vitest 4 and Playwright; exact versions in package-lock.json. CI evidence for Node 22.23.4: PR #96 job 131078297553.
 
 ## System and structure
-- src/worker.ts is request router and server-side auth; src/inventory.ts owns movement-derived stock; D1 DB holds structured truth; R2 EVIDENCE, CATALOG_MEDIA and STAFF_IDS have distinct access boundaries. Existing AI and IMAGES bindings are conditional features, not sources of truth. src/main.ts and domain modules render browser UI; src/sw.ts and offline modules handle PWA. See docs/DATA_ARCHITECTURE.md, docs/OFFLINE_SELF_SERVICE.md and docs/DEPLOYMENT.md.
-- Current source src/ is flat and mapped during transition; public/ assets, tests/ fixtures and suites, migrations/ SQL, ops/releases/ manifests, scripts/ verification, docs/ authoritative records. Proposed app/ feature-oriented layout is described in PLAN.md; no source moves or framework changes in governance adoption.
-- New visual baseline pending approved Figma designs. Current LH-UI-88 references and licensed institutional assets are retained.
+- src/worker.ts is request router and server-side auth; src/inventory.ts owns movement-derived stock; D1 DB holds structured truth; R2 EVIDENCE, CATALOG_MEDIA and STAFF_IDS have distinct access boundaries. Existing AI and IMAGES bindings are conditional features, not sources of truth. src/main.ts, src/staff-shell.ts, src/app/react-staff.tsx, and src/features/* render browser UI; src/sw.ts and offline modules handle PWA. See docs/DATA_ARCHITECTURE.md, docs/OFFLINE_SELF_SERVICE.md and docs/DEPLOYMENT.md.
+- Current source src/ combines flat Worker/shared modules with modular React UI in src/app/, src/components/ui/, and src/features/; public/ assets, tests/ fixtures and suites, migrations/ SQL, ops/releases/ manifests, scripts/ verification, docs/ authoritative records.
+- Figma is excluded per owner decision (2026-12-17); visual quality is verified via live localhost browser inspection (390/768/1440 px), WCAG 2.2 AA checks, and `tests/browser/governance-visual.spec.ts` landing pixel baselines.
 
 ## Development and operations
 - npm ci; npm run dev:live (local Worker/D1 at 127.0.0.1:8791); npm run typecheck; npm test; npm run test:browser; npm run test:browser:worker; npm run build; npm run verify:privacy.

@@ -6,6 +6,9 @@ import { type Account, accessOf, changeOwnPassword, clearThrottle, hubAccess, is
 import { json, sizes } from "./http";
 import { classifyError, costLine, measuredD1, measuredR2, newRequestId, serverTiming, startCost } from "./measure";
 import { type AiRunner, MAX_PHOTO_BYTES, assistStatus, keepBoth, photoName, recheckCapturedPhoto, recheckWaiting, setAssist } from "./ambient-assist";
+import { applyConsolidation, consolidationOverview, recognizeItem } from "./assist-consolidate";
+import { getHomespacePrefs, saveHomespacePrefs } from "./homespace";
+import { createTeamEvent, createTeamTask, deleteTeamEvent, deleteTeamTask, teamOverview, updateTeamEvent, updateTeamTask } from "./team-workspace";
 import { attention, attentionSummary, reviewIdentity, reviewReturn, selfServiceToCheck } from "./attention";
 import { auditDetail, auditReview, auditState, finishAudit, itemFreshness, observe, resolveObservation, startAudit, updateAudit } from "./audits";
 import { bulkUpdate } from "./bulk";
@@ -28,7 +31,7 @@ import { closeLoan, createLoan, loanPhoto, loanThumb, loansOverview, officeDay, 
 import { selfServiceState } from "./settings";
 import { staffDirectory } from "./staff-directory-routes";
 import { lookupStudentBorrower, syncStudentDirectory } from "./student-directory";
-import { linkedPerson } from "./staff-directory";
+import { linkedPerson, linkedPersonMeta, ownIdDetail, ownIdMedia } from "./staff-directory";
 import { openReorder, stockOverview, updateReorder } from "./stock";
 import { heldPhoto, networkOf, readBatch, resolveReview, reviewDecisions, selfServiceCatalog, selfServiceRecords, selfServiceReview, syncEvents } from "./self-service";
 import { operationsOverview, printingJobDetail } from "./operations";
@@ -122,12 +125,15 @@ const MAX_SYNC_BYTES = 12 * 1024 * 1024;
 const MAX_PRINT_BODY = 11 * 1024 * 1024;
 const PRINT_OP_DETAIL_PATH = /^\/api\/staff\/operations\/printing\/(PRN-[0-9a-f-]{36})$/;
 const PRINT_ACTION_PATH = /^\/api\/staff\/printing\/(PRN-[0-9a-f-]{36})\/(fulfillment|payments|corrections|retry-email|claim-photo)$/;
+const TEAM_TASK_PATH = /^\/api\/staff\/team\/tasks\/(TSK-[0-9a-f-]{36})$/;
+const TEAM_EVENT_PATH = /^\/api\/staff\/team\/events\/(EVT-[0-9a-f-]{36})$/;
 /** One display, two small and two detail JPEGs, plus bounded form framing. */
 const MAX_PHOTO_BODY = 2_300_000;
 // Paths still usable while an account must replace a password someone else set.
 const PASSWORD_CHANGE_ALLOWED = new Set(["/api/staff/session", "/api/staff/me/password"]);
 /** What a sign-in without Logistics Hub access may still do: see and look after its own account. */
-const OWN_ACCOUNT_PATHS = new Set(["/api/staff/session", "/api/staff/me", "/api/staff/me/password", "/api/staff/me/sessions/revoke"]);
+const OWN_ACCOUNT_PATHS = new Set(["/api/staff/session", "/api/staff/me", "/api/staff/me/password", "/api/staff/me/sessions/revoke", "/api/staff/me/id", "/api/staff/me/id/front", "/api/staff/me/id/back", "/api/staff/me/id/thumb", "/api/staff/me/id/face", "/api/staff/me/id/avatar"]);
+const OWN_ID_MEDIA_PATH = /^\/api\/staff\/me\/id\/(front|back|thumb|face|avatar)$/;
 let dummyHash: Promise<string> | undefined;
 
 function secureHeaders(response: Response, url: URL, requestId?: string): Response {
@@ -409,14 +415,17 @@ async function staffApi(request: Request, env: Env, url: URL, ctx?: ExecutionCon
     const { accountId, sessionId, group, expiresAt, ...profile } = account;
     const fullView = !account.mustChangePassword && hubAccess(account);
     // Every staff page starts here, so its reads go together rather than one after another (V1.16.4 §4.8).
-    const [reviews, recovery, state, directory, build] = await Promise.all([fullView ? selfServiceToCheck(env.DB) : Promise.resolve(0), recoveryStatus(env.DB, account), fullView ? selfServiceState(env.DB) : Promise.resolve("open"), linkedPerson(env.DB, accountId), runningBuild(env, url.origin)]);
-    return json({ authenticated: true, id: accountId, ...profile, access: accessOf(account.role, group), hub: hubAccess(account), recovery, selfServiceReviews: reviews, ...(fullView ? { selfServiceClosed: state === "paused" } : {}), directory, build });
+    const [reviews, recovery, state, directory, directoryMeta, build] = await Promise.all([fullView ? selfServiceToCheck(env.DB) : Promise.resolve(0), recoveryStatus(env.DB, account), fullView ? selfServiceState(env.DB) : Promise.resolve("open"), linkedPerson(env.DB, accountId), linkedPersonMeta(env.DB, accountId), runningBuild(env, url.origin)]);
+    return json({ authenticated: true, id: accountId, ...profile, access: accessOf(account.role, group), hub: hubAccess(account), recovery, selfServiceReviews: reviews, ...(fullView ? { selfServiceClosed: state === "paused" } : {}), directory, directoryMeta, build });
   }
   if (path === "/api/staff/me" && method === "PATCH") return json(await updateSelf(env.DB, account, await body()));
   if (path === "/api/staff/me/password" && method === "POST") return json(await changeOwnPassword(env.DB, account, await body()));
   if (path === "/api/staff/me/sessions/revoke" && method === "POST") return json(await revokeAccountSessions(env.DB, account, account.accountId));
   if (path === "/api/staff/me/recovery-key" && method === "POST") return json(await rotateRecoveryKey(env.DB, account));
   if (path === "/api/staff/me/recovery-key" && method === "DELETE") return json(await revokeRecoveryKey(env.DB, account));
+  if (path === "/api/staff/me/id" && method === "GET") return json(await ownIdDetail(env.DB, account), 200, { "cache-control": "private, no-store" });
+  const ownIdMediaMatch = OWN_ID_MEDIA_PATH.exec(path);
+  if (ownIdMediaMatch && method === "GET") return ownIdMedia(env.DB, env.STAFF_IDS, account, ownIdMediaMatch[1]!);
 
   if (path.startsWith("/api/staff/admin/")) {
     return handleAdminRoutes({
@@ -591,6 +600,32 @@ async function staffApi(request: Request, env: Env, url: URL, ctx?: ExecutionCon
   if (keeping && method === "POST") return json(await keepBoth(env.DB, account, keeping[1]!));
   if (path === "/api/staff/attention/summary" && method === "GET") return revisioned(request, env.DB, () => attentionSummary(env.DB), hourSalt());
   if (path === "/api/staff/home" && method === "GET") return json(await resumable(env.DB, account));
+  if (path === "/api/staff/home/preferences" && method === "GET") return json(await getHomespacePrefs(env.DB, account.accountId), 200, { "cache-control": "private, no-store" });
+  if (path === "/api/staff/home/preferences" && method === "PUT") return json(await saveHomespacePrefs(env.DB, account, await body()));
+  if (path === "/api/staff/assist/consolidation" && method === "GET") return revisioned(request, env.DB, () => consolidationOverview(env.DB), hourSalt(), "private, no-store");
+  if (path === "/api/staff/assist/consolidation/apply" && method === "POST") return json(await applyConsolidation(env.DB, account, await body()));
+  if (path === "/api/staff/assist/recognize" && method === "POST") {
+    const contentType = request.headers.get("content-type") ?? "";
+    if (contentType.startsWith("multipart/form-data")) {
+      const form = await readCappedFormData(request, MAX_PHOTO_BYTES + 16_384, "That photo is too large.");
+      if (!form) throw new InputError(400, "Invalid recognition form.");
+      const photo = form.get("photo");
+      const photoBytes = photo instanceof File && photo.size > 0 ? new Uint8Array(await photo.arrayBuffer()) : undefined;
+      const query = typeof form.get("query") === "string" ? String(form.get("query")) : "";
+      return json(await recognizeItem(env.DB, env.AI, { query, photoBytes }), 200, { "cache-control": "private, no-store" });
+    }
+    const input = await body() as { query?: unknown } | null;
+    return json(await recognizeItem(env.DB, env.AI, { query: typeof input?.query === "string" ? input.query : "" }), 200, { "cache-control": "private, no-store" });
+  }
+  if (path === "/api/staff/team" && method === "GET") return revisioned(request, env.DB, () => teamOverview(env.DB), hourSalt(), "private, no-store");
+  if (path === "/api/staff/team/tasks" && method === "POST") return json(await createTeamTask(env.DB, account, await body()), 201);
+  const teamTask = TEAM_TASK_PATH.exec(path);
+  if (teamTask && method === "PATCH") return json(await updateTeamTask(env.DB, account, teamTask[1]!, await body()));
+  if (teamTask && method === "DELETE") return json(await deleteTeamTask(env.DB, account, teamTask[1]!));
+  if (path === "/api/staff/team/events" && method === "POST") return json(await createTeamEvent(env.DB, account, await body()), 201);
+  const teamEvent = TEAM_EVENT_PATH.exec(path);
+  if (teamEvent && method === "PATCH") return json(await updateTeamEvent(env.DB, account, teamEvent[1]!, await body()));
+  if (teamEvent && method === "DELETE") return json(await deleteTeamEvent(env.DB, account, teamEvent[1]!));
   // Optional insights follow current records after each visit; nothing else waits on this read. Their windows move with the clock,
   // so the validator is the revision and the hour, like Attention's (V1.16.4 §4.8).
   if (path === "/api/staff/home/insights" && method === "GET") return revisioned(request, env.DB, () => insights(env.DB), hourSalt(), "private, no-store");
@@ -669,7 +704,7 @@ async function staffApi(request: Request, env: Env, url: URL, ctx?: ExecutionCon
   const relation = RELATION_PATH.exec(path);
   if (relation && !relation[2] && method === "POST") return json(await linkItems(env.DB, account, relation[1]!, await body()), 201);
   if (relation?.[2] && method === "DELETE") return json(await unlinkItems(env.DB, account, relation[1]!, relation[2]));
-  const known = match || keeping || relation || kit || kitMedia || template || session || media || reorder || loan || review || place || picture || resolving || check || settling || offerSession || printDetail || printAction || ["/api/staff/session", "/api/staff/inventory", "/api/staff/stock", "/api/staff/loans", "/api/staff/self-service", "/api/staff/self-service/records", "/api/staff/activity", "/api/staff/activity/export", "/api/staff/operations", "/api/staff/reorders", "/api/staff/attention", "/api/staff/attention/summary", "/api/staff/home", "/api/staff/home/insights", "/api/staff/items", "/api/staff/items/bulk", "/api/staff/catalogue", "/api/staff/catalogue/offline", "/api/staff/catalogue/snapshot", "/api/staff/catalogue/sessions", "/api/staff/catalogue/photo-name", "/api/staff/audits", "/api/staff/student-directory/lookup", "/api/staff/locations", "/api/staff/search", "/api/staff/kits", "/api/staff/kit-recent", "/api/staff/kit-templates", "/api/staff/me", "/api/staff/me/password", "/api/staff/me/sessions/revoke", "/api/staff/me/recovery-key"].includes(path);
+  const known = match || keeping || relation || kit || kitMedia || template || session || media || reorder || loan || review || place || picture || resolving || check || settling || offerSession || printDetail || printAction || ownIdMediaMatch || teamTask || teamEvent || ["/api/staff/session", "/api/staff/inventory", "/api/staff/stock", "/api/staff/loans", "/api/staff/self-service", "/api/staff/self-service/records", "/api/staff/activity", "/api/staff/activity/export", "/api/staff/operations", "/api/staff/reorders", "/api/staff/attention", "/api/staff/attention/summary", "/api/staff/home", "/api/staff/home/preferences", "/api/staff/home/insights", "/api/staff/assist/consolidation", "/api/staff/assist/consolidation/apply", "/api/staff/assist/recognize", "/api/staff/team", "/api/staff/team/tasks", "/api/staff/team/events", "/api/staff/items", "/api/staff/items/bulk", "/api/staff/catalogue", "/api/staff/catalogue/offline", "/api/staff/catalogue/snapshot", "/api/staff/catalogue/sessions", "/api/staff/catalogue/photo-name", "/api/staff/audits", "/api/staff/student-directory/lookup", "/api/staff/locations", "/api/staff/search", "/api/staff/kits", "/api/staff/kit-recent", "/api/staff/kit-templates", "/api/staff/me", "/api/staff/me/password", "/api/staff/me/sessions/revoke", "/api/staff/me/recovery-key", "/api/staff/me/id"].includes(path);
   return json({ error: known ? "Method not allowed." : "Not found." }, known ? 405 : 404);
 }
 

@@ -3,6 +3,7 @@
  * its sections, menu, search and attention bell, sign-out, and the sign-in page. It stays apart from the Items screen (staff.ts), so
  * sign-in and the other staff pages never download that screen (V1.16 bounded modularity amendment, MA2).
  */
+import "./staff-core.css";
 import type { DepartmentCode } from "./directory-policy";
 import { setAccess } from "./catalogue-store";
 import { staffDark } from "./theme";
@@ -21,33 +22,34 @@ export type Session = {
   id: string; username: string; displayName: string; role: Role; access?: Access; hub?: boolean; mustChangePassword: boolean; recovery: { configured: boolean; createdAt: string | null } | null; selfServiceReviews: number; selfServiceClosed: boolean;
   /** The Staff Directory entry linked to this sign-in, if an administrator linked one. */
   directory: { name: string; department: string; position: string | null } | null;
+  directoryMeta?: { id: string; officer: boolean; studentId: string | null; hasId: boolean; hasAvatar: boolean } | null;
 };
-type Section = "home" | "items" | "stock" | "locations" | "kits" | "catalogue" | "loans" | "self-service" | "activity" | "operations" | "attention" | "admin" | "account";
+type Section = "home" | "team" | "items" | "stock" | "locations" | "kits" | "catalogue" | "loans" | "self-service" | "activity" | "operations" | "assist" | "attention" | "admin" | "directory" | "account";
 
 
 /**
- * The staff destinations, grouped as the rail shows them (LH-IP02-S01; V1.16.4 §4.2). Home and Items lead without a label; on phones Home,
- * Find and More sit in the bottom bar and every other destination is listed under More. Cataloguing is not one of them (LH-IP02-S03):
- * administrators start it from Administration › Catalog, and everyone else catalogues in the installed Catalog app.
+ * The staff destinations, grouped cleanly in the rail. Home and Team lead; Inventory holds Items and its views;
+ * Operations groups Loans, Self-Service, and Print & Ops; Intelligence holds Assist and Activity; Manage holds Administration and USC Directory.
  */
-const SECTIONS: ReadonlyArray<{ id: Section; href: string; text: string; icon: IconName; group: string }> = [
+const SECTIONS: ReadonlyArray<{ id: Section; href: string; text: string; icon: IconName; group: string; adminOnly?: boolean }> = [
   { id: "home", href: "/staff/home", text: "Home", icon: "home", group: "" },
-  { id: "items", href: "/staff/items", text: "Items", icon: "box", group: "" },
-  { id: "loans", href: "/staff/loans", text: "Loans", icon: "swap", group: "Circulation" },
-  { id: "self-service", href: "/staff/self-service", text: "Self-Service", icon: "phone", group: "Circulation" },
-  { id: "activity", href: "/staff/activity", text: "Activity", icon: "history", group: "Records" },
-  { id: "operations", href: "/staff/operations", text: "Operations & transactions", icon: "document", group: "Records" },
-  { id: "admin", href: "/staff/admin", text: "Administration", icon: "shield", group: "Manage" }
+  { id: "team", href: "/staff/team", text: "Team", icon: "users", group: "" },
+  { id: "items", href: "/staff/items", text: "Inventory", icon: "box", group: "" },
+  { id: "loans", href: "/staff/loans", text: "Loans", icon: "swap", group: "Operations" },
+  { id: "self-service", href: "/staff/self-service", text: "Self-Service", icon: "phone", group: "Operations" },
+  { id: "operations", href: "/staff/operations", text: "Print & Ops", icon: "document", group: "Operations" },
+  { id: "assist", href: "/staff/assist", text: "Assist", icon: "sparkle", group: "Intelligence" },
+  { id: "activity", href: "/staff/activity", text: "Activity", icon: "history", group: "Intelligence" },
+  { id: "admin", href: "/staff/admin", text: "Administration", icon: "shield", group: "Manage", adminOnly: true },
+  { id: "directory", href: "/staff/admin/directory", text: "USC Directory", icon: "idCard", group: "Manage", adminOnly: true }
 ];
 /**
- * Items' children (V1.16.4 §4.2), in the one order the wide rail, the tablet's All destinations and the phone's More all use. Stock is
- * three of them, told apart by its `view` (`views`: the ones each covers; `null` is the default list). "Low & out of stock" carries the
- * Stock count: the NOW and SOON stock reasons, the bell's Stock source.
+ * Inventory's children, in the one order the wide rail, tablet menu, and phone More menu all use.
  */
 const ITEM_CHILDREN: ReadonlyArray<{ href: string; text: string; icon: IconName; path: string; views?: ReadonlyArray<string | null>; attention?: string }> = [
   { href: "/staff/items", text: "All items", icon: "box", path: "/staff/items" },
-  { href: "/staff/stock", text: "Low & out of stock", icon: "stack", path: "/staff/stock", views: [null, "attention"], attention: "Stock" },
-  { href: "/staff/stock?view=activity", text: "Stock & movements", icon: "swap", path: "/staff/stock", views: ["activity", "restock"] },
+  { href: "/staff/stock", text: "Low stock", icon: "stack", path: "/staff/stock", views: [null, "attention"], attention: "Stock" },
+  { href: "/staff/stock?view=activity", text: "Movements", icon: "swap", path: "/staff/stock", views: ["activity", "restock"] },
   { href: "/staff/stock?view=pantry", text: "Pantry", icon: "basket", path: "/staff/stock", views: ["pantry"] },
   { href: "/staff/locations", text: "Locations", icon: "pin", path: "/staff/locations" },
   { href: "/staff/kits", text: "Kits", icon: "basket", path: "/staff/kits" }
@@ -172,7 +174,7 @@ const elsewhere = (session: Session, section: Section): string | null =>
   // Staff of other departments and officers have their account page only (the Worker refuses the rest anyway).
   (session.mustChangePassword || session.hub === false) && section !== "account" ? "/staff/account" : null;
 /** The reads a page move may draw from at once (ui.ts): catalog-shaped, the same for every account, and never about a borrower. */
-const KEPT = ["/api/staff/inventory", "/api/staff/stock", "/api/staff/locations", "/api/staff/kits"];
+const KEPT = ["/api/staff/inventory", "/api/staff/stock", "/api/staff/locations", "/api/staff/kits", "/api/staff/team", "/api/staff/assist/consolidation"];
 const keep = (session: Session) => {
   noteBuild(session.build);
   known = session.mustChangePassword || session.hub === false ? null : session;
@@ -180,7 +182,7 @@ const keep = (session: Session) => {
   if (known) keepFor(known.id, KEPT); else forgetKept();
 };
 // A cold staff page asks who is signed in as soon as this code runs, while the page's own code may still be loading (V1.16.4 §4.8).
-if (window.location.pathname.startsWith("/staff/") && window.location.pathname !== "/staff/catalogue" && navigator.onLine) prefetch("/api/staff/session");
+if (window.location.pathname.startsWith("/staff/") && window.location.pathname !== "/staff/catalogue" && navigator.onLine) prefetch("/api/staff/session", true);
 
 /*
  * Every staff tab hears when another signs out or in (V1.16.4 §4.8), on one channel that carries nothing but the event. A sign-out
@@ -311,7 +313,7 @@ export function shell(session: Session, section: Section, main: Html): void {
   const here = currentSection(section);
   // Items is a parent: the page itself is one of its children, so Items is marked as the current set, never as the page.
   const current = (id: Section) => here === id ? html`aria-current="${id === "items" ? "true" : "page"}"` : "";
-  const sections = session.mustChangePassword || session.hub === false ? [] : SECTIONS.filter((entry) => entry.id !== "admin" || session.role !== "STAFF");
+  const sections = session.mustChangePassword || session.hub === false ? [] : SECTIONS.filter((entry) => !entry.adminOnly || session.role !== "STAFF");
   const reviews = session.selfServiceReviews;
   // Items carries the Stock count for the icon rail, which does not show its children; the wide rail shows it on the child instead.
   const badge = (id: Section) => id === "self-service" && reviews
@@ -323,7 +325,8 @@ export function shell(session: Session, section: Section, main: Html): void {
   const childCurrent = (at: number) => at === shown ? html`aria-current="page"` : "";
   const railChildren = html`<ul class="app-nav__children" id="nav-items-pages" aria-label="Items">${ITEM_CHILDREN.map((child, at) => html`<li><a class="app-nav__link app-nav__child" href="${child.href}" data-route data-child="${at}" ${childCurrent(at)}><span class="app-nav__text">${child.text}${child.attention ? html`<span class="attn-slot" data-attention="${child.attention}"></span>` : ""}</span></a></li>`)}</ul>`;
   const menuChildren = html`<li class="menu__parent"><p class="menu__heading" id="menu-items">Items</p><ul class="menu__children" aria-labelledby="menu-items">${ITEM_CHILDREN.map((child, at) => html`<li><a class="menu__item" href="${child.href}" data-route data-child="${at}" ${childCurrent(at)}>${icon(child.icon)}${child.text}</a></li>`)}</ul></li>`;
-  const avatar = html`<span class="avatar" aria-hidden="true">${initials(session.displayName)}</span>`;
+  const avatarUrl = session.directoryMeta?.hasAvatar ? "/api/staff/me/id/avatar" : session.directoryMeta?.hasId ? "/api/staff/me/id/face" : null;
+  const avatar = html`<span class="avatar" aria-hidden="true">${initials(session.displayName)}${avatarUrl ? html`<img class="avatar__img" src="${avatarUrl}" alt="" decoding="async" />` : ""}</span>`;
   const chrome = html`
     <header class="app-bar">
       <div class="app-bar__inner">
@@ -346,7 +349,7 @@ export function shell(session: Session, section: Section, main: Html): void {
           })}
           <button class="app-nav__link app-nav__all" type="button" popovertarget="staff-menu" data-tip="All destinations">${icon("dots")}<span class="app-nav__text">All destinations</span></button>
           <button class="app-nav__link app-nav__find" type="button" data-find>${icon("search")}<span class="app-nav__text">Find</span></button>
-          <button class="app-nav__link app-nav__more ${["self-service", "activity", "operations", "admin", "account"].includes(here) ? "is-current" : ""}" type="button" popovertarget="staff-menu">${icon("dots")}<span class="app-nav__text">More</span></button>
+          <button class="app-nav__link app-nav__more ${["team", "self-service", "activity", "operations", "assist", "admin", "directory", "account"].includes(here) ? "is-current" : ""}" type="button" popovertarget="staff-menu">${icon("dots")}<span class="app-nav__text">More</span></button>
         </nav>` : ""}
         <p class="app-bar__dept"><span aria-hidden="true">${MARK}</span><span class="app-bar__dept-text">Department of Logistics<small>HAU USC</small></span></p>
         <button class="account" type="button" popovertarget="staff-menu" data-tip="${session.displayName}">${avatar}<span class="account__name"><span class="visually-hidden">Account: </span>${session.displayName}<small>${accessLabel(sessionAccess(session))}</small></span></button>
@@ -358,6 +361,7 @@ export function shell(session: Session, section: Section, main: Html): void {
       ${overflow.length ? html`<ul class="menu__list menu__list--more" aria-label="More sections">${overflow.map((entry) => entry.id === "items" ? menuChildren : html`<li><a class="menu__item" href="${entry.href}" data-route ${current(entry.id)}>${icon(entry.icon)}${entry.text}</a></li>`)}</ul>` : ""}
       <ul class="menu__list">
         ${sections.length ? html`<li><a class="menu__item" href="/staff/home" data-route ${current("home")}>${icon("home")}Home</a></li>` : ""}
+        ${session.directory ? html`<li><button class="menu__item" type="button" data-open-my-id>${icon("idCard")}My USC ID</button></li>` : ""}
         <li><a class="menu__item" href="/staff/account" data-route ${current("account")}>${icon("user")}My account</a></li>
         <li><a class="menu__item" href="/lending" target="_blank" rel="noopener">${icon("globe")}Public Lending Hub<span class="visually-hidden"> (opens in a new tab)</span><span class="menu__aside">${icon("external")}</span></a></li>
         <li><button class="menu__item" type="button" id="staff-logout">${icon("signOut")}Sign out</button></li>
@@ -403,7 +407,12 @@ export function shell(session: Session, section: Section, main: Html): void {
   }
   // A choice closes the menu at once, even for the page already shown or while the next page loads.
   menu.addEventListener("click", (event) => {
-    if ((event.target as Element).closest("a")) closeMenu();
+    const target = event.target as Element;
+    if (target.closest("a")) closeMenu();
+    if (target.closest("[data-open-my-id]")) {
+      closeMenu();
+      void import("./staff-ids").then((module) => module.openMyCard()).catch(() => toast("Could not open your USC ID.", "error"));
+    }
   });
   document.querySelector("#staff-logout")!.addEventListener("click", signOut);
   railTips();

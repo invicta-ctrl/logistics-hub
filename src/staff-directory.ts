@@ -4,7 +4,7 @@
 import { type Account, accessOf, accountAccess, canManage, newAccount, suggestUsername, throttled } from "./accounts";
 import { activityPage, parseActivityQuery } from "./activity";
 import { STUDENT_ID_MESSAGES, studentIdAsSent } from "./catalog-policy";
-import { DEPARTMENTS, type DepartmentCode, departmentCode, sourceKey } from "./directory-policy";
+import { DEPARTMENTS, type DepartmentCode, type RosterEntry, departmentCode, normalizeIdentity, parseDirectoryRoster, sourceKey } from "./directory-policy";
 import { MEDIA_ID, checkJpeg } from "./item-media";
 import { InputError, LOAN_COLUMNS, actorName, audit, isoDate } from "./inventory";
 import { cleanText } from "./loans";
@@ -27,22 +27,23 @@ const DERIVED = ["thumb", "face"] as const;
 type Derived = typeof DERIVED[number];
 const DERIVED_LIMIT = { edge: 900, bytes: 400_000 } as const;
 const scanKey = (mediaId: string, side: ScanSide | Derived) => `ids/${mediaId}/${side}`;
+const avatarKey = (mediaId: string) => `avatars/${mediaId}`;
 const isOwner = (actor: Account) => actor.role === "OWNER";
 
 /* ---------- Reading ---------- */
 
 type PersonRow = {
   id: string; fullName: string; department: string; position: string | null; officer: number; studentId: string | null; active: number;
-  sourceKey: string | null; createdAt: string; updatedAt: string; accountId: string | null; username: string | null; accountName: string | null; accountRole: string | null; accountActive: number | null; lastLoginAt: string | null; accountGroup: string | null; mediaId: string | null;
+  sourceKey: string | null; avatarMediaId: string | null; createdAt: string; updatedAt: string; accountId: string | null; username: string | null; accountName: string | null; accountRole: string | null; accountActive: number | null; lastLoginAt: string | null; accountGroup: string | null; mediaId: string | null;
 };
-const PERSON_COLUMNS = `SELECT p.id, p.full_name AS fullName, p.department, p.position, p.officer, p.student_id AS studentId, p.active, p.source_key AS sourceKey,
+const PERSON_COLUMNS = `SELECT p.id, p.full_name AS fullName, p.department, p.position, p.officer, p.student_id AS studentId, p.active, p.source_key AS sourceKey, p.avatar_media_id AS avatarMediaId,
   p.created_at AS createdAt, p.updated_at AS updatedAt, a.id AS accountId, a.username, a.display_name AS accountName, a.role AS accountRole, a.active AS accountActive, a.last_login_at AS lastLoginAt, g.value AS accountGroup, c.media_id AS mediaId
   FROM staff_directory p LEFT JOIN staff_accounts a ON a.id = p.account_id LEFT JOIN system_settings g ON g.key = 'account_access:' || a.id
   LEFT JOIN staff_id_cards c ON c.person_id = p.id`;
 
 const person = (row: PersonRow) => ({
   id: row.id, name: row.fullName, department: row.department, position: row.position, officer: row.officer === 1, studentId: row.studentId, active: row.active === 1,
-  sourceKey: row.sourceKey, createdAt: row.createdAt, updatedAt: row.updatedAt, hasId: Boolean(row.mediaId),
+  sourceKey: row.sourceKey, createdAt: row.createdAt, updatedAt: row.updatedAt, hasId: Boolean(row.mediaId), hasAvatar: Boolean(row.avatarMediaId),
   account: row.accountId ? { id: row.accountId, username: row.username!, displayName: row.accountName!, role: row.accountRole!, access: accessOf(row.accountRole as Account["role"], row.accountGroup), active: row.accountActive === 1, lastLoginAt: row.lastLoginAt } : null
 });
 
@@ -318,7 +319,25 @@ export async function personAccess(db: D1Database, actor: Account, id: string) {
 
 /** The directory entry linked to a sign-in, if any: the signed-in person's own verified identity. */
 export function linkedPerson(db: D1Database, accountId: string) {
-  return db.prepare("SELECT full_name AS name, department, position FROM staff_directory WHERE account_id = ? AND active = 1").bind(accountId).first<{ name: string; department: string; position: string | null }>();
+  return db.prepare("SELECT full_name AS name, department, position FROM staff_directory WHERE account_id = ? AND active = 1")
+    .bind(accountId).first<{ name: string; department: string; position: string | null }>();
+}
+
+/** Additional self-access metadata for the linked directory profile (avatar/ID presence and student ID). */
+export async function linkedPersonMeta(db: D1Database, accountId: string) {
+  const row = await db.prepare(`SELECT p.id, p.officer, p.student_id AS studentId, p.avatar_media_id AS avatarMediaId, c.media_id AS mediaId
+    FROM staff_directory p LEFT JOIN staff_id_cards c ON c.person_id = p.id
+    WHERE p.account_id = ? AND p.active = 1`).bind(accountId).first<{
+      id: string; officer: number; studentId: string | null; avatarMediaId: string | null; mediaId: string | null;
+    }>();
+  if (!row) return null;
+  return {
+    id: row.id,
+    officer: row.officer === 1,
+    studentId: row.studentId,
+    hasId: Boolean(row.mediaId),
+    hasAvatar: Boolean(row.avatarMediaId)
+  };
 }
 
 /* ---------- Official USC ID scans ---------- */
@@ -515,4 +534,259 @@ export async function putDerived(db: D1Database, bucket: R2Bucket, actor: Accoun
   for (const kind of DERIVED) if (derived[kind]) await bucket.put(scanKey(current.mediaId, kind), derived[kind]!, { httpMetadata: { contentType: "image/jpeg" } });
   await audit(db, actor.accountId, "STAFF_ID_DERIVED", "STAFF", id, { name: current.fullName, department: current.department }).run();
   return { mediaId: current.mediaId };
+}
+
+/* ---------- Standalone profile photos (independent of USC ID scans) ---------- */
+
+export async function putAvatar(db: D1Database, bucket: R2Bucket, actor: Account, id: string, form: FormData) {
+  const current = await personRow(db, id);
+  if (current.accountId && !mayLink(actor, { id: current.accountId, role: current.accountRole as Account["role"] })) {
+    throw new InputError(403, "Only an owner can change the profile photo of an administrator or owner.");
+  }
+  const file = form.get("avatar");
+  if (!(file instanceof File) || file.size === 0) throw new InputError(400, "Choose a profile photo.");
+  if (file.size > DERIVED_LIMIT.bytes) throw new InputError(400, "That profile photo is too large.");
+  const checked = checkJpeg(new Uint8Array(await file.arrayBuffer()), "profile photo", DERIVED_LIMIT.edge);
+  const nextMediaId = crypto.randomUUID();
+  await bucket.put(avatarKey(nextMediaId), checked.bytes, { httpMetadata: { contentType: "image/jpeg" } });
+  const now = new Date().toISOString();
+  try {
+    await db.batch([
+      db.prepare("UPDATE staff_directory SET avatar_media_id = ?, updated_at = ?, updated_by = ? WHERE id = ?").bind(nextMediaId, now, actor.accountId, id),
+      audit(db, actor.accountId, "STAFF_AVATAR_UPDATED", "STAFF", id, { name: current.fullName, department: current.department }, true)
+    ]);
+  } catch (error) {
+    await bucket.delete(avatarKey(nextMediaId)).catch(() => undefined);
+    throw error;
+  }
+  if (current.avatarMediaId && current.avatarMediaId !== nextMediaId) {
+    await bucket.delete(avatarKey(current.avatarMediaId)).catch(() => console.error("staff_avatar_cleanup_failed", { mediaId: current.avatarMediaId }));
+  }
+  return { hasAvatar: true, updatedAt: now };
+}
+
+export async function removeAvatar(db: D1Database, bucket: R2Bucket, actor: Account, id: string) {
+  const current = await personRow(db, id);
+  if (current.accountId && !mayLink(actor, { id: current.accountId, role: current.accountRole as Account["role"] })) {
+    throw new InputError(403, "Only an owner can remove the profile photo of an administrator or owner.");
+  }
+  if (!current.avatarMediaId) return { hasAvatar: false };
+  const now = new Date().toISOString();
+  await db.batch([
+    db.prepare("UPDATE staff_directory SET avatar_media_id = NULL, updated_at = ?, updated_by = ? WHERE id = ?").bind(now, actor.accountId, id),
+    audit(db, actor.accountId, "STAFF_AVATAR_REMOVED", "STAFF", id, { name: current.fullName, department: current.department }, true)
+  ]);
+  await bucket.delete(avatarKey(current.avatarMediaId)).catch(() => console.error("staff_avatar_cleanup_failed", { mediaId: current.avatarMediaId }));
+  return { hasAvatar: false, updatedAt: now };
+}
+
+export async function avatarPicture(db: D1Database, bucket: R2Bucket, actor: Account, id: string): Promise<Response> {
+  if (!PERSON_ID.test(id)) throw new InputError(404, "Not found.");
+  const avatarMediaId = await db.prepare("SELECT avatar_media_id AS avatarMediaId FROM staff_directory WHERE id = ?").bind(id).first<string>("avatarMediaId");
+  if (!avatarMediaId) throw new InputError(404, "Not found.");
+  if (await throttled(db, `staff-id-thumb:${actor.accountId}`, 2000, 10 * 60_000)) throw new InputError(429, "Too many pictures opened in a short time. Please wait a few minutes.");
+  const object = await bucket.get(avatarKey(avatarMediaId));
+  if (!object) throw new InputError(404, "Not found.");
+  return new Response(object.body, { headers: { "content-type": "image/jpeg", "cache-control": "private, no-store", "cross-origin-resource-policy": "same-origin" } });
+}
+
+/* ---------- Self-access: My USC ID (own linked active profile only) ---------- */
+
+export async function ownIdDetail(db: D1Database, actor: Account) {
+  const row = await db.prepare(`${PERSON_COLUMNS} WHERE p.account_id = ? AND p.active = 1`).bind(actor.accountId).first<PersonRow>();
+  if (!row) throw new InputError(404, "Your sign-in is not linked to an active USC Staff Directory profile yet.");
+  const scan = row.mediaId ? await db.prepare(`SELECT c.media_id AS mediaId, c.front_width AS frontWidth, c.front_height AS frontHeight, c.back_width AS backWidth, c.back_height AS backHeight,
+    c.source_front AS sourceFront, c.source_back AS sourceBack, c.created_at AS createdAt, a.display_name AS createdBy
+    FROM staff_id_cards c LEFT JOIN staff_accounts a ON a.id = c.created_by WHERE c.person_id = ?`).bind(row.id).first<Record<string, string | number>>() : null;
+  return {
+    person: person(row),
+    card: scan ? {
+      mediaId: scan.mediaId,
+      front: { width: scan.frontWidth, height: scan.frontHeight },
+      back: { width: scan.backWidth, height: scan.backHeight },
+      sourceFront: scan.sourceFront,
+      sourceBack: scan.sourceBack,
+      createdAt: scan.createdAt,
+      createdBy: scan.createdBy
+    } : null
+  };
+}
+
+export async function ownIdMedia(db: D1Database, bucket: R2Bucket, actor: Account, side: string): Promise<Response> {
+  if (!(["front", "back", "thumb", "face", "avatar"] as const).includes(side as "front" | "back" | "thumb" | "face" | "avatar")) throw new InputError(404, "Not found.");
+  const row = await db.prepare(`SELECT p.id, p.full_name AS fullName, p.department, p.avatar_media_id AS avatarMediaId, c.media_id AS mediaId
+    FROM staff_directory p LEFT JOIN staff_id_cards c ON c.person_id = p.id WHERE p.account_id = ? AND p.active = 1`).bind(actor.accountId).first<{
+      id: string; fullName: string; department: string; avatarMediaId: string | null; mediaId: string | null;
+    }>();
+  if (!row) throw new InputError(404, "Not found.");
+  if (await throttled(db, `staff-own-id:${actor.accountId}`, 240, 10 * 60_000)) throw new InputError(429, "Too many ID requests in a short time. Please wait a few minutes.");
+  let objectKey: string | null = null;
+  if (side === "avatar") {
+    if (!row.avatarMediaId) throw new InputError(404, "Not found.");
+    objectKey = avatarKey(row.avatarMediaId);
+  } else {
+    if (!row.mediaId) throw new InputError(404, "Not found.");
+    if (side === "front" || side === "back") {
+      const now = Date.now();
+      await db.prepare(`INSERT INTO audit_log(id, created_at, actor_user_id, action, entity_type, entity_id, details_json)
+        SELECT ?1, ?2, ?3, 'STAFF_ID_VIEWED', 'STAFF', ?4, json_object('name', ?5, 'department', ?6, 'self', json('true'))
+        WHERE NOT EXISTS (SELECT 1 FROM audit_log v WHERE v.entity_type = 'STAFF' AND v.entity_id = ?4 AND v.actor_user_id = ?3 AND v.action = 'STAFF_ID_VIEWED' AND v.created_at > ?7)`)
+        .bind(crypto.randomUUID(), new Date(now).toISOString(), actor.accountId, row.id, row.fullName, row.department, new Date(now - VIEW_WINDOW_MS).toISOString()).run();
+    }
+    objectKey = scanKey(row.mediaId, side as ScanSide | Derived);
+  }
+  const object = await bucket.get(objectKey);
+  if (!object) throw new InputError(404, "Not found.");
+  return new Response(object.body, { headers: { "content-type": "image/jpeg", "cache-control": "private, no-store", "cross-origin-resource-policy": "same-origin" } });
+}
+
+/* ---------- 2627 Roster Sync (Owner-only, live diff preview + soft deactivation & ID cleanup) ---------- */
+
+const sortedTokens = (name: string) => normalizeIdentity(name).split(" ").filter(Boolean).sort().join(" ");
+
+type SyncPlan = {
+  entries: RosterEntry[];
+  toAdd: RosterEntry[];
+  toUpdate: Array<{ existing: PersonRow; next: RosterEntry; fields: string[] }>;
+  unchangedCount: number;
+  toDeactivate: PersonRow[];
+  flaggedAccounts: Array<{ personId: string; personName: string; accountId: string; username: string; role: string }>;
+};
+
+async function planDirectorySync(db: D1Database, rawInput: unknown): Promise<SyncPlan> {
+  const payload = body(rawInput);
+  const raw = typeof payload.raw === "string" ? payload.raw : Array.isArray(payload.entries) ? { entries: payload.entries } : rawInput;
+  const entries = parseDirectoryRoster(raw);
+  if (!entries.length) throw new InputError(400, "No valid directory entries were found in that roster.");
+
+  const { results: existingRows } = await db.prepare(`${PERSON_COLUMNS} ORDER BY p.full_name COLLATE NOCASE`).all<PersonRow>();
+  const bySid = new Map<string, PersonRow>();
+  const bySource = new Map<string, PersonRow>();
+  const byTokens = new Map<string, PersonRow>();
+  for (const row of existingRows) {
+    if (row.studentId) bySid.set(row.studentId.toUpperCase(), row);
+    if (row.sourceKey) bySource.set(row.sourceKey, row);
+    const tok = sortedTokens(row.fullName);
+    if (tok && !byTokens.has(tok)) byTokens.set(tok, row);
+  }
+
+  const matchedIds = new Set<string>();
+  const toAdd: RosterEntry[] = [];
+  const toUpdate: SyncPlan["toUpdate"] = [];
+  let unchangedCount = 0;
+
+  for (const entry of entries) {
+    const sk = sourceKey(entry.name, entry.department);
+    const tok = sortedTokens(entry.name);
+    const match = (entry.studentId ? bySid.get(entry.studentId.toUpperCase()) : undefined)
+      ?? bySource.get(sk)
+      ?? (tok ? byTokens.get(tok) : undefined);
+
+    if (!match) {
+      toAdd.push(entry);
+      continue;
+    }
+    matchedIds.add(match.id);
+    const fields: string[] = [];
+    if (match.fullName !== entry.name) fields.push("name");
+    if (match.department !== entry.department) fields.push("department");
+    if ((match.position ?? null) !== (entry.position ?? null)) fields.push("position");
+    if ((match.officer === 1) !== entry.officer) fields.push("officer");
+    if (entry.studentId && match.studentId !== entry.studentId) fields.push("studentId");
+    if (match.active !== 1) fields.push("active");
+    if (fields.length) toUpdate.push({ existing: match, next: entry, fields });
+    else unchangedCount += 1;
+  }
+
+  const toDeactivate = existingRows.filter((row) => !matchedIds.has(row.id) && (row.active === 1 || Boolean(row.mediaId)));
+  const flaggedAccounts = toDeactivate
+    .filter((row) => row.accountId && row.accountActive === 1)
+    .map((row) => ({
+      personId: row.id,
+      personName: row.fullName,
+      accountId: row.accountId!,
+      username: row.username ?? "",
+      role: row.accountRole ?? "STAFF"
+    }));
+
+  return { entries, toAdd, toUpdate, unchangedCount, toDeactivate, flaggedAccounts };
+}
+
+export async function previewDirectorySync(db: D1Database, actor: Account, input: unknown) {
+  if (!isOwner(actor)) throw new InputError(403, "Syncing the USC Staff Directory is for the owner.");
+  const plan = await planDirectorySync(db, input);
+  return {
+    totalIncoming: plan.entries.length,
+    unchangedCount: plan.unchangedCount,
+    add: plan.toAdd.map((entry) => ({ name: entry.name, department: entry.department, position: entry.position, officer: entry.officer, hasStudentId: Boolean(entry.studentId) })),
+    update: plan.toUpdate.map(({ existing, next, fields }) => ({ id: existing.id, name: next.name, department: next.department, fields })),
+    deactivate: plan.toDeactivate.map((row) => ({ id: row.id, name: row.fullName, department: row.department, hasId: Boolean(row.mediaId), hasActiveAccount: Boolean(row.accountId && row.accountActive === 1) })),
+    flaggedAccounts: plan.flaggedAccounts
+  };
+}
+
+export async function applyDirectorySync(db: D1Database, bucket: R2Bucket, actor: Account, input: unknown) {
+  if (!isOwner(actor)) throw new InputError(403, "Syncing the USC Staff Directory is for the owner.");
+  const plan = await planDirectorySync(db, input);
+  const now = new Date().toISOString();
+  const statements: D1PreparedStatement[] = [];
+  const mediaIdsToDrop: string[] = [];
+
+  for (const entry of plan.toAdd) {
+    const id = `PER-${crypto.randomUUID()}`;
+    const sk = sourceKey(entry.name, entry.department);
+    statements.push(
+      db.prepare(`INSERT INTO staff_directory(id, full_name, department, position, officer, student_id, active, source_key, created_at, created_by, updated_at, updated_by)
+        VALUES(?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?, ?)`).bind(id, entry.name, entry.department, entry.position, entry.officer ? 1 : 0, entry.studentId, sk, now, actor.accountId, now, actor.accountId)
+    );
+  }
+
+  for (const { existing, next } of plan.toUpdate) {
+    const sk = sourceKey(next.name, next.department);
+    const nextSid = next.studentId ?? existing.studentId;
+    statements.push(
+      db.prepare(`UPDATE staff_directory SET full_name = ?, department = ?, position = ?, officer = ?, student_id = ?, active = 1, source_key = ?, updated_at = ?, updated_by = ? WHERE id = ?`)
+        .bind(next.name, next.department, next.position, next.officer ? 1 : 0, nextSid, sk, now, actor.accountId, existing.id)
+    );
+  }
+
+  let idsRemoved = 0;
+  let deactivated = 0;
+  for (const row of plan.toDeactivate) {
+    if (row.active === 1) {
+      deactivated += 1;
+      statements.push(db.prepare("UPDATE staff_directory SET active = 0, updated_at = ?, updated_by = ? WHERE id = ?").bind(now, actor.accountId, row.id));
+    }
+    if (row.mediaId) {
+      idsRemoved += 1;
+      mediaIdsToDrop.push(row.mediaId);
+      statements.push(db.prepare("DELETE FROM staff_id_cards WHERE person_id = ?").bind(row.id));
+    }
+  }
+
+  statements.push(audit(db, actor.accountId, "STAFF_DIRECTORY_SYNCED", "STAFF", "DIRECTORY", {
+    added: plan.toAdd.length,
+    updated: plan.toUpdate.length,
+    deactivated,
+    idsRemoved,
+    flaggedAccounts: plan.flaggedAccounts.length
+  }, true));
+
+  // D1 batch limit is generous, chunk into 80 statements if needed.
+  for (let at = 0; at < statements.length; at += 80) {
+    await unique(db.batch(statements.slice(at, at + 80)));
+  }
+
+  for (const mediaId of mediaIdsToDrop) {
+    await dropScans(bucket, mediaId);
+  }
+
+  return {
+    added: plan.toAdd.length,
+    updated: plan.toUpdate.length,
+    deactivated,
+    idsRemoved,
+    unchanged: plan.unchangedCount,
+    flaggedAccounts: plan.flaggedAccounts
+  };
 }
