@@ -1,4 +1,6 @@
 import "./home.css";
+import * as React from "react";
+import { type HomespacePrefs } from "./homespace-policy";
 import type { CalendarLoan, CoordinatorCheck, CoordinatorState, HomeView } from "./home-views";
 import { type AttentionGroup, ageOf, loadSession, shell, supplyAttention } from "./staff-shell";
 import { ApiError, type Html, api, emptyState, expired, failure, formatDateTime, html, icon, live, mount, navigate, onLeave, plural } from "./ui";
@@ -196,7 +198,7 @@ async function homePage(): Promise<void> {
   if (!session) return;
   document.title = "Home · Staff workspace";
   shell(session, "home", html`
-    <div class="home">
+    <div class="home" id="home-root" data-home-layout="balanced" data-home-density="comfortable" data-home-mood="classic">
       <header class="home-hero">
         <div class="home-hero__bar">
           <div class="home-hero__crumb-wrap"><span>HAU-USC</span><span aria-hidden="true">›</span><span>Department of Logistics</span><span aria-hidden="true">›</span><h1 class="home-hero__crumb">Home</h1></div>
@@ -205,6 +207,7 @@ async function homePage(): Promise<void> {
         <div class="home-hero__main">
           <div>
             <p class="home-greeting" id="home-greeting">${greeting(session.displayName)}.</p>
+            <p class="muted" id="home-custom-note" hidden></p>
             <p id="home-lede" class="ws-head__lede" aria-live="polite">${ledeMarkup(session.displayName, null)}</p>
           </div>
           <div class="home-hero__actions">
@@ -214,19 +217,21 @@ async function homePage(): Promise<void> {
               <button type="button" data-home-view="board" aria-pressed="false">Board</button>
               <button type="button" data-home-view="calendar" aria-pressed="false">Calendar</button>
             </div>
+            <button type="button" class="button button--secondary button--sm" id="home-customize">${icon("sliders")}Personalize</button>
             <button type="button" class="button button--primary" id="home-quick-scan" data-scan-item>${icon("camera")}Scan item</button>
             <a class="button button--secondary" id="home-quick-loan" href="/staff/loans" data-route>${icon("swap")}Loans</a>
           </div>
         </div>
       </header>
       <div class="home-kpis" id="home-kpis" aria-label="Operational summary"></div>
-      <nav class="home-quickbar" aria-label="Quick views">
+      <nav class="home-quickbar" id="home-quickbar" aria-label="Quick views">
         <a class="home-quickbar__link home-quickbar__link--active" href="/staff/attention" data-route>Needs attention<span class="home-quickbar__count" id="home-quick-urgent"></span></a>
         <a class="home-quickbar__link" href="/staff/items" data-route>All items</a>
-        <a class="home-quickbar__link" href="/staff/locations" data-route>Locations</a>
+        <a class="home-quickbar__link" href="/staff/team" data-route>Team</a>
         <a class="home-quickbar__link" href="/staff/loans" data-route>Loans</a>
-        <a class="home-quickbar__link" href="/staff/stock" data-route>Stock</a>
+        <a class="home-quickbar__link" href="/staff/assist" data-route>Assist</a>
       </nav>
+      <section class="home-modular" id="home-modular" aria-label="Personal workspace widgets"></section>
       <section class="home-group home-coord" id="home-coord" hidden aria-label="Coordinator view"></section>
       <section class="home-group" id="home-list-attn" aria-labelledby="home-attn-title">
         <div class="home-group__head">
@@ -246,6 +251,7 @@ async function homePage(): Promise<void> {
         ${NEXT_ACTIONS}
         ${INSIGHTS}
       </div>
+      <dialog class="sheet" id="home-sheet" aria-labelledby="sheet-title"></dialog>
     </div>`);
 
   const lede = document.querySelector<HTMLElement>("#home-lede")!;
@@ -369,6 +375,34 @@ async function homePage(): Promise<void> {
     onError: (error: ApiError) => { if (error.status === 401) expired(); }
   });
   startInsights("/staff/home");
+
+  /* ---------- Personal Homespace React modular widgets & personalize sheet ---------- */
+  const homeRoot = document.querySelector<HTMLElement>("#home-root")!;
+  const modularBox = document.querySelector<HTMLElement>("#home-modular")!;
+  const customNoteEl = document.querySelector<HTMLElement>("#home-custom-note")!;
+  const applyPrefs = (prefs: HomespacePrefs) => {
+    homeRoot.dataset.homeLayout = prefs.layout;
+    homeRoot.dataset.homeDensity = prefs.density;
+    homeRoot.dataset.homeMood = prefs.mood;
+    customNoteEl.hidden = !prefs.greetingNote;
+    customNoteEl.textContent = prefs.greetingNote;
+    const vis = new Map(prefs.widgets.map((w) => [w.id, w.visible]));
+    listAttn.hidden = currentView !== "list" || vis.get("attention") === false;
+    document.querySelector<HTMLElement>("#home-insights-box")!.closest("section")!.hidden = vis.get("insights") === false;
+  };
+  void Promise.all([import("./app/react-staff"), import("./features/home/HomespaceModular")]).then(
+    ([{ renderReactInto }, { HomespaceModular }]) => {
+      if (!modularBox.isConnected) return;
+      renderReactInto(
+        modularBox,
+        React.createElement(HomespaceModular, {
+          session,
+          todayStr,
+          onPrefsApplied: applyPrefs
+        })
+      );
+    }
+  );
 }
 
 /** /staff/attention: the queue, opened on everything, beside a column that holds the chosen entry's record or, at rest, Home's last two groups. */

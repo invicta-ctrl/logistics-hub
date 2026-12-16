@@ -629,3 +629,32 @@
   [data-ss-screen="home"] .ss-tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   [data-ss-screen="home"] :is(.ss-find, .ss-status) { max-width: 36rem; }
 }
+
+/* V2.2.0 — Tactile Self-Service polish & crisp spacing */
+.ss-tile,
+.ss-card,
+.ss-row {
+  transition: transform 140ms cubic-bezier(.2, .8, .2, 1), border-color 140ms ease, background-color 140ms ease;
+}
+
+.ss-tile:active,
+.ss-card:active,
+.ss-row:active {
+  transform: scale(0.98);
+}
+
+.ss-hero {
+  gap: 0.65rem;
+}
+
+.ss-tiles {
+  gap: 0.65rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ss-tile,
+  .ss-card,
+  .ss-row {
+    transition: none;
+  }
+}

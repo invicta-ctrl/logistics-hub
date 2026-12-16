@@ -214,3 +214,117 @@ a.home-card__name:hover { color: var(--brand); }
   .coord-board { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; padding-bottom: var(--space-2); }
   .coord-col { flex: 0 0 82%; scroll-snap-align: start; }
 }
+
+/* ==========================================================================
+   V2.2.0 — Customizable Personal Homespace widgets, density, layout & moods
+   ========================================================================== */
+
+.home-widgets {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr));
+  gap: var(--space-4);
+}
+
+.home[data-home-layout="focus"] .home-widgets {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.home[data-home-layout="dense"] .home-widgets {
+  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+  gap: var(--space-3);
+}
+
+.home[data-home-density="compact"] .home-widget,
+.home[data-home-density="compact"] .home-kpi {
+  padding: var(--space-3);
+}
+
+.home[data-home-mood="paper"] .home-hero {
+  background: var(--subtle);
+}
+
+.home[data-home-mood="minimal"] .home-hero {
+  background: transparent;
+  border-color: transparent;
+  padding-inline: 0;
+}
+
+.home[data-home-mood="forest"] .home-hero {
+  border-color: var(--line-ok);
+  background: color-mix(in srgb, var(--ok-tint) 45%, var(--surface));
+}
+
+.home-widget {
+  display: grid;
+  align-content: start;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+}
+
+.home-widget__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.home-widget__head h3 {
+  font-size: var(--text-base);
+  font-weight: 600;
+  margin: 0;
+}
+
+.home-shortcuts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.home-widget__list {
+  display: grid;
+  gap: 0.45rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--text-sm);
+}
+
+.home-widget__list li {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.home-widget__check {
+  display: grid;
+  place-items: center;
+  width: 1.35rem;
+  height: 1.35rem;
+  flex: none;
+  border: 1.5px solid var(--line-field);
+  border-radius: 5px;
+  background: var(--surface);
+  color: var(--brand);
+  cursor: pointer;
+}
+
+.home-widget__check:hover {
+  border-color: var(--brand);
+  background: var(--brand-tint);
+}
+
+.home-pref-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: 0.35rem 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.home-pref-row:last-child {
+  border-bottom: 0;
+}

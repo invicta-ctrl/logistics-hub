@@ -87,7 +87,14 @@ const ICONS = {
   document: "M7 3h7l4 4v13.5a.5.5 0 0 1-.5.5h-10a.5.5 0 0 1-.5-.5V3.5a.5.5 0 0 1 .5-.5ZM14 3v4h4M9.5 12h5M9.5 16h5",
   user: "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM4.5 20a7.5 7.5 0 0 1 15 0",
   sun: "M12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM12 2.5v2M12 19.5v2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M2.5 12h2M19.5 12h2M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4",
-  moon: "M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"
+  moon: "M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z",
+  calendar: "M7 3v3M17 3v3M4 8h16M5 5h14a1.5 1.5 0 0 1 1.5 1.5v12A1.5 1.5 0 0 1 19 20H5a1.5 1.5 0 0 1-1.5-1.5v-12A1.5 1.5 0 0 1 5 5Z",
+  checkSquare: "M9 11l3 3L20 6M20 12v6a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h9",
+  sliders: "M4 7h10M18 7h2M14 5v4M4 17h4M12 17h8M8 15v4M4 12h12M20 12h0",
+  idCard: "M3 6.5A1.5 1.5 0 0 1 4.5 5h15A1.5 1.5 0 0 1 21 6.5v11a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5v-11ZM8.5 12a2 2 0 1 0 0-4 2 2 0 0 0 0 4ZM5.5 16c.5-1.5 1.6-2.2 3-2.2s2.5.7 3 2.2M14 10h4M14 14h3",
+  users: "M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75",
+  upload: "M12 15V4M8 8l4-4 4 4M4 15v3.5A1.5 1.5 0 0 0 5.5 20h13a1.5 1.5 0 0 0 1.5-1.5V15",
+  layers: "m12 3 8 4.5-8 4.5-8-4.5L12 3ZM4 12l8 4.5 8-4.5M4 16.5l8 4.5 8-4.5"
 } as const;
 
 export type IconName = keyof typeof ICONS;
@@ -690,9 +697,16 @@ export async function readKept<T>(url: string): Promise<T> {
 
 /* ---------- Requests started early, and the running release ---------- */
 
+/** Detects slow or data-saver connections so polling and prefetching adapt automatically. */
+export function slowNetwork(): boolean {
+  const conn = (navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string } }).connection;
+  return Boolean(conn?.saveData || conn?.effectiveType === "slow-2g" || conn?.effectiveType === "2g" || conn?.effectiveType === "3g");
+}
+
 const early = new Map<string, { at: number; answer: Promise<unknown> }>();
 /** Starts a read now (a cold staff page asks who is signed in while its code loads); `takePrefetched` hands the answer over once. */
-export function prefetch(url: string): void {
+export function prefetch(url: string, essential = false): void {
+  if (slowNetwork() && !essential) return;
   const answer = api(url);
   answer.catch(() => undefined);
   early.set(url, { at: Date.now(), answer });
@@ -866,8 +880,9 @@ export function live<T>(url: string, options: LiveOptions<T>): { refresh: () => 
       running = null;
       window.clearTimeout(timer);
       // A failing check waits twice as long each time (with jitter, so tabs do not ask together), up to five minutes.
-      const wait = failures ? Math.min(BACKOFF_LIMIT, options.interval * 2 ** failures) * (0.75 + Math.random() * 0.5)
-        : quiet >= QUIET_AFTER ? options.interval * QUIET_SLOWDOWN : options.interval;
+      const baseInterval = slowNetwork() ? options.interval * 2.5 : options.interval;
+      const wait = failures ? Math.min(BACKOFF_LIMIT, baseInterval * 2 ** failures) * (0.75 + Math.random() * 0.5)
+        : quiet >= QUIET_AFTER ? baseInterval * QUIET_SLOWDOWN : baseInterval;
       if (polling && !stopped && document.visibilityState === "visible") timer = window.setTimeout(() => { scheduled = true; void tick(); }, wait);
     })();
     return running;

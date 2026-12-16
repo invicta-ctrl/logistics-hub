@@ -152,19 +152,19 @@ test("the rail: plates, one lit plate that travels to the new page, and groups t
   await expect(page.locator(".rail-lit")).toHaveCount(1);
   await expect.poll(() => page.evaluate(() => document.querySelector(".rail-lit")!.parentElement!.textContent!.trim())).toBe("Activity");
 
-  const fold = page.getByRole("button", { name: "Circulation" });
+  const fold = page.getByRole("button", { name: "Operations" });
   await expect(fold).toHaveAttribute("aria-expanded", "true");
   await fold.click();
   await expect(fold).toHaveAttribute("aria-expanded", "false");
   await expect(page.locator(".app-nav a[href='/staff/loans']")).toBeHidden();
   await page.reload();
-  await expect(page.getByRole("button", { name: "Circulation" })).toHaveAttribute("aria-expanded", "false");
+  await expect(page.getByRole("button", { name: "Operations" })).toHaveAttribute("aria-expanded", "false");
   // Opening a page in a folded group opens it again.
   await page.goto("/staff/admin");
   await page.getByRole("button", { name: "Manage" }).click();
   await page.goto("/staff/admin/catalog");
   await expect(page.getByRole("button", { name: "Manage" })).toHaveAttribute("aria-expanded", "true");
-  await page.getByRole("button", { name: "Circulation" }).click();
+  await page.getByRole("button", { name: "Operations" }).click();
   await expect(page.locator(".app-nav a[href='/staff/loans']")).toBeVisible();
 
   // V1.16.8: no gold edge or ring on the lit plate, on any rail.

@@ -72,7 +72,7 @@ test("Items: a form typed back to what it was closes at once; the Lend form asks
 test("the Return dialog asks while it holds a choice, and closes with its page when Back is taken", async ({ page }) => {
   await staffPages(page);
   await page.goto("/staff/stock");
-  await rail(page, "Items").click();
+  await rail(page, "Inventory").click();
   await page.getByRole("button", { name: "Sample tripod" }).first().click();
   const sheet = page.getByRole("dialog", { name: "Sample tripod" });
   await sheet.getByRole("tab", { name: "Loan" }).click();
@@ -100,7 +100,7 @@ test("the Return dialog asks while it holds a choice, and closes with its page w
 test("Forward asks as Back does, on a page form; Keep editing keeps the address and what was typed", async ({ page }) => {
   await staffPages(page);
   await page.goto("/staff/account");
-  await rail(page, "Items").click();
+  await rail(page, "Inventory").click();
   await expect(page.getByRole("heading", { name: "Items", level: 1 })).toBeVisible();
   await page.goBack();
   await expect(page.getByRole("heading", { name: "My account", level: 1 })).toBeVisible();
@@ -140,7 +140,7 @@ test("Administration's account sheet and My account ask only while edited; sign-
 
   await page.goto("/staff/account");
   await page.locator("#current").fill("half typed");
-  await rail(page, "Items").dispatchEvent("click");
+  await rail(page, "Inventory").dispatchEvent("click");
   await expect(question(page)).toBeVisible();
   await page.getByRole("button", { name: "Keep editing" }).click();
   await expect(page).toHaveURL(/\/staff\/account$/);
@@ -254,7 +254,7 @@ test("a live refresh of Self-Service review keeps a typed note, its focus and ca
   await expect(note).toBeFocused();
   expect(await note.evaluate((field: HTMLInputElement) => field.selectionStart)).toBe("Found it on shelf B".length - 2);
 
-  await rail(page, "Items").dispatchEvent("click");
+  await rail(page, "Inventory").dispatchEvent("click");
   await expect(question(page)).toBeVisible();
   await page.getByRole("button", { name: "Keep editing" }).click();
   await expect(page).toHaveURL(/\/staff\/self-service$/);
@@ -340,7 +340,7 @@ test("a saved profile is drawn again and a changed password clears: My account t
   await page.getByRole("button", { name: "Save profile" }).click();
   await expect.poll(() => displayName).toBe("Staff One Reyes");
   await expect(page.locator("#name")).toHaveValue("Staff One Reyes");
-  await rail(page, "Items").click();
+  await rail(page, "Inventory").click();
   await expect(page.getByRole("heading", { name: "Items", level: 1 })).toBeVisible();
   await expect(question(page)).toHaveCount(0);
 });
@@ -348,7 +348,7 @@ test("a saved profile is drawn again and a changed password clears: My account t
 test("Forward pressed again while asked is only put back: Discard moves one entry, not two", async ({ page }) => {
   await staffPages(page);
   await page.goto("/staff/account");
-  await rail(page, "Items").click();
+  await rail(page, "Inventory").click();
   await expect(page.getByRole("heading", { name: "Items", level: 1 })).toBeVisible();
   await rail(page, "Loans").click();
   await expect(page.getByRole("heading", { name: "Loans", level: 1 })).toBeVisible();
@@ -408,7 +408,7 @@ test("saving the profile while a new password is half typed keeps the password a
   // The profile is saved; the half-typed password is still an edit, and only it.
   await page.locator("#current").fill("");
   await page.locator("#next").fill("");
-  await rail(page, "Items").click();
+  await rail(page, "Inventory").click();
   await expect(page.getByRole("heading", { name: "Items", level: 1 })).toBeVisible();
   await expect(question(page)).toHaveCount(0);
 });

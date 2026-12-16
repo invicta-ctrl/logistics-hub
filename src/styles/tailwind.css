@@ -1,0 +1,37 @@
+@import "tailwindcss";
+
+@theme {
+  --color-brand: var(--brand);
+  --color-brand-hover: var(--brand-hover);
+  --color-brand-tint: var(--brand-tint);
+  --color-on-brand: var(--on-brand);
+  --color-surface: var(--surface);
+  --color-paper: var(--bg);
+  --color-subtle: var(--subtle);
+  --color-hover: var(--hover);
+  --color-ink: var(--text);
+  --color-muted: var(--text-2);
+  --color-faint: var(--text-3);
+  --color-border: var(--line);
+  --color-border-strong: var(--line-strong);
+  --color-ok: var(--ok);
+  --color-ok-tint: var(--ok-tint);
+  --color-warn: var(--warn);
+  --color-warn-tint: var(--warn-tint);
+  --color-bad: var(--bad);
+  --color-bad-tint: var(--bad-tint);
+  --color-gold: var(--gold);
+  --font-sans: var(--sans);
+  --font-serif: var(--serif);
+  --font-mono: var(--mono);
+}
+
+@media (pointer: coarse) {
+  #home-modular button,
+  #home-modular a[href],
+  #bulk-bar button,
+  dialog.sheet button {
+    min-height: var(--target);
+    min-width: var(--target);
+  }
+}

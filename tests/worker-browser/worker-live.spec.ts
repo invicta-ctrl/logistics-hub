@@ -451,7 +451,7 @@ test("phones get Home, Find and More in a bottom bar and every other section und
   await signIn(page);
   const sections = page.getByRole("navigation", { name: "Sections" });
   await expect(sections.getByRole("link", { name: /^Home/ })).toBeVisible();
-  await expect(sections.getByRole("link", { name: /^Items/ })).toBeVisible();
+  await expect(sections.getByRole("link", { name: /^Inventory/ })).toBeVisible();
   await expect(sections.getByRole("button", { name: "Scan" })).toBeVisible();
   await expect(sections.getByRole("link", { name: /^Loans/ })).toBeVisible();
   await expect(page.locator("header.app-bar").getByRole("button", { name: "Search" })).toBeVisible();
@@ -465,7 +465,7 @@ test("phones get Home, Find and More in a bottom bar and every other section und
   const menu = page.locator("#staff-menu");
   await expect(menu.getByRole("link", { name: "My account" })).toBeVisible();
   // Items' own pages are listed under it (V1.16.4 §4.2).
-  for (const name of ["All items", "Low & out of stock", "Loans", "Self-Service"]) await expect(menu.getByRole("link", { name: new RegExp(`^${name}`) })).toBeVisible();
+  for (const name of ["All items", "Low stock", "Loans", "Self-Service"]) await expect(menu.getByRole("link", { name: new RegExp(`^${name}`) })).toBeVisible();
   await expect(menu.getByRole("link", { name: "Administration" })).toHaveCount(0);
   await page.keyboard.press("Escape");
   await expect(menu).toBeHidden();
@@ -509,7 +509,7 @@ test("staff workspace fits a 320 px phone", async ({ page }) => {
 test("stock workspace: record a delivery, restock and receive, then read it in activity", async ({ page }) => {
   await signIn(page);
   // Stock is reached through Items' own pages (V1.16.4 §4.2), its default view the low and out-of-stock list (§4.3).
-  await page.getByRole("navigation", { name: "Sections" }).getByRole("link", { name: /^Low & out of stock/ }).click();
+  await page.getByRole("navigation", { name: "Sections" }).getByRole("link", { name: /^Low stock/ }).click();
   await expect(page.getByRole("heading", { name: "Stock", exact: true })).toBeVisible();
   await expect(page.locator("#stock-views").getByRole("button", { name: /^Low & out of stock/ })).toHaveAttribute("aria-pressed", "true");
 

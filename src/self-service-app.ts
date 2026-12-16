@@ -284,10 +284,10 @@ function homeTiles(): Html {
   const reviews = recentReviews();
   const activityBadge = counts.pending ? `${counts.pending} waiting` : reviews ? `${reviews} with staff` : "";
   const offered = new Set(snapshot ? grouped(snapshot.items).map((group) => group.id) : ["equipment", "supplies"]);
-  return html`${offered.has("equipment") ? tile("get", "Borrow", "Use it and bring it back", "swap", "", "equipment") : ""}
+  return html`${offered.has("equipment") ? tile("get", "Borrow", "Equipment to return", "swap", "", "equipment") : ""}
     ${offered.has("supplies") ? tile("get", "Take", "Supplies to keep", "basket", "", "supplies") : ""}
-    ${tile("return", "Return", loans ? `${loans} on loan` : "Bring something back", "giveBack", loans ? String(loans) : "")}
-    ${tile("activity", "My activity", "Loans and history", "history", activityBadge)}`;
+    ${tile("return", "Return", loans ? `${loans} on loan` : "Return borrowed item", "giveBack", loans ? String(loans) : "")}
+    ${tile("activity", "My activity", "Loans & history", "history", activityBadge)}`;
 }
 
 /** Frequently used on this phone first, then what is offered, a few from each group; the rest is one tap away. */

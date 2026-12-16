@@ -1,18 +1,20 @@
 ﻿# Current checkpoint — Logistics Hub
 Status: active
 
-Accepted specification: docs/specs/LH-PRINTING-OPERATIONS.md
-Idle reason: WIP checkpoint, not idle. Printing + Operations work is mid-implementation on `feat/printing-unified-operations`; committed as a work-in-progress checkpoint so it can continue on another device.
-Target root/repo, branch and baseline SHA: invicta-ctrl/logistics-hub; branch `feat/printing-unified-operations`; baseline main `4bc5b4da` (V2.0.4, PR #121 merged).
-Working tree / active writers / owned paths: Single writer; owns migrations/0034_printing_and_operations.sql, src/printing*.ts, src/operations*.ts, src/print-app.ts, src/print.css, src/operations.css, scripts/generate-printing-qr.py, public/qr/logistics-printing.*, tests/printing-operations*.
-PLAN.md / accepted scope and grilling evidence: Owner request 2026-12-15 (Printing System & Unified Operations Tracking); decisions (Resend API, name + Student ID, 10 MB ephemeral R2 retry staging, Hub staff vs Admin/Owner) recorded in the accepted spec.
-Local preview command, URL, owned process and verified state (or reason unavailable/inapplicable): Not started. Planned: npx wrangler d1 migrations apply DB --local --persist-to .wrangler/preview-printing, then npx wrangler dev --local --port 8788 with PRINT_EMAIL_MODE=mock.
-Current objective and exclusions: Finish verification of QR printing submission (/print) and Operations & transactions (/staff/operations). Excludes printer integration, Self-Service QR changes, push to main, merge and deploy.
-Visual baseline if applicable: `LH-V2-FINALIZATION` refinement exception; existing landing visual baselines preserved.
-Acceptance and verification: npm run lint, typecheck, build, npx vitest run tests/printing-operations.test.ts tests/module-boundaries.test.ts, npm run verify:privacy, node scripts/run-worker-browser-tests.mjs tests/worker-browser/printing-operations.spec.ts tests/worker-browser/worker-v115-wording.spec.ts, governance, docs and release-metadata checks.
-Results / evidence / unrun checks: PASS lint, typecheck, build; PASS 14/14 vitest (printing-operations + module-boundaries); PASS worker-v115-wording; PASS printing QR generation. FAIL (open): tests/worker-browser/printing-operations.spec.ts payment step, because the job sheet re-renders after saving fulfillment and the typed amount is lost (paid in full instead of partial); fix by waiting for the sheet to settle or not re-mounting it. Also pending: /print horizontal overflow at 320 px check. NOT RUN: full npm test, verify:privacy, playwright browser suite (shell/accessibility, Chromium now installed), release docs V2.1.0.
-Next exact action and stop condition: Fix the two open Worker E2E failures, re-run the verification list, add V2.1.0 release metadata and docs, commit, start the local preview, then report. Stop before push to main, merge or deploy.
-Release status: V2.0.4 on main; V2.1.0 candidate not yet recorded (QUALIFICATION_PENDING).
+Accepted specification: docs/specs/LH-V22-WORKSPACE-OVERHAUL.md
+Idle reason: Single-slice V2.2.0 implementation complete on `feat/v2.2-workspace-overhaul`; awaiting owner review before any merge, push, or production D1/R2 migration/deploy.
+Target root/repo, branch and baseline SHA: invicta-ctrl/logistics-hub; branch `feat/v2.2-workspace-overhaul`; baseline `843859a` (`V2.1.4`).
+Working tree / active writers / owned paths: Single writer (`invicta-ctrl/logistics-hub` workspace); owns `migrations/0038_workspace_homespace_team_and_avatars.sql`, `src/app/`, `src/components/ui/`, `src/features/`, `src/assist-*.ts`, `src/homespace*.ts`, `src/team-workspace*.ts`, `src/directory-*.ts`, `src/staff-directory*.ts`, `src/bulk*.ts`, `src/staff-core.css`, `src/styles/tailwind.css`, `tests/`, and release/governance docs. Private local roster stored git-ignored at `data/private/usc-2627-directory.json`.
+PLAN.md / accepted scope and grilling evidence: Owner Q1–Q6 decisions (Earl, 2026-12-17): refactor interactive staff UI to React 19 + React Router 8 + Tailwind CSS v4 + shadcn/ui + Lucide React; remove Figma; deliver in 1 vertical slice; Owner-only 2627 Directory sync with soft deactivation + ID scan deletion; standalone profile photos + My USC ID self-access; Ambient Assist consolidation; compact Batch Edit Dock + Personal Homespace + Shared DoL Team Workspace.
+Local preview command, URL, owned process and verified state (or reason unavailable/inapplicable): `npm run dev:live` at `http://127.0.0.1:8791` (isolated local D1/R2, daemon started for verification).
+Current objective and exclusions: Deliver verified V2.2.0 candidate on `feat/v2.2-workspace-overhaul`. Excludes push to `main`, merge, or production Cloudflare D1/R2 writes/deploys.
+Visual baseline if applicable: Figma removed per 2026-12-17 owner directive; public landing pixel baselines preserved (`tests/browser/governance-visual.spec.ts`, maxDiffPixels: 64) and live browser/a11y verified.
+Acceptance and verification: `npm run lint`, `npm run typecheck`, `npm run build`, `npm run test:license`, `npm run verify:privacy`, Vitest unit/Worker suites, Playwright browser + Worker E2E suites, `node scripts/check-governance.mjs`, `node scripts/check-docs.mjs --staged`, and `node scripts/check-release-metadata.mjs`.
+Results / evidence / unrun checks: PASS `lint`, `typecheck`, `build` (after final edit); PASS `test:license` (352 dependencies, 0 failures); PASS `verify:privacy` (1328 files scanned, 0 matches); PASS `worker-v115-phone.spec.ts` (5/5 after final edit); PASS 118/118 key Playwright browser suite (`governance-visual`, `home`, `catalogue`, `shell`, `staff-shell`, before final 17-line `staff-core.css` coarse-pointer append); PASS 74/75 Vitest suites non-parallel + 45/47 `production-release.test.ts` (1 skipped, 1 Windows-only `bash` `spawnSync` ENOENT at line 695).
+Next exact action and stop condition: Owner review of `feat/v2.2-workspace-overhaul` at `http://127.0.0.1:8791`; stop before push, merge, or production D1/R2 migration/deploy.
+Release status: V2.1.4 on baseline `843859a`; V2.2.0 candidate recorded on `feat/v2.2-workspace-overhaul` (QUALIFICATION_PENDING).
+
+- Reviewed unchanged: QUALITY.md — V2.2.0 preserves all release gates, privacy scans, and verification requirements.
 
 - Reviewed unchanged: README.md — licenses/assets.json sha256 update for public/theme-boot.js does not alter setup or test commands.
 

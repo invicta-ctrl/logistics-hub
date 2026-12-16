@@ -2,6 +2,17 @@
 
 A concise index of what changed in each product version/revision and accepted specification amendment. It complements, but does not replace, the authoritative accepted specifications, `docs/PRODUCT_VERSION_GOVERNANCE.md`, and detailed per-version release records. Entries here never independently prove a release was deployed.
 
+## V2.2.0 — Workspace, Homespace, Team, Directory & React/Tailwind Overhaul
+
+[Release record](docs/road-to-v2/releases/v2.2.0.md) · V2.2.0 candidate; pending hosted CI qualification.
+
+### What's new
+
+- Refactors staff interactive surfaces onto React 19, React Router 8, Tailwind CSS v4, shadcn/ui, and Lucide React, splitting staff CSS and adaptive polling for slow networks.
+- Adds a customizable D1-persisted Personal Homespace (/staff/home), a shared DoL Team Workspace (/staff/team), and a compact floating multi-field Batch Edit Dock.
+- Upgrades Ambient Assist recognition and cross-form record consolidation (/staff/assist) across catalog, self-service, loans, and printing with one-click staff confirmation.
+- Adds Owner-only USC 2627 Staff Directory sync with soft deactivation, standalone profile photos in private R2, and one-tap My USC ID self-access.
+
 ## V2.1.4 — Post-Submit Print Claim & Photo Documentation
 
 [Release record](docs/road-to-v2/releases/v2.1.4.md) · V2.1.4 candidate (`f45ed32`); pending hosted CI qualification.

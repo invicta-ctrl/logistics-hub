@@ -3,7 +3,7 @@ import { posix } from "node:path";
 import ts from "typescript";
 
 /** Every file under `dir` whose name ends in one of `extensions`, in subfolders too, as repository paths ("src/ui.ts"), sorted. */
-export function sourceFiles(dir = "src", extensions = [".ts"]): string[] {
+export function sourceFiles(dir = "src", extensions = [".ts", ".tsx"]): string[] {
   return readdirSync(dir, { recursive: true }).map((name) => posix.join(dir, String(name).replaceAll("\\", "/")))
     .filter((file) => extensions.some((extension) => file.endsWith(extension))).sort();
 }
@@ -37,12 +37,13 @@ export function importGraph(dir = "src"): Map<string, Imports> {
   const graph = new Map<string, Imports>();
   const resolve = (from: string, specifier: string): string | null => {
     if (!/^\.{1,2}\//.test(specifier) || /\.(css|json)$/.test(specifier)) return null;
-    const target = posix.normalize(posix.join(posix.dirname(from), specifier.replace(/\.js$/, ""))) + ".ts";
-    if (!known.has(target)) throw new Error(`${from} imports ${specifier}, which is not a source file`);
+    const base = posix.normalize(posix.join(posix.dirname(from), specifier.replace(/\.(?:js|ts|tsx)$/, "")));
+    const target = known.has(`${base}.ts`) ? `${base}.ts` : known.has(`${base}.tsx`) ? `${base}.tsx` : null;
+    if (!target) throw new Error(`${from} imports ${specifier}, which is not a source file`);
     return target;
   };
   for (const file of files) {
-    const source = ts.createSourceFile(file, readFileSync(file, "utf8"), ts.ScriptTarget.Latest, false, ts.ScriptKind.TS);
+    const source = ts.createSourceFile(file, readFileSync(file, "utf8"), ts.ScriptTarget.Latest, false, file.endsWith(".tsx") ? ts.ScriptKind.TSX : ts.ScriptKind.TS);
     const imports: Imports = { runtime: new Set(), types: new Set(), lazy: new Set() };
     const visit = (node: ts.Node): void => {
       if ((ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) && node.moduleSpecifier && ts.isStringLiteral(node.moduleSpecifier)) {

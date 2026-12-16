@@ -105,15 +105,15 @@ test.describe("Items as the parent (V1.16.4 §4.2)", () => {
 
   test("the rail marks the child shown, follows Stock's view changes in place, and marks Items as the section", async ({ page }) => {
     const sections = page.getByRole("navigation", { name: "Sections" });
-    const items = sections.getByRole("link", { name: "Items", exact: true });
+    const items = sections.getByRole("link", { name: "Inventory", exact: true });
     const child = (name: string) => sections.getByRole("list", { name: "Items" }).getByRole("link", { name: new RegExp(`^${name}`) });
     await page.goto("/staff/stock");
     await expect(page.getByRole("heading", { name: "Stock", level: 1 })).toBeVisible();
-    await expect(sections.getByRole("list", { name: "Items" }).getByRole("link")).toHaveText(["All items", /^Low & out of stock/, "Stock & movements", "Pantry", "Locations", "Kits"]);
+    await expect(sections.getByRole("list", { name: "Items" }).getByRole("link")).toHaveText(["All items", /^Low stock/, "Movements", "Pantry", "Locations", "Kits"]);
     await expect(items).toHaveAttribute("aria-current", "true");
-    await expect(child("Low & out of stock")).toHaveAttribute("aria-current", "page");
+    await expect(child("Low stock")).toHaveAttribute("aria-current", "page");
     const views = page.locator("#stock-views");
-    for (const [view, name] of [["Pantry", "Pantry"], ["Movements", "Stock & movements"], ["Restock", "Stock & movements"], ["Low & out of stock", "Low & out of stock"]] as const) {
+    for (const [view, name] of [["Pantry", "Pantry"], ["Movements", "Movements"], ["Restock", "Movements"], ["Low & out of stock", "Low stock"]] as const) {
       await views.getByRole("button", { name: new RegExp(`^${view}`) }).click();
       await expect(child(name), view).toHaveAttribute("aria-current", "page");
       await expect(sections.locator("[data-child][aria-current]"), view).toHaveCount(1);

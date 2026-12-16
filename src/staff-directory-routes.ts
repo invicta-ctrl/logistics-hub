@@ -1,9 +1,9 @@
 import type { Account } from "./accounts";
 import { json } from "./http";
 import { InputError } from "./inventory";
-import { MAX_SCAN_BODY, createLinkedAccount, idDerived, missingDerived, putDerived, createPerson, directory, findPeople, idScan, importPair, linkAccount, linkableAccounts, personAccess, personActivity, personDetail, personLoans, personUsage, putIdCard, removeIdCard, unlinkAccount, updatePerson } from "./staff-directory";
+import { MAX_SCAN_BODY, applyDirectorySync, avatarPicture, createLinkedAccount, idDerived, missingDerived, previewDirectorySync, putAvatar, putDerived, createPerson, directory, findPeople, idScan, importPair, linkAccount, linkableAccounts, personAccess, personActivity, personDetail, personLoans, personUsage, putIdCard, removeAvatar, removeIdCard, unlinkAccount, updatePerson } from "./staff-directory";
 
-const PERSON_PATH = /^\/api\/staff\/admin\/directory\/(PER-[0-9a-f-]{36})(\/account|\/account\/new|\/access|\/usage|\/loans|\/activity|\/id|\/id\/front|\/id\/back|\/id\/thumb|\/id\/face|\/id\/derived)?$/;
+const PERSON_PATH = /^\/api\/staff\/admin\/directory\/(PER-[0-9a-f-]{36})(\/account|\/account\/new|\/access|\/usage|\/loans|\/activity|\/id|\/id\/front|\/id\/back|\/id\/thumb|\/id\/face|\/id\/derived|\/avatar)?$/;
 
 /** What the Staff Directory uses: the database and its own bucket of official ID scans. */
 type DirectoryEnv = { DB: D1Database; STAFF_IDS: R2Bucket };
@@ -26,12 +26,25 @@ export async function staffDirectory(request: Request, env: DirectoryEnv, accoun
     if (!form) throw new InputError(400, "Invalid upload.");
     return form;
   };
+  const avatarUpload = async () => {
+    const rawLength = request.headers.get("content-length");
+    if (rawLength !== null) {
+      const size = Number(rawLength);
+      if (!Number.isFinite(size) || size <= 0) throw new InputError(411, "Missing content length.");
+      if (size > MAX_SCAN_BODY) throw new InputError(413, "That photo is too large.");
+    }
+    const form = await request.formData().catch(() => null);
+    if (!form) throw new InputError(400, "Invalid upload.");
+    return form;
+  };
   if (path === "/api/staff/admin/directory" && method === "GET") return json(await directory(env.DB));
   if (path === "/api/staff/admin/directory/search" && method === "GET") return json(await findPeople(env.DB, url.searchParams.get("q") ?? ""), 200, { "cache-control": "private, no-store" });
   if (path === "/api/staff/admin/directory" && method === "POST") return json(await createPerson(env.DB, account, await body()), 201);
   if (path === "/api/staff/admin/directory/accounts" && method === "GET") return json(await linkableAccounts(env.DB, account));
   if (path === "/api/staff/admin/directory/derived" && method === "GET") return json(await missingDerived(env.DB, env.STAFF_IDS, account));
   if (path === "/api/staff/admin/directory/import" && method === "POST") return json(await importPair(env.DB, env.STAFF_IDS, account, await scans()));
+  if (path === "/api/staff/admin/directory/sync/preview" && method === "POST") return json(await previewDirectorySync(env.DB, account, await body()), 200, { "cache-control": "private, no-store" });
+  if (path === "/api/staff/admin/directory/sync/apply" && method === "POST") return json(await applyDirectorySync(env.DB, env.STAFF_IDS, account, await body()), 200, { "cache-control": "private, no-store" });
   const match = PERSON_PATH.exec(path);
   const [, id, part] = match ?? [];
   if (match && !part && method === "GET") return json(await personDetail(env.DB, id!));
@@ -48,6 +61,9 @@ export async function staffDirectory(request: Request, env: DirectoryEnv, accoun
   if ((part === "/id/front" || part === "/id/back") && method === "GET") return idScan(env.DB, env.STAFF_IDS, account, id!, part.slice(4), url.searchParams.get("derive") === "1");
   if ((part === "/id/thumb" || part === "/id/face") && method === "GET") return idDerived(env.DB, env.STAFF_IDS, account, id!, part.slice(4));
   if (part === "/id/derived" && method === "PUT") return json(await putDerived(env.DB, env.STAFF_IDS, account, id!, await scans()));
-  const known = match || ["/api/staff/admin/directory", "/api/staff/admin/directory/search", "/api/staff/admin/directory/accounts", "/api/staff/admin/directory/derived", "/api/staff/admin/directory/import"].includes(path);
+  if (part === "/avatar" && method === "GET") return avatarPicture(env.DB, env.STAFF_IDS, account, id!);
+  if (part === "/avatar" && method === "PUT") return json(await putAvatar(env.DB, env.STAFF_IDS, account, id!, await avatarUpload()));
+  if (part === "/avatar" && method === "DELETE") return json(await removeAvatar(env.DB, env.STAFF_IDS, account, id!));
+  const known = match || ["/api/staff/admin/directory", "/api/staff/admin/directory/search", "/api/staff/admin/directory/accounts", "/api/staff/admin/directory/derived", "/api/staff/admin/directory/import", "/api/staff/admin/directory/sync/preview", "/api/staff/admin/directory/sync/apply"].includes(path);
   return json({ error: known ? "Method not allowed." : "Not found." }, known ? 405 : 404);
 }

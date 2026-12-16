@@ -61,7 +61,7 @@ describe("the staff shell (V1.16 MA2)", () => {
 });
 
 /** The modules every environment may load: rules and data with no DOM, D1, R2, bindings or secrets (spec, M0 baseline). */
-const SHARED = ["ai-review-types", "catalog-draft", "catalog-policy", "catalogue-suggest", "directory-policy", "duplicates", "item-icons", "item-knowledge", "kit-policy", "location-tree", "printing-policy", "relation-policy", "search"].map((name) => `src/${name}.ts`);
+const SHARED = ["ai-review-types", "catalog-draft", "catalog-policy", "catalogue-suggest", "directory-policy", "duplicates", "homespace-policy", "item-icons", "item-knowledge", "kit-policy", "location-tree", "printing-policy", "relation-policy", "search"].map((name) => `src/${name}.ts`);
 /** Everything `entry` can load, at once or on demand. */
 const everything = (entry: string) => {
   const seen = new Set<string>();

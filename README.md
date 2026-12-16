@@ -5,7 +5,7 @@ Operations system for the HAU-USC Department of Logistics.
 - **Public:** a landing page, a live **Lending Hub** that lists only staff-reviewed Loanable items with current availability, and Staff login. Logistics Request is shown as not yet available.
 - **Self-Service (`/self-service`):** one permanent QR code opens an installable app on people's own phones to Take, Borrow and Return self-service items and see My activity, and it keeps working offline (records sync later and reconcile across phones). Engineering: `docs/OFFLINE_SELF_SERVICE.md`; install guide for students and staff: `docs/PWA_INSTALL_GUIDE.md`.
 - **Staff:** an Inventory + Catalog workspace with a live table, views (Needs review, Ready to list, Low stock, Inactive…), search across names, other names, IDs, categories and locations, and an item sheet for stock movements, catalog and lending settings, migrated-record review, and a readable change history.
-- **Stack:** semantic HTML, CSS, TypeScript modules, Vite, one Cloudflare Worker, D1 and R2. Existing implementation is pre-modernization; target React/React Router/Tailwind direction is in ENGINEERING-BASELINE.md and PLAN.md.
+- **Stack:** TypeScript, React 19, React Router 8, Tailwind CSS v4, shadcn/ui, Lucide React, Vite, one Cloudflare Worker, D1 and R2.
 
 Read `AGENTS.md`, `governance.json`, `docs/CURRENT.md`, and `SKILLS.md` before changing anything. See TECHNICAL-OVERVIEW.md, DESIGN.md, ARCHITECTURE.md and QUALITY.md. The [documentation authority map](docs/DOCUMENTATION_STATUS.md) distinguishes current instructions from historical evidence. `docs/PRODUCT_REFERENCE.md` describes the product.
 
@@ -19,7 +19,7 @@ Read `AGENTS.md`, `governance.json`, `docs/CURRENT.md`, and `SKILLS.md` before c
 - Opening Self-Service or the staff Catalog prepares its offline shell. A fresh visit to the homepage or Lending Hub skips this background download.
 - Phones never write quantities: each self-service action is an immutable event with its own id, applied once through the same ledger and lending statements staff use. The service worker precaches each build's app shell and never caches `/api/*`.
 
-Source: `src/worker.ts` (routing and auth), `src/inventory.ts` (data), `src/catalog-policy.ts` (listing and self-service rules), `src/self-service.ts` (self-service sync), `src/public.ts`, `src/staff-shell.ts` (staff sign-in and shell), `src/staff.ts` (Items), `src/self-service-app.ts`, `src/offline-*.ts`, `src/sw.ts` and `src/ui.ts` (browser).
+Source: `src/worker.ts` (routing and auth), `src/inventory.ts` (data), `src/catalog-policy.ts` (listing and self-service rules), `src/self-service.ts` (self-service sync), `src/public.ts`, `src/staff-shell.ts` (staff sign-in and shell), `src/staff.ts` (Items), `src/app/react-staff.tsx`, `src/components/ui/*`, `src/features/*` (Homespace, Team, Assist, Batch Dock, Directory Sync), `src/self-service-app.ts`, `src/offline-*.ts`, `src/sw.ts` and `src/ui.ts` (browser).
 
 ## Local development
 

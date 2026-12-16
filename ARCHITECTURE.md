@@ -31,3 +31,9 @@ The public catalog reads the existing posted movement ledger by index for each e
 ## Location media crop & detail parity (`LH-V2-FINALIZATION` Slice 1)
 
 `src/location-media.ts` and `src/item-media.ts` store an optional `960px` `detail` variant and `customMetadata.cropRect` in R2 for location pictures, support non-destructive `crop=1` re-cropping against the preserved `display` object, and serve `GET /api/staff/location-media/:id/detail` and `/api/public/location-media/:id/detail` with `ETag`/`304` and `thumb` fallback for legacy location photos.
+
+## V2.2.0 Workspace, Homespace, Team & React/Tailwind Overhaul (`LH-V22-WORKSPACE-OVERHAUL`)
+
+- `migrations/0038_workspace_homespace_team_and_avatars.sql` adds `staff_directory.avatar_media_id`, `staff_homespace_prefs`, `team_tasks`, and `team_events`.
+- Staff interactive workspaces (`/staff/assist`, `/staff/team`, Homespace modular widgets, Batch Edit Dock, Directory Sync sheet) run on React 19, React Router 8 (`MemoryRouter`), Tailwind CSS v4, shadcn/ui primitives (`src/components/ui/*`), and Lucide React, while keeping public and offline PWA shells lightweight (`src/staff-core.css` split out from `src/styles.css`).
+- `STAFF_IDS` R2 stores standalone portraits under `avatars/<mediaId>` with `private, no-store` and `cross-origin-resource-policy: same-origin`; `/api/staff/me/id` serves only the signed-in user's active linked USC ID.

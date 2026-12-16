@@ -126,7 +126,7 @@ test.describe("Home", () => {
     await expect(page.locator(".home-row").first()).toBeVisible();
     await expect(sections(page).getByRole("link", { name: /^Home/ })).toHaveAttribute("aria-current", "page");
     // 6 out and 5 low to act on: the same NOW and SOON stock reasons as the bell's Stock source.
-    await expect(sections(page).getByRole("link", { name: /^Low & out of stock/ })).toContainText("11 need attention");
+    await expect(sections(page).getByRole("link", { name: /^Low stock/ })).toContainText("11 need attention");
     await page.locator(".app-bell").click();
     await expect(page).toHaveURL(/\/staff\/attention$/);
     await expect(page.getByRole("heading", { level: 1, name: "Attention" })).toBeVisible();

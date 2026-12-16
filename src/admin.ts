@@ -276,6 +276,16 @@ export async function myAccount(): Promise<void> {
         <div class="form-alert" id="password-alert" role="alert" hidden></div>
         <div class="form-actions"><button class="button button--primary" type="submit">Change password</button></div>
       </form>
+      ${session.directory ? html`
+      <section class="panel" aria-labelledby="my-usc-id-title">
+        <h2 class="panel__title" id="my-usc-id-title">My USC ID</h2>
+        <p class="field__hint">${session.directory.name}${session.directory.position ? ` · ${session.directory.position}` : ""} · ${DEPARTMENTS[session.directory.department as DepartmentCode] ?? session.directory.department}</p>
+        ${session.directoryMeta?.studentId ? html`<p class="mono">${session.directoryMeta.studentId}</p>` : ""}
+        <div class="form-actions form-actions--start">
+          <button class="button button--secondary" type="button" id="view-my-id">${icon("idCard")}View USC ID</button>
+          ${session.directoryMeta?.studentId ? html`<button class="button button--ghost" type="button" data-copy="${session.directoryMeta.studentId}">Copy Student ID</button>` : ""}
+        </div>
+      </section>` : ""}
       ${session.mustChangePassword ? "" : html`
       <form class="panel form" id="profile-form" novalidate>
         <h2 class="panel__title">Profile</h2>
@@ -305,6 +315,9 @@ export async function myAccount(): Promise<void> {
     </div>`);
   // The page area stays from page to page (V1.16.5), so this listener leaves with the page.
   onLeave(bindCopy(document.querySelector("#main-content")!));
+  document.querySelector("#view-my-id")?.addEventListener("click", () => {
+    void import("./staff-ids").then((module) => module.openMyCard()).catch(() => toast("Could not open your USC ID.", "error"));
+  });
 
   const passwordForm = document.querySelector<HTMLFormElement>("#password-form")!;
   const profileForm = document.querySelector<HTMLFormElement>("#profile-form");
