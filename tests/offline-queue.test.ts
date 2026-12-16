@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { type LocalEvent, type Snapshot, applyDecisions, applyResults, backoff, estimate, forgettable, nextBatch, openLoans, RETENTION_MS, retryAll, toWire } from "../src/offline-queue";
+import { type LocalEvent, type Snapshot, applyDecisions, applyResults, backoff, estimate, exportQuarantinedJson, forgettable, isPoisoned, nextBatch, openLoans, RETENTION_MS, retryAll, toWire } from "../src/offline-queue";
 
 const NOW = Date.parse("2026-09-30T02:00:00Z");
 let seq = 0;
@@ -104,4 +104,17 @@ describe("the phone's queue", () => {
     const batch = nextBatch([backoffBorrow, linkedReturn, dueFresh], NOW, false);
     expect(batch.map((e) => e.id)).toEqual([dueFresh.id]);
   });
+});
+
+it("identifies poisoned records and exports only quarantined wire payloads", () => {
+  const poisoned = local("TAKE", { seq: 1, attempts: 5, message: "Server 500" });
+  const healthy = local("TAKE", { seq: 2, attempts: 1 });
+  const synced = local("TAKE", { seq: 3, state: "synced", attempts: 6 });
+  expect(isPoisoned(poisoned)).toBe(true);
+  expect(isPoisoned(healthy)).toBe(false);
+  expect(isPoisoned(synced)).toBe(false);
+  const exported = JSON.parse(exportQuarantinedJson([poisoned, healthy, synced])) as Array<{ id: string; attempts: number; wire: Record<string, unknown> }>;
+  expect(exported).toHaveLength(1);
+  expect(exported[0]).toMatchObject({ id: poisoned.id, attempts: 5 });
+  expect(Object.keys(exported[0]!.wire).sort()).toEqual(["catalogRevision", "id", "itemId", "occurredAt", "person", "quantity", "seq", "type", "v"]);
 });

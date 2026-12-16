@@ -2,23 +2,14 @@
 
 A concise index of what changed in each product version/revision and accepted specification amendment. It complements, but does not replace, the authoritative accepted specifications, `docs/PRODUCT_VERSION_GOVERNANCE.md`, and detailed per-version release records. Entries here never independently prove a release was deployed.
 
-## V2.0.7 — Multi-File Printing & Directory Linking
+## V2.1 — RTV3-01 Foundation and Operability
 
-[Release record](docs/road-to-v2/releases/v2.0.7.md) · V2.0.7 candidate (`2d4725a`); pending hosted CI qualification.
-
-### What's new
-
-- Supports multi-file printing uploads (up to 10 files, 10 MB combined) with automatic file counts and combined attachments.
-- Links printing submissions server-side with staff and student directory records and shows total files in operations.
-
-## V2.0.6 — Admin Route AI Boundary & Release Alignment
-
-[Release record](docs/road-to-v2/releases/v2.0.6.md) · V2.0.6 candidate (`f6f0223`); pending hosted CI qualification.
+[Release record](docs/road-to-v2/releases/v2.1.md) · V2.1 candidate (`90abac9`); pending hosted CI qualification.
 
 ### What's new
 
-- Passes assist callbacks via AdminRouteDeps so only src/worker.ts references env.AI.
-- Preserves all V2.0.5 printing cash-only, UI/UX, and security hardening fixes.
+- Completes V2.1 foundation work (F1-F8): offline poison-record quarantine, request IDs, and AI-disabled fallback.
+- Adds agent issue-tracker, triage-label, and domain guide docs for repository workflows.
 
 ## V2.0.5 — Printing, Operations & Foundation Hardening
 

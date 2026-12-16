@@ -33,3 +33,8 @@ The template's preferred React/TypeScript/Vite/React Router/Tailwind and design-
 
 ## Project-specific release and version authority
 Read docs/PRODUCT_VERSION_GOVERNANCE.md, docs/DATA_ARCHITECTURE.md, docs/PERFORMANCE_RELIABILITY_DOCTRINE.md and docs/DEPLOYMENT.md when applicable. Preserve exact product release records and the accepted Cloud Operations lane. No product version bump for governance-only changes. The Road-to-V3 coordinator card governs only product milestone dispatch after reconciling it against current governance and the owner's post-V2 roadmap; no automatic launch of Codex. Require explicit authorization for push/merge/deploy and migrations, exact-head security review, cold-start proof, and independent review for material governance/release changes. Do not convert existing unfinished PRs into accepted work without reconciliation.
+
+## Agent skills
+- Issue tracker: [docs/agents/issue-tracker.md](docs/agents/issue-tracker.md) (`invicta-ctrl/logistics-hub`, PRs as request surface off)
+- Triage labels: [docs/agents/triage-labels.md](docs/agents/triage-labels.md) (`needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`)
+- Domain: [docs/agents/domain.md](docs/agents/domain.md) (single-context)
