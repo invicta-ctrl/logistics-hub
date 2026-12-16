@@ -136,7 +136,7 @@ export function printingPage(): void {
         <div class="print-summary__item"><dt>Pages</dt><dd>${pages !== null ? pages : "—"}</dd></div>
         <div class="print-summary__item"><dt>Estimated total</dt><dd>${totalText}</dd></div>
         <div class="print-summary__item"><dt>Payment</dt><dd>Cash only at the Logistics Hub office</dd></div>
-        <div class="print-summary__item"><dt>Files</dt><dd>${selectedFiles.length ? `${selectedFiles.length} ${selectedFiles.length === 1 ? "file" : "files"} (${formatFileSize(selectedFiles.reduce((s, f) => s + f.size, 0))})` : "None selected yet"}</dd></div>
+        <div class="print-summary__item"><dt>Files</dt><dd>${selectedFiles.length ? (selectedFiles.length === 1 ? `1 file · ${selectedFiles[0]!.name} (${formatFileSize(selectedFiles[0]!.size)})` : `${selectedFiles.length} files · ${selectedFiles[0]!.name} (+${selectedFiles.length - 1} more, ${formatFileSize(selectedFiles.reduce((s, f) => s + f.size, 0))})`) : "None selected yet"}</dd></div>
       </dl>
     </section>`;
   }
