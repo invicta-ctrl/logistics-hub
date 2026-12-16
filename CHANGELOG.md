@@ -2,6 +2,16 @@
 
 A concise index of what changed in each product version/revision and accepted specification amendment. It complements, but does not replace, the authoritative accepted specifications, `docs/PRODUCT_VERSION_GOVERNANCE.md`, and detailed per-version release records. Entries here never independently prove a release was deployed.
 
+## V2.1.4 — Post-Submit Print Claim & Photo Documentation
+
+[Release record](docs/road-to-v2/releases/v2.1.4.md) · V2.1.4 candidate (`f45ed32`); pending hosted CI qualification.
+
+### What's new
+
+- Adds a post-submit claim and documentation window on /print for claiming with a photo or recording a cancelled print with a reason.
+- Stores claim photos privately in R2, streams them through an authenticated staff route, and shows claim badges and photos in operations.
+- Filters /print paper options to printable sheet/cardstock items with Bond Paper first and clean item names.
+
 ## V2.1.2 — USC Printing Purpose, Normalized IDs, Paper Tracking & Auto Page Count
 
 [Release record](docs/road-to-v2/releases/v2.1.2.md) · V2.1.2 candidate (`0f1e199`); pending hosted CI qualification (landing visual baselines updated).

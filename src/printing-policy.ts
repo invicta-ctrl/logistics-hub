@@ -94,6 +94,14 @@ export function isPrintUsageType(value: unknown): value is PrintUsageType {
   return typeof value === "string" && (PRINT_USAGE_TYPES as readonly string[]).includes(value);
 }
 
+const PRINTABLE_PAPER_ALLOW = /\b(?:bond|copy|printer|photo|sticker|vellum|parchment|special(?:ty)?|board|glossy|matte|cardstock)\s+paper\b|\bcardstock\b/i;
+const PRINTABLE_PAPER_DENY = /\b(?:clip|clips|plate|plates|bowl|cup|bag|towel|crepe|construction|art|felt|foam|manila|news\s*print|oslo|tissue|toilet|sand|wax|wrapping|origami|japanese)\b/i;
+
+/** Returns true only for printable sheet/cardstock paper items, excluding clips, plates, crepe/art/manila/oslo paper, etc. */
+export function isPrintablePaperItem(name: string): boolean {
+  return PRINTABLE_PAPER_ALLOW.test(name) && !PRINTABLE_PAPER_DENY.test(name);
+}
+
 /** Normalizes a person's full name: trims, collapses whitespace, and applies Title Case to all-caps or all-lowercase inputs while preserving intentional mixed case and initials. */
 export function normalizePrintName(raw: string): string {
   const collapsed = raw.trim().replace(/\s+/g, " ");

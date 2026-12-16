@@ -79,6 +79,13 @@ export function printingPage(): void {
   let pagesRaw = "1";
   let selectedEntries: Array<{ file: File; detectedPages: number | null; scanning: boolean }> = [];
   let autoDetectedNote = "";
+  let claimChoice: "CLAIMED" | "NOT_CLAIMED" = "CLAIMED";
+  let claimPhoto: File | null = null;
+  let claimPhotoPreviewUrl: string | null = null;
+  let claimNote = "";
+  let claimBusy = false;
+  let claimError = "";
+  let claimDone: { status: "CLAIMED" | "NOT_CLAIMED"; note: string | null } | null = null;
   function selectedFiles(): File[] {
     return selectedEntries.map((e) => e.file);
   }
@@ -212,6 +219,16 @@ export function printingPage(): void {
     pagesRaw = "1";
     selectedEntries = [];
     autoDetectedNote = "";
+    claimChoice = "CLAIMED";
+    claimPhoto = null;
+    if (claimPhotoPreviewUrl) {
+      URL.revokeObjectURL(claimPhotoPreviewUrl);
+      claimPhotoPreviewUrl = null;
+    }
+    claimNote = "";
+    claimBusy = false;
+    claimError = "";
+    claimDone = null;
     clearDraftKey();
     idempotencyKey = newSubmissionKey();
     saveDraftKey(idempotencyKey);
@@ -392,6 +409,51 @@ export function printingPage(): void {
     render();
   }
 
+  async function handleClaimSubmit(reference: string): Promise<void> {
+    if (claimBusy) return;
+    claimError = "";
+    if (claimChoice === "CLAIMED" && !claimPhoto) {
+      claimError = "Take or attach a photo of your claimed print.";
+      render();
+      return;
+    }
+    if (claimChoice === "NOT_CLAIMED" && !claimNote.trim()) {
+      claimError = "Enter a reason why the print was not claimed.";
+      render();
+      return;
+    }
+
+    claimBusy = true;
+    render();
+
+    const form = new FormData();
+    form.set("reference", reference);
+    form.set("idempotencyKey", idempotencyKey);
+    form.set("claimStatus", claimChoice);
+    if (claimPhoto) form.set("photo", claimPhoto);
+    if (claimNote.trim()) form.set("note", claimNote.trim());
+
+    try {
+      const res = await fetch("/api/public/printing/claim", {
+        method: "POST",
+        headers: { Origin: window.location.origin },
+        body: form
+      });
+      const payload = await res.json().catch(() => null) as { ok?: boolean; error?: string } | null;
+      if (left) return;
+      if (res.ok && payload?.ok) {
+        claimDone = { status: claimChoice, note: claimNote.trim() || null };
+      } else {
+        claimError = payload?.error || "Could not record claim status right now. Please try again.";
+      }
+    } catch {
+      if (left) return;
+      claimError = "Network error while saving claim status. Check your connection and try again.";
+    }
+    claimBusy = false;
+    render();
+  }
+
   function renderStatus(): Html {
     if (state.kind === "sent") {
       const r = state.receipt;
@@ -413,8 +475,58 @@ export function printingPage(): void {
           <div class="print-summary__item"><dt>Payment</dt><dd>${r.usageType === "USC" ? "Recorded only — no payment required" : "Cash only"}</dd></div>
           <div class="print-summary__item"><dt>Attached file</dt><dd>${r.fileName}</dd></div>
         </dl>
-        <div class="print-actions">
-          <button type="button" class="button button--primary" id="print-another">Submit another file</button>
+
+        <div class="print-claim">
+          ${claimDone ? html`
+            <h3 class="print-claim__title">${claimDone.status === "CLAIMED" ? "Claim recorded" : "Marked as not claimed"}</h3>
+            <p class="muted">${claimDone.status === "CLAIMED" ? "Your claimed print photo has been saved for staff records." : `Reason recorded: ${claimDone.note ?? ""}`}</p>
+            <div class="print-actions">
+              <button type="button" class="button button--primary" id="print-another">Submit another file</button>
+            </div>
+          ` : html`
+            <h3 class="print-claim__title">Claim &amp; documentation</h3>
+            <div class="print-purpose" role="group" aria-label="Claim status">
+              <button type="button" class="print-purpose__btn" data-claim-choice="CLAIMED" aria-pressed="${String(claimChoice === "CLAIMED")}">
+                <span class="print-purpose__title">I claimed my print</span>
+                <span class="print-purpose__sub">Take a quick photo of your printed copy</span>
+              </button>
+              <button type="button" class="print-purpose__btn" data-claim-choice="NOT_CLAIMED" aria-pressed="${String(claimChoice === "NOT_CLAIMED")}">
+                <span class="print-purpose__title">Did not claim / cancelled</span>
+                <span class="print-purpose__sub">Record why this print was not claimed</span>
+              </button>
+            </div>
+
+            ${claimChoice === "CLAIMED" ? html`
+              <div class="field">
+                <label for="print-claim-photo">Photo of claimed print</label>
+                <input id="print-claim-photo" type="file" accept="image/*" capture="environment" required />
+              </div>
+              ${claimPhotoPreviewUrl ? html`<img class="print-claim__preview" src="${claimPhotoPreviewUrl}" alt="Preview of claimed print photo" />` : ""}
+              <div class="field">
+                <label for="print-claim-note">Note (optional)</label>
+                <input id="print-claim-note" type="text" maxlength="300" value="${claimNote}" placeholder="Optional note" />
+              </div>
+            ` : html`
+              <div class="field">
+                <label for="print-claim-note">Reason not claimed</label>
+                <input id="print-claim-note" type="text" maxlength="300" required value="${claimNote}" placeholder="e.g. Cancelled, printer jam, did not print" />
+              </div>
+              <div class="field">
+                <label for="print-claim-photo">Photo (optional)</label>
+                <input id="print-claim-photo" type="file" accept="image/*" capture="environment" />
+              </div>
+              ${claimPhotoPreviewUrl ? html`<img class="print-claim__preview" src="${claimPhotoPreviewUrl}" alt="Preview of documentation photo" />` : ""}
+            `}
+
+            ${claimError ? html`<p class="print-error">${claimError}</p>` : ""}
+
+            <div class="print-actions">
+              <button type="button" class="button button--primary" id="print-claim-submit" data-ref="${r.reference}" ${claimBusy ? "disabled" : ""}>
+                ${claimBusy ? "Saving…" : claimChoice === "CLAIMED" ? "Confirm print claimed" : "Record as not claimed"}
+              </button>
+              <button type="button" class="button button--secondary" id="print-another">Submit another file</button>
+            </div>
+          `}
         </div>
       </section>`;
     }
@@ -543,7 +655,7 @@ export function printingPage(): void {
                 <div class="field">
                   <label for="print-paper">Paper / size</label>
                   <select id="print-paper" name="paperItemId" required>
-                    ${papers.map((p) => html`<option value="${p.id}" ${paperItemId === p.id ? "selected" : ""}>${p.name} (${p.unit})</option>`)}
+                    ${papers.map((p) => html`<option value="${p.id}" ${paperItemId === p.id ? "selected" : ""}>${p.name}</option>`)}
                     <option value="MANUAL" ${paperItemId === "MANUAL" || papers.length === 0 ? "selected" : ""}>Other / not in inventory (enter manually)</option>
                   </select>
                 </div>
@@ -632,6 +744,37 @@ export function printingPage(): void {
     `);
 
     document.querySelector<HTMLButtonElement>("#print-another")?.addEventListener("click", resetForAnother);
+    document.querySelectorAll<HTMLButtonElement>("[data-claim-choice]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const next = btn.dataset.claimChoice as "CLAIMED" | "NOT_CLAIMED";
+        if (next !== claimChoice) {
+          claimChoice = next;
+          claimError = "";
+          render();
+        }
+      });
+    });
+    document.querySelector<HTMLInputElement>("#print-claim-photo")?.addEventListener("change", (event) => {
+      const f = (event.currentTarget as HTMLInputElement).files?.[0] ?? null;
+      claimPhoto = f;
+      if (claimPhotoPreviewUrl) {
+        URL.revokeObjectURL(claimPhotoPreviewUrl);
+        claimPhotoPreviewUrl = null;
+      }
+      if (f) {
+        claimPhotoPreviewUrl = URL.createObjectURL(f);
+      }
+      claimError = "";
+      render();
+    });
+    document.querySelector<HTMLInputElement>("#print-claim-note")?.addEventListener("input", (event) => {
+      claimNote = (event.currentTarget as HTMLInputElement).value;
+      claimError = "";
+    });
+    document.querySelector<HTMLButtonElement>("#print-claim-submit")?.addEventListener("click", (event) => {
+      const ref = (event.currentTarget as HTMLButtonElement).dataset.ref ?? "";
+      if (ref) void handleClaimSubmit(ref);
+    });
     document.querySelector<HTMLButtonElement>("#print-retry")?.addEventListener("click", (event) => {
       const ref = (event.currentTarget as HTMLButtonElement).dataset.ref ?? "";
       if (ref) void handleRetry(ref);

@@ -1,10 +1,10 @@
 {
-  "version": "V2.1.2",
-  "sourceCommit": "0f1e199fc341d2c44b51c0bf1f79dc923079ed00",
-  "record": "docs/road-to-v2/releases/v2.1.2.md",
+  "version": "V2.1.4",
+  "sourceCommit": "f45ed32d2a323a70c0dba52f22759251858071f3",
+  "record": "docs/road-to-v2/releases/v2.1.4.md",
   "changes": [
-    "Adds Personal vs. USC printing purpose with event/specifics tracking, no-charge status, and sequential PR-0001 references.",
-    "Normalizes printing names and Student IDs, adopts canonical directory names, and adds inventory-backed paper selection.",
-    "Appends multi-file uploads with removable rows, automatic page-count scanning, and an Office printing card on the home page."
+    "Adds a post-submit claim and documentation window on /print for claiming with a photo or recording a cancelled print with a reason.",
+    "Stores claim photos privately in R2, streams them through an authenticated staff route, and shows claim badges and photos in operations.",
+    "Filters /print paper options to printable sheet/cardstock items with Bond Paper first and clean item names."
   ]
 }

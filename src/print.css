@@ -300,6 +300,28 @@
   color: var(--muted);
 }
 
+.print-claim {
+  margin-top: 1.25rem;
+  padding-top: 1.25rem;
+  border-top: 1px solid var(--line);
+  display: grid;
+  gap: .875rem;
+}
+
+.print-claim__title {
+  margin: 0;
+  font-size: var(--text-base);
+  font-weight: 600;
+}
+
+.print-claim__preview {
+  max-width: 100%;
+  max-height: 220px;
+  border-radius: var(--radius);
+  border: 1px solid var(--line);
+  object-fit: contain;
+}
+
 .print-pages-wrap {
   display: grid;
   gap: .5rem;
