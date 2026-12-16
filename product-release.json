@@ -1,10 +1,11 @@
 {
-  "version": "V2.1.4",
-  "sourceCommit": "f45ed32d2a323a70c0dba52f22759251858071f3",
-  "record": "docs/road-to-v2/releases/v2.1.4.md",
+  "version": "V2.2.0",
+  "sourceCommit": "ff8f0f2dced14aec343316974d22053eb8e42e0d",
+  "record": "docs/road-to-v2/releases/v2.2.0.md",
   "changes": [
-    "Adds a post-submit claim and documentation window on /print for claiming with a photo or recording a cancelled print with a reason.",
-    "Stores claim photos privately in R2, streams them through an authenticated staff route, and shows claim badges and photos in operations.",
-    "Filters /print paper options to printable sheet/cardstock items with Bond Paper first and clean item names."
+    "Refactors staff interactive surfaces onto React 19, React Router 8, Tailwind CSS v4, shadcn/ui, and Lucide React, splitting staff CSS and adaptive polling for slow networks.",
+    "Adds a customizable D1-persisted Personal Homespace (/staff/home), a shared DoL Team Workspace (/staff/team), and a compact floating multi-field Batch Edit Dock.",
+    "Upgrades Ambient Assist recognition and cross-form record consolidation (/staff/assist) across catalog, self-service, loans, and printing with one-click staff confirmation.",
+    "Adds Owner-only USC 2627 Staff Directory sync with soft deactivation, standalone profile photos in private R2, and one-tap My USC ID self-access."
   ]
 }
