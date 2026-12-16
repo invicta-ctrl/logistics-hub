@@ -2,6 +2,16 @@
 
 A concise index of what changed in each product version/revision and accepted specification amendment. It complements, but does not replace, the authoritative accepted specifications, `docs/PRODUCT_VERSION_GOVERNANCE.md`, and detailed per-version release records. Entries here never independently prove a release was deployed.
 
+## V2.1.1 — Multi-File Printing & Directory Linking
+
+[Release record](docs/road-to-v2/releases/v2.1.1.md) · V2.1.1 candidate (`84d744b`); pending hosted CI qualification.
+
+### What's new
+
+- Supports multi-file printing uploads (up to 10 files, 10 MB combined) with automatic file counts and combined attachments.
+- Links printing submissions server-side with staff and student directory records and shows total files in operations.
+- Adds USC vs. personal printing purpose selection and updates the printing QR poster to match the Self-Service poster design.
+
 ## V2.1 — RTV3-01 Foundation and Operability
 
 [Release record](docs/road-to-v2/releases/v2.1.md) · V2.1 candidate (`90abac9`); pending hosted CI qualification.

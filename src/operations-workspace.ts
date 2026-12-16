@@ -62,6 +62,7 @@ type PersonBalance = {
   personName: string;
   jobCount: number;
   totalPages: number;
+  totalFiles?: number;
   totalChargedCentavos: number;
   totalPaidCentavos: number;
   outstandingCentavos: number;
@@ -88,6 +89,7 @@ type OperationsPayload = {
   summary: {
     totalTransactions: number;
     totalPages: number;
+  totalFiles?: number;
     totalChargedCentavos: number;
     totalPaidCentavos: number;
     outstandingCentavos: number;
@@ -535,7 +537,7 @@ export async function operationsWorkspace(): Promise<void> {
     if (view === "overview") {
       mount(bodyEl, html`
         <section class="op-kpis" aria-label="Operations summary">
-          <div class="op-kpi"><span class="op-kpi__label">Printing transactions</span><strong class="op-kpi__value">${s.totalTransactions.toLocaleString()}</strong><span class="op-kpi__sub">${s.totalPages.toLocaleString()} total pages</span></div>
+          <div class="op-kpi"><span class="op-kpi__label">Printing transactions</span><strong class="op-kpi__value">${s.totalTransactions.toLocaleString()}</strong><span class="op-kpi__sub">${(s.totalFiles ?? s.totalTransactions).toLocaleString()} total files · ${s.totalPages.toLocaleString()} pages</span></div>
           <div class="op-kpi"><span class="op-kpi__label">Total printing charges</span><strong class="op-kpi__value">${formatPesos(s.totalChargedCentavos)}</strong><span class="op-kpi__sub">${s.sentCount} emailed · ${s.failedEmailCount} failed</span></div>
           <div class="op-kpi"><span class="op-kpi__label">Payments collected</span><strong class="op-kpi__value">${formatPesos(s.totalPaidCentavos)}</strong><span class="op-kpi__sub">${s.paidCount} paid · ${s.partialCount} partial</span></div>
           <div class="op-kpi"><span class="op-kpi__label">Outstanding balances</span><strong class="op-kpi__value">${formatPesos(s.outstandingCentavos)}</strong><span class="op-kpi__sub">${s.unpaidCount} unpaid jobs</span></div>

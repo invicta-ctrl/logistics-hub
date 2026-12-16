@@ -132,7 +132,10 @@ export async function operationsOverview(db: D1Database, params: URLSearchParams
 
   const rawJobs = await db.prepare(`SELECT j.id, j.reference, j.person_name AS personName, j.student_id AS studentId,
       j.category, j.pages, j.rate_centavos AS rateCentavos, j.total_centavos AS totalCentavos,
-      j.file_name AS fileName, j.file_size AS fileSize, j.email_status AS emailStatus,
+      j.file_name AS fileName, j.file_size AS fileSize, j.file_count AS fileCount, j.files_json AS filesJson,
+      j.directory_person_id AS directoryPersonId, j.directory_account_id AS directoryAccountId,
+      j.directory_department AS directoryDepartment, j.directory_source AS directorySource,
+      j.email_status AS emailStatus,
       j.email_last_error AS emailLastError, j.email_sent_at AS emailSentAt,
       j.fulfillment_status AS fulfillmentStatus, j.fulfilled_at AS fulfilledAt,
       fa.display_name AS fulfilledByName, j.notes, j.created_at AS createdAt,
@@ -145,15 +148,26 @@ export async function operationsOverview(db: D1Database, params: URLSearchParams
     id: string; reference: string; personName: string; studentId: string; category: PrintCategory;
     pages: number; rateCentavos: number; totalCentavos: number; fileName: string; fileSize: number;
     emailStatus: PrintEmailStatus; emailLastError: string | null; emailSentAt: string | null;
+    fileCount: number; filesJson: string | null;
+    directoryPersonId: string | null; directoryAccountId: string | null;
+    directoryDepartment: string | null; directorySource: string | null;
     fulfillmentStatus: PrintFulfillmentStatus; fulfilledAt: string | null; fulfilledByName: string | null;
     notes: string | null; createdAt: string; paidCentavos: number;
   }>();
 
-  const mappedJobs: PrintingJobItem[] = rawJobs.results.map((row) => {
+  const mappedJobs = rawJobs.results.map((row) => {
     const balanceCentavos = row.fulfillmentStatus === "CANCELLED" ? 0 : Math.max(0, row.totalCentavos - row.paidCentavos);
     const paymentStatus = derivePaymentStatus(row.totalCentavos, row.paidCentavos);
+    let files: Array<{ name: string; mime: string; size: number }> = [{ name: row.fileName, mime: "", size: row.fileSize }];
+    if (row.filesJson) {
+      try {
+        const parsed = JSON.parse(row.filesJson) as Array<{ name: string; mime: string; size: number }>;
+        if (Array.isArray(parsed) && parsed.length > 0) files = parsed;
+      } catch { /* fallback */ }
+    }
     return {
       ...row,
+      files,
       categoryLabel: PRINT_CATEGORY_LABELS[row.category],
       fulfillmentLabel: PRINT_FULFILLMENT_LABELS[row.fulfillmentStatus],
       balanceCentavos,
@@ -280,6 +294,7 @@ export async function operationsOverview(db: D1Database, params: URLSearchParams
   }
   const summaryRow = await db.prepare(`SELECT
       COUNT(*) AS totalTransactions,
+      COALESCE(SUM(j.file_count), 0) AS totalFiles,
       COALESCE(SUM(j.pages), 0) AS totalPages,
       COALESCE(SUM(CASE WHEN j.fulfillment_status = 'CANCELLED' THEN 0 ELSE j.total_centavos END), 0) AS totalChargedCentavos,
       COALESCE(SUM(COALESCE((SELECT SUM(p.amount_centavos) FROM printing_payments p WHERE p.job_id = j.id), 0)), 0) AS totalPaidCentavos,
@@ -298,6 +313,7 @@ export async function operationsOverview(db: D1Database, params: URLSearchParams
 
   const printingSummary = {
     totalTransactions: summaryRow?.totalTransactions ?? 0,
+    totalFiles: (summaryRow as { totalFiles?: number } | null)?.totalFiles ?? 0,
     totalPages: summaryRow?.totalPages ?? 0,
     totalChargedCentavos: summaryRow?.totalChargedCentavos ?? 0,
     totalPaidCentavos: summaryRow?.totalPaidCentavos ?? 0,

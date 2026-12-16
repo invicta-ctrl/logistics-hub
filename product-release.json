@@ -1,9 +1,10 @@
 {
-  "version": "V2.1",
-  "sourceCommit": "90abac9db03822f755d72235a76920cc9a6e73d1",
-  "record": "docs/road-to-v2/releases/v2.1.md",
+  "version": "V2.1.1",
+  "sourceCommit": "84d744bc8c336bbcb21c878e5d685d39b5cea5dc",
+  "record": "docs/road-to-v2/releases/v2.1.1.md",
   "changes": [
-    "Completes V2.1 foundation work (F1-F8): offline poison-record quarantine, request IDs, and AI-disabled fallback.",
-    "Adds agent issue-tracker, triage-label, and domain guide docs for repository workflows."
+    "Supports multi-file printing uploads (up to 10 files, 10 MB combined) with automatic file counts and combined attachments.",
+    "Links printing submissions server-side with staff and student directory records and shows total files in operations.",
+    "Adds USC vs. personal printing purpose selection and updates the printing QR poster to match the Self-Service poster design."
   ]
 }

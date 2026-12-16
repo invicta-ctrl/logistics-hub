@@ -1,7 +1,6 @@
 import "./print.css";
 import {
   ALLOWED_PRINT_ACCEPT,
-  MAX_PRINT_FILE_BYTES,
   MAX_PRINT_PAGES,
   PRINT_CATEGORIES,
   PRINT_CATEGORY_LABELS,
@@ -59,9 +58,10 @@ export function printingPage(): void {
   let studentId = "";
   let category: PrintCategory = "BW_XEROX";
   let pagesRaw = "1";
-  let selectedFile: File | null = null;
+  let selectedFiles: File[] = [];
   function draftFingerprint(): string {
-    return `${personName}|${studentId}|${category}|${pagesRaw}|${selectedFile?.name ?? ""}|${selectedFile?.size ?? 0}`;
+    const filesFp = selectedFiles.map((f) => `${f.name}:${f.size}`).join(",");
+    return `${personName}|${studentId}|${category}|${pagesRaw}|${filesFp}`;
   }
   function loadOrCreateDraftKey(): string {
     try {
@@ -121,7 +121,7 @@ export function printingPage(): void {
       studentId,
       category,
       pages: pagesRaw,
-      file: selectedFile ? { name: selectedFile.name, size: selectedFile.size } : null
+      file: selectedFiles[0] ? { name: selectedFiles[0].name, size: selectedFiles.reduce((s, f) => s + f.size, 0) } : null
     });
   }
 
@@ -136,7 +136,7 @@ export function printingPage(): void {
         <div class="print-summary__item"><dt>Pages</dt><dd>${pages !== null ? pages : "—"}</dd></div>
         <div class="print-summary__item"><dt>Estimated total</dt><dd>${totalText}</dd></div>
         <div class="print-summary__item"><dt>Payment</dt><dd>Cash only at the Logistics Hub office</dd></div>
-        <div class="print-summary__item"><dt>Attached file</dt><dd>${selectedFile ? `${selectedFile.name} (${formatFileSize(selectedFile.size)})` : "None selected yet"}</dd></div>
+        <div class="print-summary__item"><dt>Files</dt><dd>${selectedFiles.length ? (selectedFiles.length === 1 ? `1 file · ${selectedFiles[0]!.name} (${formatFileSize(selectedFiles[0]!.size)})` : `${selectedFiles.length} files · ${selectedFiles[0]!.name} (+${selectedFiles.length - 1} more, ${formatFileSize(selectedFiles.reduce((s, f) => s + f.size, 0))})`) : "None selected yet"}</dd></div>
       </dl>
     </section>`;
   }
@@ -159,7 +159,7 @@ export function printingPage(): void {
     studentId = "";
     category = "BW_XEROX";
     pagesRaw = "1";
-    selectedFile = null;
+    selectedFiles = [];
     clearDraftKey();
     idempotencyKey = newSubmissionKey();
     saveDraftKey(idempotencyKey);
@@ -230,7 +230,7 @@ export function printingPage(): void {
     form.set("studentId", studentId.trim().toUpperCase());
     form.set("category", category);
     form.set("pages", String(parsedPages()!));
-    form.set("file", selectedFile!);
+    for (const f of selectedFiles) form.append("files", f);
 
     try {
       const response = await fetch("/api/public/printing/submit", {
@@ -442,13 +442,13 @@ export function printingPage(): void {
                 <div class="print-upload">
                   <span class="field__label">Document or image</span>
                   <div class="print-upload__box">
-                    <input class="print-upload__input" id="print-file" name="file" type="file" accept="${ALLOWED_PRINT_ACCEPT}" />
+                    <input class="print-upload__input" id="print-file" name="files" type="file" multiple accept="${ALLOWED_PRINT_ACCEPT}" />
                     <label class="button button--secondary print-upload__btn" id="print-file-btn" for="print-file" tabindex="0">
                       ${icon("document")}
-                      <span>Insert file</span>
+                      <span>Insert files</span>
                     </label>
                     <span class="print-upload__file" id="print-file-name">
-                      ${selectedFile ? `${selectedFile.name} (${formatFileSize(selectedFile.size)})` : "Supported: .pdf, .docx, .pptx, .xlsx, .png, .jpg, .webp up to 10 MB"}
+                      ${selectedFiles.length ? `${selectedFiles.length} ${selectedFiles.length === 1 ? "file" : "files"} (${formatFileSize(selectedFiles.reduce((s, f) => s + f.size, 0))})` : "Supported: .pdf, .docx, .pptx, .xlsx, .png, .jpg, .webp up to 10 MB total"}
                     </span>
                   </div>
                   <p class="print-error" id="err-file" ${problems.file ? "" : "hidden"}>${problems.file ?? ""}</p>
@@ -539,17 +539,15 @@ export function printingPage(): void {
       }
     });
     fileInput.addEventListener("change", () => {
-      const chosen = fileInput.files?.[0] ?? null;
-      if (chosen && chosen.size > MAX_PRINT_FILE_BYTES) {
-        selectedFile = chosen;
-      } else {
-        selectedFile = chosen;
+      const chosen = Array.from(fileInput.files ?? []);
+      if (chosen.length > 0) {
+        selectedFiles = chosen;
       }
       const nameSpan = document.querySelector<HTMLElement>("#print-file-name");
       if (nameSpan) {
-        nameSpan.textContent = selectedFile
-          ? `${selectedFile.name} (${formatFileSize(selectedFile.size)})`
-          : "Supported: .pdf, .docx, .pptx, .xlsx, .png, .jpg, .webp up to 10 MB";
+        nameSpan.textContent = selectedFiles.length
+          ? `${selectedFiles.length} ${selectedFiles.length === 1 ? "file" : "files"} (${formatFileSize(selectedFiles.reduce((s, f) => s + f.size, 0))})`
+          : "Supported: .pdf, .docx, .pptx, .xlsx, .png, .jpg, .webp up to 10 MB total";
       }
       markDraftEdited();
     });
