@@ -183,3 +183,20 @@ export async function clearHistory(): Promise<number> {
   announce({ type: "changed" });
   return ids.length;
 }
+
+/** Resets backoff on one pending/quarantined record and triggers an immediate sync pass. */
+export async function retryEvent(id: string): Promise<SyncReport> {
+  const events = await store.events();
+  const target = events.find((event) => event.id === id && event.state === "pending");
+  if (target) {
+    await store.putEvents([{ ...target, nextAttemptAt: 0 }]);
+    announce({ type: "changed" });
+  }
+  return syncNow(true);
+}
+
+/** Permanently discards one pending/quarantined record and any stored photo. */
+export async function discardEvent(id: string): Promise<void> {
+  await store.deleteEvents([id]);
+  announce({ type: "changed" });
+}

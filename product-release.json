@@ -1,9 +1,9 @@
 {
-  "version": "V2.0.6",
-  "sourceCommit": "f6f022394e4ba2366c4d00e1cae0234253e6d630",
-  "record": "docs/road-to-v2/releases/v2.0.6.md",
+  "version": "V2.1",
+  "sourceCommit": "90abac9db03822f755d72235a76920cc9a6e73d1",
+  "record": "docs/road-to-v2/releases/v2.1.md",
   "changes": [
-    "Passes assist callbacks via AdminRouteDeps so only src/worker.ts references env.AI.",
-    "Preserves all V2.0.5 printing cash-only, UI/UX, and security hardening fixes."
+    "Completes V2.1 foundation work (F1-F8): offline poison-record quarantine, request IDs, and AI-disabled fallback.",
+    "Adds agent issue-tracker, triage-label, and domain guide docs for repository workflows."
   ]
 }
