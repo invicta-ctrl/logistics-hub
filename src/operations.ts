@@ -4,11 +4,13 @@ import { PRINT_JOB_ID } from "./printing";
 import {
   PRINT_CATEGORY_LABELS,
   PRINT_FULFILLMENT_LABELS,
+  PRINT_PAYMENT_LABELS,
   PRINT_PAYMENT_STATUSES,
   type PrintCategory,
   type PrintEmailStatus,
   type PrintFulfillmentStatus,
   type PrintPaymentStatus,
+  type PrintUsageType,
   derivePaymentStatus
 } from "./printing-policy";
 
@@ -67,6 +69,11 @@ export type PrintingJobItem = {
   reference: string;
   personName: string;
   studentId: string;
+  usageType: PrintUsageType;
+  uscEvent: string | null;
+  uscSpecifics: string | null;
+  paperItemId: string | null;
+  paperLabel: string | null;
   category: PrintCategory;
   categoryLabel: string;
   pages: number;
@@ -131,6 +138,8 @@ export async function operationsOverview(db: D1Database, params: URLSearchParams
   const printWhereSql = printWhere.length ? `WHERE ${printWhere.join(" AND ")}` : "";
 
   const rawJobs = await db.prepare(`SELECT j.id, j.reference, j.person_name AS personName, j.student_id AS studentId,
+      j.usage_type AS usageType, j.usc_event AS uscEvent, j.usc_specifics AS uscSpecifics,
+      j.paper_item_id AS paperItemId, j.paper_label AS paperLabel,
       j.category, j.pages, j.rate_centavos AS rateCentavos, j.total_centavos AS totalCentavos,
       j.file_name AS fileName, j.file_size AS fileSize, j.file_count AS fileCount, j.files_json AS filesJson,
       j.directory_person_id AS directoryPersonId, j.directory_account_id AS directoryAccountId,
@@ -145,7 +154,9 @@ export async function operationsOverview(db: D1Database, params: URLSearchParams
     ${printWhereSql}
     ORDER BY j.created_at DESC
     LIMIT 200`).bind(...printArgs).all<{
-    id: string; reference: string; personName: string; studentId: string; category: PrintCategory;
+    id: string; reference: string; personName: string; studentId: string;
+    usageType: PrintUsageType; uscEvent: string | null; uscSpecifics: string | null;
+    paperItemId: string | null; paperLabel: string | null; category: PrintCategory;
     pages: number; rateCentavos: number; totalCentavos: number; fileName: string; fileSize: number;
     emailStatus: PrintEmailStatus; emailLastError: string | null; emailSentAt: string | null;
     fileCount: number; filesJson: string | null;
@@ -156,8 +167,9 @@ export async function operationsOverview(db: D1Database, params: URLSearchParams
   }>();
 
   const mappedJobs = rawJobs.results.map((row) => {
-    const balanceCentavos = row.fulfillmentStatus === "CANCELLED" ? 0 : Math.max(0, row.totalCentavos - row.paidCentavos);
-    const paymentStatus = derivePaymentStatus(row.totalCentavos, row.paidCentavos);
+    const usageType = row.usageType ?? "PERSONAL";
+    const balanceCentavos = usageType === "USC" || row.fulfillmentStatus === "CANCELLED" ? 0 : Math.max(0, row.totalCentavos - row.paidCentavos);
+    const paymentStatus = derivePaymentStatus(row.totalCentavos, row.paidCentavos, usageType);
     let files: Array<{ name: string; mime: string; size: number }> = [{ name: row.fileName, mime: "", size: row.fileSize }];
     if (row.filesJson) {
       try {
@@ -179,8 +191,8 @@ export async function operationsOverview(db: D1Database, params: URLSearchParams
     ? mappedJobs
     : mappedJobs.filter((job) => job.paymentStatus === filters.paymentStatus);
 
-  // Per-person running balances across all printing jobs (filtered by person/paymentStatus so running balances remain true).
-  const balanceWhere: string[] = [];
+  // Per-person running balances across PERSONAL printing jobs (USC jobs are recorded for consumption only).
+  const balanceWhere: string[] = ["j.usage_type = 'PERSONAL'"];
   const balanceArgs: unknown[] = [];
   if (personLike) {
     balanceWhere.push("(LOWER(j.person_name) LIKE ? OR LOWER(j.student_id) LIKE ?)");
@@ -190,7 +202,7 @@ export async function operationsOverview(db: D1Database, params: URLSearchParams
       j.pages, j.total_centavos AS totalCentavos, j.fulfillment_status AS fulfillmentStatus, j.created_at AS createdAt,
       COALESCE((SELECT SUM(p.amount_centavos) FROM printing_payments p WHERE p.job_id = j.id), 0) AS paidCentavos
     FROM printing_jobs j
-    ${balanceWhere.length ? `WHERE ${balanceWhere.join(" AND ")}` : ""}
+    WHERE ${balanceWhere.join(" AND ")}
     ORDER BY j.created_at DESC`).bind(...balanceArgs).all<{
     id: string; personName: string; studentId: string; pages: number; totalCentavos: number;
     fulfillmentStatus: PrintFulfillmentStatus; createdAt: string; paidCentavos: number;
@@ -285,25 +297,27 @@ export async function operationsOverview(db: D1Database, params: URLSearchParams
 
   const summaryWhere = [...printWhere];
   const summaryArgs = [...printArgs];
-  if (filters.paymentStatus === "UNPAID") {
-    summaryWhere.push("COALESCE((SELECT SUM(p.amount_centavos) FROM printing_payments p WHERE p.job_id = j.id), 0) <= 0");
+  if (filters.paymentStatus === "NO_CHARGE") {
+    summaryWhere.push("j.usage_type = 'USC'");
+  } else if (filters.paymentStatus === "UNPAID") {
+    summaryWhere.push("j.usage_type != 'USC' AND COALESCE((SELECT SUM(p.amount_centavos) FROM printing_payments p WHERE p.job_id = j.id), 0) <= 0");
   } else if (filters.paymentStatus === "PARTIALLY_PAID") {
-    summaryWhere.push("COALESCE((SELECT SUM(p.amount_centavos) FROM printing_payments p WHERE p.job_id = j.id), 0) > 0 AND COALESCE((SELECT SUM(p.amount_centavos) FROM printing_payments p WHERE p.job_id = j.id), 0) < j.total_centavos");
+    summaryWhere.push("j.usage_type != 'USC' AND COALESCE((SELECT SUM(p.amount_centavos) FROM printing_payments p WHERE p.job_id = j.id), 0) > 0 AND COALESCE((SELECT SUM(p.amount_centavos) FROM printing_payments p WHERE p.job_id = j.id), 0) < j.total_centavos");
   } else if (filters.paymentStatus === "PAID") {
-    summaryWhere.push("COALESCE((SELECT SUM(p.amount_centavos) FROM printing_payments p WHERE p.job_id = j.id), 0) >= j.total_centavos");
+    summaryWhere.push("j.usage_type != 'USC' AND COALESCE((SELECT SUM(p.amount_centavos) FROM printing_payments p WHERE p.job_id = j.id), 0) >= j.total_centavos");
   }
   const summaryRow = await db.prepare(`SELECT
       COUNT(*) AS totalTransactions,
       COALESCE(SUM(j.file_count), 0) AS totalFiles,
       COALESCE(SUM(j.pages), 0) AS totalPages,
-      COALESCE(SUM(CASE WHEN j.fulfillment_status = 'CANCELLED' THEN 0 ELSE j.total_centavos END), 0) AS totalChargedCentavos,
+      COALESCE(SUM(CASE WHEN j.fulfillment_status = 'CANCELLED' OR j.usage_type = 'USC' THEN 0 ELSE j.total_centavos END), 0) AS totalChargedCentavos,
       COALESCE(SUM(COALESCE((SELECT SUM(p.amount_centavos) FROM printing_payments p WHERE p.job_id = j.id), 0)), 0) AS totalPaidCentavos,
-      COALESCE(SUM(CASE WHEN j.fulfillment_status = 'CANCELLED' THEN 0 ELSE MAX(0, j.total_centavos - COALESCE((SELECT SUM(p.amount_centavos) FROM printing_payments p WHERE p.job_id = j.id), 0)) END), 0) AS outstandingCentavos,
+      COALESCE(SUM(CASE WHEN j.fulfillment_status = 'CANCELLED' OR j.usage_type = 'USC' THEN 0 ELSE MAX(0, j.total_centavos - COALESCE((SELECT SUM(p.amount_centavos) FROM printing_payments p WHERE p.job_id = j.id), 0)) END), 0) AS outstandingCentavos,
       COALESCE(SUM(CASE WHEN j.email_status = 'SENT' THEN 1 ELSE 0 END), 0) AS sentCount,
       COALESCE(SUM(CASE WHEN j.email_status = 'FAILED' THEN 1 ELSE 0 END), 0) AS failedEmailCount,
-      COALESCE(SUM(CASE WHEN COALESCE((SELECT SUM(p.amount_centavos) FROM printing_payments p WHERE p.job_id = j.id), 0) <= 0 THEN 1 ELSE 0 END), 0) AS unpaidCount,
-      COALESCE(SUM(CASE WHEN COALESCE((SELECT SUM(p.amount_centavos) FROM printing_payments p WHERE p.job_id = j.id), 0) > 0 AND COALESCE((SELECT SUM(p.amount_centavos) FROM printing_payments p WHERE p.job_id = j.id), 0) < j.total_centavos THEN 1 ELSE 0 END), 0) AS partialCount,
-      COALESCE(SUM(CASE WHEN COALESCE((SELECT SUM(p.amount_centavos) FROM printing_payments p WHERE p.job_id = j.id), 0) >= j.total_centavos THEN 1 ELSE 0 END), 0) AS paidCount
+      COALESCE(SUM(CASE WHEN j.usage_type != 'USC' AND COALESCE((SELECT SUM(p.amount_centavos) FROM printing_payments p WHERE p.job_id = j.id), 0) <= 0 THEN 1 ELSE 0 END), 0) AS unpaidCount,
+      COALESCE(SUM(CASE WHEN j.usage_type != 'USC' AND COALESCE((SELECT SUM(p.amount_centavos) FROM printing_payments p WHERE p.job_id = j.id), 0) > 0 AND COALESCE((SELECT SUM(p.amount_centavos) FROM printing_payments p WHERE p.job_id = j.id), 0) < j.total_centavos THEN 1 ELSE 0 END), 0) AS partialCount,
+      COALESCE(SUM(CASE WHEN j.usage_type != 'USC' AND COALESCE((SELECT SUM(p.amount_centavos) FROM printing_payments p WHERE p.job_id = j.id), 0) >= j.total_centavos THEN 1 ELSE 0 END), 0) AS paidCount
     FROM printing_jobs j
     ${summaryWhere.length ? `WHERE ${summaryWhere.join(" AND ")}` : ""}`).bind(...summaryArgs).first<{
       totalTransactions: number; totalPages: number; totalChargedCentavos: number;
@@ -335,8 +349,8 @@ export async function operationsOverview(db: D1Database, params: URLSearchParams
         title: `${job.categoryLabel} (${job.pages} ${job.pages === 1 ? "page" : "pages"})`,
         detail: `${job.reference} · ${job.fileName}`,
         person: `${job.personName} (${job.studentId})`,
-        amountCentavos: job.totalCentavos,
-        statusText: `${job.fulfillmentLabel} · ${job.paymentStatus === "PAID" ? "Paid" : job.paymentStatus === "PARTIALLY_PAID" ? "Partially paid" : "Unpaid"}`,
+        amountCentavos: job.usageType === "USC" ? 0 : job.totalCentavos,
+        statusText: `${job.fulfillmentLabel} · ${PRINT_PAYMENT_LABELS[job.paymentStatus]}`,
         at: job.createdAt,
         href: `/staff/operations?job=${encodeURIComponent(job.id)}`
       });
@@ -451,6 +465,8 @@ export async function operationsOverview(db: D1Database, params: URLSearchParams
 export async function printingJobDetail(db: D1Database, jobId: string) {
   if (!PRINT_JOB_ID.test(jobId)) throw new InputError(404, "Printing job not found.");
   const job = await db.prepare(`SELECT j.id, j.reference, j.person_name AS personName, j.student_id AS studentId,
+      j.usage_type AS usageType, j.usc_event AS uscEvent, j.usc_specifics AS uscSpecifics,
+      j.paper_item_id AS paperItemId, j.paper_label AS paperLabel,
       j.category, j.pages, j.rate_centavos AS rateCentavos, j.total_centavos AS totalCentavos,
       j.file_name AS fileName, j.file_mime AS fileMime, j.file_size AS fileSize,
       j.email_status AS emailStatus, j.email_attempts AS emailAttempts, j.email_last_error AS emailLastError,
@@ -460,7 +476,9 @@ export async function printingJobDetail(db: D1Database, jobId: string) {
     FROM printing_jobs j
     LEFT JOIN staff_accounts fa ON fa.id = j.fulfilled_by
     WHERE j.id = ?`).bind(jobId).first<{
-    id: string; reference: string; personName: string; studentId: string; category: PrintCategory;
+    id: string; reference: string; personName: string; studentId: string;
+    usageType: PrintUsageType; uscEvent: string | null; uscSpecifics: string | null;
+    paperItemId: string | null; paperLabel: string | null; category: PrintCategory;
     pages: number; rateCentavos: number; totalCentavos: number; fileName: string; fileMime: string;
     fileSize: number; emailStatus: PrintEmailStatus; emailAttempts: number; emailLastError: string | null;
     emailSentAt: string | null; fulfillmentStatus: PrintFulfillmentStatus; fulfilledAt: string | null;
@@ -477,12 +495,14 @@ export async function printingJobDetail(db: D1Database, jobId: string) {
     id: string; entryType: "PAYMENT" | "CORRECTION"; amountCentavos: number; note: string | null; recordedAt: string; recordedByName: string;
   }>();
 
-  const balanceCentavos = Math.max(0, job.totalCentavos - job.paidCentavos);
-  const paymentStatus = derivePaymentStatus(job.totalCentavos, job.paidCentavos);
+  const usageType = job.usageType ?? "PERSONAL";
+  const balanceCentavos = usageType === "USC" || job.fulfillmentStatus === "CANCELLED" ? 0 : Math.max(0, job.totalCentavos - job.paidCentavos);
+  const paymentStatus = derivePaymentStatus(job.totalCentavos, job.paidCentavos, usageType);
 
   return {
     job: {
       ...job,
+      usageType,
       categoryLabel: PRINT_CATEGORY_LABELS[job.category],
       fulfillmentLabel: PRINT_FULFILLMENT_LABELS[job.fulfillmentStatus],
       balanceCentavos,

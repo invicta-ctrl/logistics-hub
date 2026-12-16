@@ -38,8 +38,9 @@ test.describe("Printing system & Unified Operations Tracking", () => {
     const retryBtn = page.getByRole("button", { name: "Retry email delivery" });
     await expect(retryBtn).toBeVisible();
 
-    // 2. Submit a clean file and verify confirmed receipt
+    // 2. Remove the failed file, submit a clean file and verify confirmed receipt
     await page.getByRole("button", { name: "Retry email delivery" }).waitFor();
+    await page.getByRole("button", { name: "Remove slides__fail_email__.pdf" }).click();
     await page.locator("#print-file").setInputFiles({
       name: "slides.pdf",
       mimeType: "application/pdf",

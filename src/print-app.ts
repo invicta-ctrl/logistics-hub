@@ -8,17 +8,30 @@ import {
   PRINT_RATES_CENTAVOS,
   type PrintCategory,
   type PrintDraftProblems,
+  type PrintUsageType,
   calculatePrintTotal,
   formatPesos,
   validatePrintDraft
 } from "./printing-policy";
+import { detectFilePageCount } from "./print-page-count";
 import { CREST, MARK, type Html, app, html, icon, mount, onLeave } from "./ui";
+
+type PaperOption = {
+  id: string;
+  name: string;
+  unit: string;
+};
 
 type SubmitReceipt = {
   id: string;
   reference: string;
   personName: string;
   studentId: string;
+  usageType: PrintUsageType;
+  uscEvent: string | null;
+  uscSpecifics: string | null;
+  paperItemId: string | null;
+  paperLabel: string | null;
   category: PrintCategory;
   categoryLabel: string;
   pages: number;
@@ -56,12 +69,22 @@ export function printingPage(): void {
 
   let personName = "";
   let studentId = "";
+  let usageType: PrintUsageType = "PERSONAL";
+  let uscEvent = "";
+  let uscSpecifics = "";
+  let papers: PaperOption[] = [];
+  let paperItemId = "";
+  let paperLabel = "";
   let category: PrintCategory = "BW_XEROX";
   let pagesRaw = "1";
-  let selectedFiles: File[] = [];
+  let selectedEntries: Array<{ file: File; detectedPages: number | null; scanning: boolean }> = [];
+  let autoDetectedNote = "";
+  function selectedFiles(): File[] {
+    return selectedEntries.map((e) => e.file);
+  }
   function draftFingerprint(): string {
-    const filesFp = selectedFiles.map((f) => `${f.name}:${f.size}`).join(",");
-    return `${personName}|${studentId}|${category}|${pagesRaw}|${filesFp}`;
+    const filesFp = selectedEntries.map((e) => `${e.file.name}:${e.file.size}`).join(",");
+    return `${personName}|${studentId}|${usageType}|${uscEvent}|${uscSpecifics}|${paperItemId}|${paperLabel}|${category}|${pagesRaw}|${filesFp}`;
   }
   function loadOrCreateDraftKey(): string {
     try {
@@ -86,7 +109,7 @@ export function printingPage(): void {
     } catch { /* ignore storage errors */ }
   }
   let idempotencyKey = loadOrCreateDraftKey();
-  let problems: PrintDraftProblems = {};
+  let problems: PrintDraftProblems & { paperLabel?: string } = {};
   let touchedSubmit = false;
   let state: SubmitState = { kind: "editing" };
   let left = false;
@@ -110,33 +133,56 @@ export function printingPage(): void {
   function estimate(): { rateText: string; totalText: string } {
     const rate = PRINT_RATES_CENTAVOS[category];
     const pages = parsedPages();
+    if (usageType === "USC") {
+      return { rateText: "₱0 (USC)", totalText: "₱0 (USC — no charge)" };
+    }
     if (pages === null) return { rateText: `${formatPesos(rate)} / page`, totalText: "Enter valid pages" };
     const { totalCentavos } = calculatePrintTotal(category, pages);
     return { rateText: `${formatPesos(rate)} / page`, totalText: formatPesos(totalCentavos) };
   }
 
-  function validateCurrent(): PrintDraftProblems {
-    return validatePrintDraft({
+  function selectedPaperDisplay(): string {
+    if (paperItemId && paperItemId !== "MANUAL") {
+      const found = papers.find((p) => p.id === paperItemId);
+      if (found) return found.name;
+    }
+    return paperLabel.trim() || "Not specified";
+  }
+
+  function validateCurrent(): PrintDraftProblems & { paperLabel?: string } {
+    const files = selectedFiles();
+    const p: PrintDraftProblems & { paperLabel?: string } = validatePrintDraft({
       personName,
       studentId,
+      usageType,
+      uscEvent,
+      uscSpecifics,
       category,
       pages: pagesRaw,
-      file: selectedFiles[0] ? { name: selectedFiles[0].name, size: selectedFiles.reduce((s, f) => s + f.size, 0) } : null
+      file: files[0] ? { name: files[0].name, size: files.reduce((s, f) => s + f.size, 0) } : null
     });
+    if (paperItemId === "MANUAL" && !paperLabel.trim()) {
+      p.paperLabel = "Enter the paper size or type.";
+    }
+    return p;
   }
 
   function summaryHtml(): Html {
     const { rateText, totalText } = estimate();
     const pages = parsedPages();
+    const files = selectedFiles();
     return html`<section class="print-summary" aria-labelledby="print-summary-title">
       <h2 id="print-summary-title">Confirmation summary</h2>
       <dl class="print-summary__list">
+        <div class="print-summary__item"><dt>Purpose</dt><dd>${usageType === "USC" ? "USC use (recorded only, no charge)" : "Personal use"}</dd></div>
+        ${usageType === "USC" && uscEvent.trim() ? html`<div class="print-summary__item"><dt>USC event</dt><dd>${uscEvent.trim()}</dd></div>` : ""}
         <div class="print-summary__item"><dt>Printing type</dt><dd>${PRINT_CATEGORY_LABELS[category]}</dd></div>
+        <div class="print-summary__item"><dt>Paper / size</dt><dd>${selectedPaperDisplay()}</dd></div>
         <div class="print-summary__item"><dt>Rate per page</dt><dd>${rateText}</dd></div>
         <div class="print-summary__item"><dt>Pages</dt><dd>${pages !== null ? pages : "—"}</dd></div>
         <div class="print-summary__item"><dt>Estimated total</dt><dd>${totalText}</dd></div>
-        <div class="print-summary__item"><dt>Payment</dt><dd>Cash only at the Logistics Hub office</dd></div>
-        <div class="print-summary__item"><dt>Files</dt><dd>${selectedFiles.length ? (selectedFiles.length === 1 ? `1 file · ${selectedFiles[0]!.name} (${formatFileSize(selectedFiles[0]!.size)})` : `${selectedFiles.length} files · ${selectedFiles[0]!.name} (+${selectedFiles.length - 1} more, ${formatFileSize(selectedFiles.reduce((s, f) => s + f.size, 0))})`) : "None selected yet"}</dd></div>
+        <div class="print-summary__item"><dt>Payment</dt><dd>${usageType === "USC" ? "No charge (recorded for USC consumption)" : "Cash only"}</dd></div>
+        <div class="print-summary__item"><dt>Files</dt><dd>${files.length ? (files.length === 1 ? `1 file · ${files[0]!.name} (${formatFileSize(files[0]!.size)})` : `${files.length} files · ${files[0]!.name} (+${files.length - 1} more, ${formatFileSize(files.reduce((s, f) => s + f.size, 0))})`) : "None selected yet"}</dd></div>
       </dl>
     </section>`;
   }
@@ -157,9 +203,15 @@ export function printingPage(): void {
   function resetForAnother(): void {
     personName = "";
     studentId = "";
+    usageType = "PERSONAL";
+    uscEvent = "";
+    uscSpecifics = "";
+    paperItemId = papers[0]?.id ?? "MANUAL";
+    paperLabel = "";
     category = "BW_XEROX";
     pagesRaw = "1";
-    selectedFiles = [];
+    selectedEntries = [];
+    autoDetectedNote = "";
     clearDraftKey();
     idempotencyKey = newSubmissionKey();
     saveDraftKey(idempotencyKey);
@@ -187,7 +239,9 @@ export function printingPage(): void {
   }
 
   function renderFieldErrors(): void {
-    const fields: Array<keyof PrintDraftProblems> = ["personName", "studentId", "category", "pages", "file"];
+    const fields: Array<keyof (PrintDraftProblems & { paperLabel?: string })> = [
+      "personName", "studentId", "uscEvent", "uscSpecifics", "paperLabel", "category", "pages", "file"
+    ];
     for (const key of fields) {
       const errEl = document.querySelector<HTMLElement>(`#err-${key}`);
       if (errEl) {
@@ -203,9 +257,12 @@ export function printingPage(): void {
     problems = validateCurrent();
     if (Object.keys(problems).length > 0) {
       render();
-      const firstKey = (["personName", "studentId", "category", "pages", "file"] as const).find((k) => problems[k]);
+      const firstKey = (["personName", "studentId", "uscEvent", "uscSpecifics", "paperLabel", "category", "pages", "file"] as const).find((k) => problems[k]);
       if (firstKey === "personName") document.querySelector<HTMLInputElement>("#print-name")?.focus();
       else if (firstKey === "studentId") document.querySelector<HTMLInputElement>("#print-student-id")?.focus();
+      else if (firstKey === "uscEvent") document.querySelector<HTMLInputElement>("#print-usc-event")?.focus();
+      else if (firstKey === "uscSpecifics") document.querySelector<HTMLInputElement>("#print-usc-specifics")?.focus();
+      else if (firstKey === "paperLabel") document.querySelector<HTMLInputElement>("#print-paper-manual")?.focus();
       else if (firstKey === "pages") document.querySelector<HTMLInputElement>("#print-pages")?.focus();
       else if (firstKey === "file") document.querySelector<HTMLElement>("#print-file-btn")?.focus();
       return;
@@ -228,9 +285,20 @@ export function printingPage(): void {
     form.set("idempotencyKey", idempotencyKey);
     form.set("personName", personName.trim());
     form.set("studentId", studentId.trim().toUpperCase());
+    form.set("usageType", usageType);
+    if (usageType === "USC") {
+      form.set("uscEvent", uscEvent.trim());
+      form.set("uscSpecifics", uscSpecifics.trim());
+    }
+    if (paperItemId) {
+      form.set("paperItemId", paperItemId);
+    }
+    if (paperItemId === "MANUAL" && paperLabel.trim()) {
+      form.set("paperLabel", paperLabel.trim());
+    }
     form.set("category", category);
     form.set("pages", String(parsedPages()!));
-    for (const f of selectedFiles) form.append("files", f);
+    for (const f of selectedFiles()) form.append("files", f);
 
     try {
       const response = await fetch("/api/public/printing/submit", {
@@ -335,10 +403,14 @@ export function printingPage(): void {
         <dl class="print-summary__list">
           <div class="print-summary__item"><dt>Reference</dt><dd class="mono">${r.reference}</dd></div>
           <div class="print-summary__item"><dt>Name</dt><dd>${r.personName} (<span class="mono">${r.studentId}</span>)</dd></div>
+          <div class="print-summary__item"><dt>Purpose</dt><dd>${r.usageType === "USC" ? "USC use (no charge)" : "Personal use"}</dd></div>
+          ${r.usageType === "USC" && r.uscEvent ? html`<div class="print-summary__item"><dt>USC event</dt><dd>${r.uscEvent}</dd></div>` : ""}
+          ${r.usageType === "USC" && r.uscSpecifics ? html`<div class="print-summary__item"><dt>Specifics</dt><dd>${r.uscSpecifics}</dd></div>` : ""}
           <div class="print-summary__item"><dt>Printing type</dt><dd>${r.categoryLabel}</dd></div>
+          ${r.paperLabel ? html`<div class="print-summary__item"><dt>Paper / size</dt><dd>${r.paperLabel}</dd></div>` : ""}
           <div class="print-summary__item"><dt>Pages</dt><dd>${r.pages}</dd></div>
-          <div class="print-summary__item"><dt>Total charge</dt><dd>${formatPesos(r.totalCentavos)}</dd></div>
-          <div class="print-summary__item"><dt>Payment</dt><dd>Cash only at the Logistics Hub office</dd></div>
+          <div class="print-summary__item"><dt>Total charge</dt><dd>${r.usageType === "USC" ? "₱0 (USC — no charge)" : formatPesos(r.totalCentavos)}</dd></div>
+          <div class="print-summary__item"><dt>Payment</dt><dd>${r.usageType === "USC" ? "Recorded only — no payment required" : "Cash only"}</dd></div>
           <div class="print-summary__item"><dt>Attached file</dt><dd>${r.fileName}</dd></div>
         </dl>
         <div class="print-actions">
@@ -364,10 +436,22 @@ export function printingPage(): void {
     return html``;
   }
 
+  function applyDetectedPageSum(): void {
+    const detectedEntries = selectedEntries.filter((e) => typeof e.detectedPages === "number" && e.detectedPages >= 1);
+    const total = detectedEntries.reduce((sum, e) => sum + (e.detectedPages ?? 0), 0);
+    if (total >= 1) {
+      pagesRaw = String(Math.min(total, MAX_PRINT_PAGES));
+      autoDetectedNote = `Auto-detected ${pagesRaw} ${pagesRaw === "1" ? "page" : "pages"} from ${detectedEntries.length} ${detectedEntries.length === 1 ? "file" : "files"} (you can adjust if needed).`;
+    } else {
+      autoDetectedNote = "";
+    }
+  }
+
   function render(): void {
     const { totalText } = estimate();
     const busy = state.kind === "sending";
     const showingReceipt = state.kind === "sent";
+    const files = selectedFiles();
 
     mount(app, html`
       <div class="print-page">
@@ -412,6 +496,35 @@ export function printingPage(): void {
                 </div>
 
                 <fieldset class="print-fieldset">
+                  <legend>Purpose</legend>
+                  <div class="print-purpose" role="group" aria-label="Printing purpose">
+                    <button type="button" class="print-purpose__btn" data-usage="PERSONAL" aria-pressed="${String(usageType === "PERSONAL")}">
+                      <span class="print-purpose__title">Personal use</span>
+                      <span class="print-purpose__sub">Paid in cash at the Logistics office</span>
+                    </button>
+                    <button type="button" class="print-purpose__btn" data-usage="USC" aria-pressed="${String(usageType === "USC")}">
+                      <span class="print-purpose__title">USC use</span>
+                      <span class="print-purpose__sub">Recorded for USC consumption, no charge</span>
+                    </button>
+                  </div>
+                </fieldset>
+
+                ${usageType === "USC" ? html`
+                  <div class="print-usc-fields">
+                    <div class="field">
+                      <label for="print-usc-event">Event</label>
+                      <input id="print-usc-event" name="uscEvent" type="text" maxlength="120" required value="${uscEvent}" placeholder="e.g. General Assembly 2026" />
+                      <p class="print-error" id="err-uscEvent" ${problems.uscEvent ? "" : "hidden"}>${problems.uscEvent ?? ""}</p>
+                    </div>
+                    <div class="field">
+                      <label for="print-usc-specifics">What specifics is this for?</label>
+                      <input id="print-usc-specifics" name="uscSpecifics" type="text" maxlength="300" required value="${uscSpecifics}" placeholder="e.g. Registration sign-in sheets for Booth A" />
+                      <p class="print-error" id="err-uscSpecifics" ${problems.uscSpecifics ? "" : "hidden"}>${problems.uscSpecifics ?? ""}</p>
+                    </div>
+                  </div>
+                ` : ""}
+
+                <fieldset class="print-fieldset">
                   <legend>Printing option</legend>
                   <div class="print-options">
                     ${PRINT_CATEGORIES.map((opt) => html`
@@ -427,10 +540,27 @@ export function printingPage(): void {
                   <p class="print-error" id="err-category" ${problems.category ? "" : "hidden"}>${problems.category ?? ""}</p>
                 </fieldset>
 
+                <div class="field">
+                  <label for="print-paper">Paper / size</label>
+                  <select id="print-paper" name="paperItemId" required>
+                    ${papers.map((p) => html`<option value="${p.id}" ${paperItemId === p.id ? "selected" : ""}>${p.name} (${p.unit})</option>`)}
+                    <option value="MANUAL" ${paperItemId === "MANUAL" || papers.length === 0 ? "selected" : ""}>Other / not in inventory (enter manually)</option>
+                  </select>
+                </div>
+
+                ${paperItemId === "MANUAL" || papers.length === 0 ? html`
+                  <div class="field">
+                    <label for="print-paper-manual">Paper size / type</label>
+                    <input id="print-paper-manual" name="paperLabel" type="text" maxlength="120" required value="${paperLabel}" placeholder="e.g. Short bond paper (8.5 × 11)" />
+                    <p class="print-error" id="err-paperLabel" ${problems.paperLabel ? "" : "hidden"}>${problems.paperLabel ?? ""}</p>
+                  </div>
+                ` : ""}
+
                 <div class="print-pages-wrap">
                   <div class="field">
                     <label for="print-pages">Number of pages</label>
                     <input id="print-pages" name="pages" type="number" inputmode="numeric" min="1" max="${MAX_PRINT_PAGES}" step="1" required value="${pagesRaw}" />
+                    ${autoDetectedNote ? html`<p class="print-pages-hint" id="print-pages-hint">${autoDetectedNote}</p>` : ""}
                     <p class="print-error" id="err-pages" ${problems.pages ? "" : "hidden"}>${problems.pages ?? ""}</p>
                   </div>
                   <div class="print-estimate" aria-live="polite">
@@ -448,9 +578,22 @@ export function printingPage(): void {
                       <span>Insert files</span>
                     </label>
                     <span class="print-upload__file" id="print-file-name">
-                      ${selectedFiles.length ? `${selectedFiles.length} ${selectedFiles.length === 1 ? "file" : "files"} (${formatFileSize(selectedFiles.reduce((s, f) => s + f.size, 0))})` : "Supported: .pdf, .docx, .pptx, .xlsx, .png, .jpg, .webp up to 10 MB total"}
+                      ${files.length ? `${files.length} ${files.length === 1 ? "file" : "files"} (${formatFileSize(files.reduce((s, f) => s + f.size, 0))})` : "Supported: .pdf, .docx, .pptx, .xlsx, .png, .jpg, .webp up to 10 MB total"}
                     </span>
                   </div>
+                  ${selectedEntries.length > 0 ? html`
+                    <ul class="print-file-list" aria-label="Attached files">
+                      ${selectedEntries.map((entry, idx) => html`
+                        <li class="print-file-list__item">
+                          <div class="print-file-list__meta">
+                            <span class="print-file-list__name">${entry.file.name}</span>
+                            <span class="print-file-list__sub">${formatFileSize(entry.file.size)} · ${entry.scanning ? "Scanning pages…" : entry.detectedPages !== null ? `${entry.detectedPages} ${entry.detectedPages === 1 ? "page" : "pages"}` : "Enter pages"}</span>
+                          </div>
+                          <button type="button" class="print-file-list__remove" data-remove-file="${idx}" aria-label="Remove ${entry.file.name}">×</button>
+                        </li>
+                      `)}
+                    </ul>
+                  ` : ""}
                   <p class="print-error" id="err-file" ${problems.file ? "" : "hidden"}>${problems.file ?? ""}</p>
                 </div>
 
@@ -515,6 +658,38 @@ export function printingPage(): void {
       markDraftEdited();
     });
 
+    formEl.querySelectorAll<HTMLButtonElement>("[data-usage]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const next = btn.dataset.usage as PrintUsageType;
+        if (next !== usageType) {
+          usageType = next;
+          markDraftEdited();
+          render();
+        }
+      });
+    });
+
+    document.querySelector<HTMLInputElement>("#print-usc-event")?.addEventListener("input", (event) => {
+      uscEvent = (event.currentTarget as HTMLInputElement).value;
+      markDraftEdited();
+    });
+
+    document.querySelector<HTMLInputElement>("#print-usc-specifics")?.addEventListener("input", (event) => {
+      uscSpecifics = (event.currentTarget as HTMLInputElement).value;
+      markDraftEdited();
+    });
+
+    document.querySelector<HTMLSelectElement>("#print-paper")?.addEventListener("change", (event) => {
+      paperItemId = (event.currentTarget as HTMLSelectElement).value;
+      markDraftEdited();
+      render();
+    });
+
+    document.querySelector<HTMLInputElement>("#print-paper-manual")?.addEventListener("input", (event) => {
+      paperLabel = (event.currentTarget as HTMLInputElement).value;
+      markDraftEdited();
+    });
+
     formEl.querySelectorAll<HTMLInputElement>('input[name="category"]').forEach((radio) => {
       radio.addEventListener("change", () => {
         if (radio.checked) {
@@ -527,7 +702,20 @@ export function printingPage(): void {
     const pagesInput = document.querySelector<HTMLInputElement>("#print-pages")!;
     pagesInput.addEventListener("input", () => {
       pagesRaw = pagesInput.value;
+      autoDetectedNote = "";
       markDraftEdited();
+    });
+
+    formEl.querySelectorAll<HTMLButtonElement>("[data-remove-file]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const idx = Number(btn.dataset.removeFile);
+        if (Number.isInteger(idx) && idx >= 0 && idx < selectedEntries.length) {
+          selectedEntries.splice(idx, 1);
+          applyDetectedPageSum();
+          markDraftEdited();
+          render();
+        }
+      });
     });
 
     const fileBtn = document.querySelector<HTMLLabelElement>("#print-file-btn")!;
@@ -540,18 +728,50 @@ export function printingPage(): void {
     });
     fileInput.addEventListener("change", () => {
       const chosen = Array.from(fileInput.files ?? []);
-      if (chosen.length > 0) {
-        selectedFiles = chosen;
+      fileInput.value = "";
+      if (chosen.length === 0) return;
+
+      const added: Array<{ file: File; detectedPages: number | null; scanning: boolean }> = [];
+      for (const f of chosen) {
+        const dup = selectedEntries.some(
+          (e) => e.file.name === f.name && e.file.size === f.size && e.file.lastModified === f.lastModified
+        );
+        if (!dup && selectedEntries.length < 10) {
+          const entry = { file: f, detectedPages: null as number | null, scanning: true };
+          selectedEntries.push(entry);
+          added.push(entry);
+        }
       }
-      const nameSpan = document.querySelector<HTMLElement>("#print-file-name");
-      if (nameSpan) {
-        nameSpan.textContent = selectedFiles.length
-          ? `${selectedFiles.length} ${selectedFiles.length === 1 ? "file" : "files"} (${formatFileSize(selectedFiles.reduce((s, f) => s + f.size, 0))})`
-          : "Supported: .pdf, .docx, .pptx, .xlsx, .png, .jpg, .webp up to 10 MB total";
-      }
+
       markDraftEdited();
+      render();
+
+      for (const entry of added) {
+        void detectFilePageCount(entry.file).then((count) => {
+          if (left) return;
+          entry.scanning = false;
+          entry.detectedPages = count;
+          applyDetectedPageSum();
+          markDraftEdited();
+          render();
+        });
+      }
     });
   }
 
   render();
+
+  void fetch("/api/public/printing/papers", { headers: { Origin: window.location.origin } })
+    .then((res) => (res.ok ? res.json() : null))
+    .then((payload: { papers?: PaperOption[] } | null) => {
+      if (left || !payload || !Array.isArray(payload.papers)) return;
+      papers = payload.papers;
+      if (!paperItemId) {
+        paperItemId = papers[0]?.id ?? "MANUAL";
+      }
+      if (state.kind === "editing" || state.kind === "failed") {
+        render();
+      }
+    })
+    .catch(() => undefined);
 }

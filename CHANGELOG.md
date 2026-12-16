@@ -2,6 +2,16 @@
 
 A concise index of what changed in each product version/revision and accepted specification amendment. It complements, but does not replace, the authoritative accepted specifications, `docs/PRODUCT_VERSION_GOVERNANCE.md`, and detailed per-version release records. Entries here never independently prove a release was deployed.
 
+## V2.1.2 — USC Printing Purpose, Normalized IDs, Paper Tracking & Auto Page Count
+
+[Release record](docs/road-to-v2/releases/v2.1.2.md) · V2.1.2 candidate (`0f1e199`); pending hosted CI qualification (landing visual baselines updated).
+
+### What's new
+
+- Adds Personal vs. USC printing purpose with event/specifics tracking, no-charge status, and sequential PR-0001 references.
+- Normalizes printing names and Student IDs, adopts canonical directory names, and adds inventory-backed paper selection.
+- Appends multi-file uploads with removable rows, automatic page-count scanning, and an Office printing card on the home page.
+
 ## V2.1.1 — Multi-File Printing & Directory Linking
 
 [Release record](docs/road-to-v2/releases/v2.1.1.md) · V2.1.1 candidate (`84d744b`); pending hosted CI qualification.

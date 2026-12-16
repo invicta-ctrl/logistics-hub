@@ -130,7 +130,7 @@ export function landing(): void {
       <aside class="hero__services" aria-label="Logistics services">
         <a href="/lending" data-route><span class="hero__service-icon">${icon("swap")}</span><strong>Lending Hub</strong><p>See what’s available to borrow.</p>${icon("next")}</a>
         <a href="/self-service" data-route><span class="hero__service-icon">${icon("phone")}</span><strong>Self-Service</strong><p>Record a take, borrow or return at the office.</p>${icon("next")}</a>
-        <a href="/staff" data-route><span class="hero__service-icon">${icon("user")}</span><strong>Staff sign-in</strong><p>Manage inventory and loans.</p>${icon("next")}</a>
+        <a href="/print" data-route><span class="hero__service-icon">${icon("document")}</span><strong>Office printing</strong><p>Submit documents to print at the office.</p>${icon("next")}</a>
       </aside>
     </div>
 

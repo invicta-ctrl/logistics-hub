@@ -24,7 +24,7 @@ test("landing shows the institutional identity and current Logistics services", 
   expect(box.height).toBeGreaterThanOrEqual(32);
   await expect(page.getByRole("complementary", { name: "Logistics services" })).toBeVisible();
   await expect(page.locator(".hero__services").getByRole("link", { name: /Self-Service/ })).toHaveAttribute("href", "/self-service");
-  await expect(page.locator(".hero__services").getByRole("link", { name: /Staff sign-in/ })).toHaveAttribute("href", "/staff");
+  await expect(page.locator(".hero__services").getByRole("link", { name: /Office printing/ })).toHaveAttribute("href", "/print");
   await expect(page.getByRole("link", { name: "Department of Logistics HAU University Student Council home" })).toHaveAttribute("href", "/");
   const facebook = page.getByRole("contentinfo").getByRole("link", { name: "Student Council on Facebook (opens in a new tab)" });
   await expect(facebook).toHaveAttribute("href", "https://www.facebook.com/holyangeluniversitysc");

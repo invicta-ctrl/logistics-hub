@@ -36,13 +36,17 @@ export const PRINT_EMAIL_LABELS: Record<PrintEmailStatus, string> = {
   FAILED: "Delivery failed"
 };
 
-export const PRINT_PAYMENT_STATUSES = ["UNPAID", "PARTIALLY_PAID", "PAID"] as const;
+export const PRINT_USAGE_TYPES = ["PERSONAL", "USC"] as const;
+export type PrintUsageType = (typeof PRINT_USAGE_TYPES)[number];
+
+export const PRINT_PAYMENT_STATUSES = ["UNPAID", "PARTIALLY_PAID", "PAID", "NO_CHARGE"] as const;
 export type PrintPaymentStatus = (typeof PRINT_PAYMENT_STATUSES)[number];
 
 export const PRINT_PAYMENT_LABELS: Record<PrintPaymentStatus, string> = {
   UNPAID: "Unpaid",
   PARTIALLY_PAID: "Partially paid",
-  PAID: "Paid"
+  PAID: "Paid",
+  NO_CHARGE: "USC (no charge)"
 };
 
 export const MAX_PRINT_FILE_BYTES = 10 * 1024 * 1024;
@@ -86,7 +90,37 @@ export function formatPesos(centavos: number): string {
   return `${negative ? "-" : ""}₱${formatted}`;
 }
 
-export function derivePaymentStatus(totalCentavos: number, paidCentavos: number): PrintPaymentStatus {
+export function isPrintUsageType(value: unknown): value is PrintUsageType {
+  return typeof value === "string" && (PRINT_USAGE_TYPES as readonly string[]).includes(value);
+}
+
+/** Normalizes a person's full name: trims, collapses whitespace, and applies Title Case to all-caps or all-lowercase inputs while preserving intentional mixed case and initials. */
+export function normalizePrintName(raw: string): string {
+  const collapsed = raw.trim().replace(/\s+/g, " ");
+  if (!collapsed) return "";
+  const letters = collapsed.replace(/[^A-Za-z]/g, "");
+  if (!letters) return collapsed;
+  const allUpper = letters === letters.toUpperCase();
+  const allLower = letters === letters.toLowerCase();
+  if (!allUpper && !allLower) return collapsed;
+  return collapsed
+    .split(" ")
+    .map((word) =>
+      word
+        .split("-")
+        .map((part) => (part ? part.charAt(0).toUpperCase() + part.slice(1).toLowerCase() : ""))
+        .join("-")
+    )
+    .join(" ");
+}
+
+/** Normalizes a Student ID: trims, strips internal whitespace, and uppercases. */
+export function normalizeStudentId(raw: string): string {
+  return raw.trim().replace(/\s+/g, "").toUpperCase();
+}
+
+export function derivePaymentStatus(totalCentavos: number, paidCentavos: number, usageType: PrintUsageType = "PERSONAL"): PrintPaymentStatus {
+  if (usageType === "USC") return "NO_CHARGE";
   if (paidCentavos >= totalCentavos && totalCentavos > 0) return "PAID";
   if (paidCentavos > 0) return "PARTIALLY_PAID";
   return "UNPAID";
@@ -95,12 +129,15 @@ export function derivePaymentStatus(totalCentavos: number, paidCentavos: number)
 export type PrintDraftInput = {
   personName: string;
   studentId: string;
+  usageType?: string;
+  uscEvent?: string;
+  uscSpecifics?: string;
   category: string;
   pages: unknown;
   file?: { name: string; size: number } | null;
 };
 
-export type PrintDraftProblems = Partial<Record<"personName" | "studentId" | "category" | "pages" | "file", string>>;
+export type PrintDraftProblems = Partial<Record<"personName" | "studentId" | "uscEvent" | "uscSpecifics" | "category" | "pages" | "file", string>>;
 
 export function hasAllowedPrintExtension(fileName: string): boolean {
   const lower = fileName.trim().toLowerCase();
@@ -109,13 +146,24 @@ export function hasAllowedPrintExtension(fileName: string): boolean {
 
 export function validatePrintDraft(input: PrintDraftInput): PrintDraftProblems {
   const problems: PrintDraftProblems = {};
-  const name = input.personName.trim();
+  const name = normalizePrintName(input.personName);
   if (!name) problems.personName = "Enter your full name.";
   else if (name.length > 120) problems.personName = "Full name must be 120 characters or fewer.";
 
-  const studentId = input.studentId.trim().toUpperCase();
+  const studentId = normalizeStudentId(input.studentId);
   if (!studentId) problems.studentId = "Enter your Student ID number.";
   else if (!PRINT_STUDENT_ID_PATTERN.test(studentId)) problems.studentId = "Student ID number may use only letters, digits, and dashes (3 to 30 characters).";
+
+  const usageType: PrintUsageType = isPrintUsageType(input.usageType) ? input.usageType : "PERSONAL";
+  if (usageType === "USC") {
+    const uscEvent = (input.uscEvent ?? "").trim();
+    if (!uscEvent) problems.uscEvent = "Enter the USC event name.";
+    else if (uscEvent.length > 120) problems.uscEvent = "Event name must be 120 characters or fewer.";
+
+    const uscSpecifics = (input.uscSpecifics ?? "").trim();
+    if (!uscSpecifics) problems.uscSpecifics = "Describe what the print is for.";
+    else if (uscSpecifics.length > 300) problems.uscSpecifics = "Specifics must be 300 characters or fewer.";
+  }
 
   if (!isPrintCategory(input.category)) problems.category = "Choose a printing option.";
 
