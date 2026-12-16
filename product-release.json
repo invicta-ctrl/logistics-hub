@@ -1,10 +1,10 @@
 {
-  "version": "V2.1.1",
-  "sourceCommit": "84d744bc8c336bbcb21c878e5d685d39b5cea5dc",
-  "record": "docs/road-to-v2/releases/v2.1.1.md",
+  "version": "V2.1.2",
+  "sourceCommit": "0f1e199fc341d2c44b51c0bf1f79dc923079ed00",
+  "record": "docs/road-to-v2/releases/v2.1.2.md",
   "changes": [
-    "Supports multi-file printing uploads (up to 10 files, 10 MB combined) with automatic file counts and combined attachments.",
-    "Links printing submissions server-side with staff and student directory records and shows total files in operations.",
-    "Adds USC vs. personal printing purpose selection and updates the printing QR poster to match the Self-Service poster design."
+    "Adds Personal vs. USC printing purpose with event/specifics tracking, no-charge status, and sequential PR-0001 references.",
+    "Normalizes printing names and Student IDs, adopts canonical directory names, and adds inventory-backed paper selection.",
+    "Appends multi-file uploads with removable rows, automatic page-count scanning, and an Office printing card on the home page."
   ]
 }
