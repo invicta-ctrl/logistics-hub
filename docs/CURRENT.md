@@ -21,6 +21,7 @@ Release status: V2.1.4 on baseline `843859a`; V2.2 candidate (`e2479cf`) recorde
 - Reviewed unchanged: TECHNICAL-OVERVIEW.md — vite and minimatch security patch preserves runtime stack versions and bindings.
 - Reviewed unchanged: README.md — vite and minimatch security patch does not alter setup, scripts, or test commands.
 - Reviewed unchanged: README.md — V2.2 release metadata (`e2479cf`) does not alter setup, scripts, or test commands.
+- Reviewed unchanged: README.md — V2.2 release note wording alignment (`e2479cf`) does not alter setup, scripts, or test commands.
 - Reviewed unchanged: CHANGELOG.md — dependency patch is included in the V2.2 release candidate before main integration.
 
 - Reviewed unchanged: README.md — licenses/assets.json sha256 update for public/theme-boot.js does not alter setup or test commands.

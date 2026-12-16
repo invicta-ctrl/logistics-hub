@@ -8,7 +8,7 @@ A concise index of what changed in each product version/revision and accepted sp
 
 ### What's new
 
-- Refactors staff interactive surfaces onto React 19, React Router 8, Tailwind CSS v4, shadcn/ui, and Lucide React, splitting staff CSS and adaptive polling for slow networks.
+- Refactors staff interactive surfaces onto React 19, React Router 8, Tailwind v4, shadcn/ui, and Lucide React, splitting staff styles and adaptive polling for slow networks.
 - Adds a customizable D1-persisted Personal Homespace (/staff/home), a shared DoL Team Workspace (/staff/team), and a compact floating multi-field Batch Edit Dock.
 - Upgrades Ambient Assist recognition and cross-form record consolidation (/staff/assist) across catalog, self-service, loans, and printing with one-click staff confirmation.
 - Adds Owner-only USC 2627 Staff Directory sync with soft deactivation, standalone profile photos in private R2, and one-tap My USC ID self-access.
