@@ -2,9 +2,9 @@
 
 A concise index of what changed in each product version/revision and accepted specification amendment. It complements, but does not replace, the authoritative accepted specifications, `docs/PRODUCT_VERSION_GOVERNANCE.md`, and detailed per-version release records. Entries here never independently prove a release was deployed.
 
-## V2.1.3 — Post-Submit Print Claim & Photo Documentation
+## V2.1.4 — Post-Submit Print Claim & Photo Documentation
 
-[Release record](docs/road-to-v2/releases/v2.1.3.md) · V2.1.3 candidate (`f45ed32`); pending hosted CI qualification.
+[Release record](docs/road-to-v2/releases/v2.1.4.md) · V2.1.4 candidate (`f45ed32`); pending hosted CI qualification.
 
 ### What's new
 
