@@ -42,6 +42,11 @@ Release status: V2.0.4 on main; V2.1.0 candidate not yet recorded (QUALIFICATION
 - Reviewed unchanged: ARCHITECTURE.md — V2.1 keeps env.AI exclusively in src/worker.ts.
 - Reviewed unchanged: DESIGN.md — V2.1 version alignment does not alter visual design tokens or layout.
 - Reviewed unchanged: README.md — V2.1 release note wording alignment does not alter setup or test commands.
+- Reviewed unchanged: QUALITY.md — V2.1.1 multi-file printing and directory linking (84d744b) preserve all release gates.
+- Reviewed unchanged: README.md — V2.1.1 does not alter setup or test commands.
+- Reviewed unchanged: TECHNICAL-OVERVIEW.md — V2.1.1 does not alter runtime stack or bindings.
+- Reviewed unchanged: ARCHITECTURE.md — V2.1.1 adds migration 0035 columns and server-side directory linking within existing D1/R2 boundaries.
+- Reviewed unchanged: DESIGN.md — V2.1.1 multi-file /print UI preserves institutional tokens and 44 px touch targets.
 
 - Reviewed unchanged: ARCHITECTURE.md — Mobile 5-button quick bar, top-bar Search, and Home quick-jump strip do not alter Worker, D1, or R2 architecture.
 - Reviewed unchanged: DESIGN.md — Mobile quick bar and Home quick-jump strip preserve institutional tokens, 44 px touch targets, and WCAG AA contrast.
@@ -68,6 +73,11 @@ Release status: V2.0.4 on main; V2.1.0 candidate not yet recorded (QUALIFICATION
 - Reviewed unchanged: ARCHITECTURE.md — V2.1 keeps env.AI exclusively in src/worker.ts.
 - Reviewed unchanged: DESIGN.md — V2.1 version alignment does not alter visual design tokens or layout.
 - Reviewed unchanged: README.md — V2.1 release note wording alignment does not alter setup or test commands.
+- Reviewed unchanged: QUALITY.md — V2.1.1 multi-file printing and directory linking (84d744b) preserve all release gates.
+- Reviewed unchanged: README.md — V2.1.1 does not alter setup or test commands.
+- Reviewed unchanged: TECHNICAL-OVERVIEW.md — V2.1.1 does not alter runtime stack or bindings.
+- Reviewed unchanged: ARCHITECTURE.md — V2.1.1 adds migration 0035 columns and server-side directory linking within existing D1/R2 boundaries.
+- Reviewed unchanged: DESIGN.md — V2.1.1 multi-file /print UI preserves institutional tokens and 44 px touch targets.
 - Reviewed unchanged: README.md — V2.0.2 release metadata (470ec43) does not alter setup or test commands.
 - Reviewed unchanged: ARCHITECTURE.md — Coordinator Table, Board, and Calendar views reuse existing Worker APIs without schema changes.
 - Reviewed unchanged: DESIGN.md — Coordinator Table, Board, and Calendar views preserve institutional tokens and WCAG AA contrast.
@@ -94,6 +104,11 @@ Release status: V2.0.4 on main; V2.1.0 candidate not yet recorded (QUALIFICATION
 - Reviewed unchanged: ARCHITECTURE.md — V2.1 keeps env.AI exclusively in src/worker.ts.
 - Reviewed unchanged: DESIGN.md — V2.1 version alignment does not alter visual design tokens or layout.
 - Reviewed unchanged: README.md — V2.1 release note wording alignment does not alter setup or test commands.
+- Reviewed unchanged: QUALITY.md — V2.1.1 multi-file printing and directory linking (84d744b) preserve all release gates.
+- Reviewed unchanged: README.md — V2.1.1 does not alter setup or test commands.
+- Reviewed unchanged: TECHNICAL-OVERVIEW.md — V2.1.1 does not alter runtime stack or bindings.
+- Reviewed unchanged: ARCHITECTURE.md — V2.1.1 adds migration 0035 columns and server-side directory linking within existing D1/R2 boundaries.
+- Reviewed unchanged: DESIGN.md — V2.1.1 multi-file /print UI preserves institutional tokens and 44 px touch targets.
 - Reviewed unchanged: README.md — V2.0.2 release metadata (d6d0c6e) does not alter setup or test commands.
 - Reviewed unchanged: ARCHITECTURE.md — Dedicated item scanner reuses existing photo-name and inventory APIs without schema changes.
 - Reviewed unchanged: DESIGN.md — Dedicated item scanner sheet preserves institutional tokens, 44 px touch targets, and WCAG AA contrast.
@@ -120,6 +135,11 @@ Release status: V2.0.4 on main; V2.1.0 candidate not yet recorded (QUALIFICATION
 - Reviewed unchanged: ARCHITECTURE.md — V2.1 keeps env.AI exclusively in src/worker.ts.
 - Reviewed unchanged: DESIGN.md — V2.1 version alignment does not alter visual design tokens or layout.
 - Reviewed unchanged: README.md — V2.1 release note wording alignment does not alter setup or test commands.
+- Reviewed unchanged: QUALITY.md — V2.1.1 multi-file printing and directory linking (84d744b) preserve all release gates.
+- Reviewed unchanged: README.md — V2.1.1 does not alter setup or test commands.
+- Reviewed unchanged: TECHNICAL-OVERVIEW.md — V2.1.1 does not alter runtime stack or bindings.
+- Reviewed unchanged: ARCHITECTURE.md — V2.1.1 adds migration 0035 columns and server-side directory linking within existing D1/R2 boundaries.
+- Reviewed unchanged: DESIGN.md — V2.1.1 multi-file /print UI preserves institutional tokens and 44 px touch targets.
 - Reviewed unchanged: README.md — V2.0.2 release metadata (bda3620) does not alter setup or test commands.
 - Reviewed unchanged: ARCHITECTURE.md — Design polish and worker-live mobile quickbar test update do not alter Worker, D1, or R2 architecture.
 - Reviewed unchanged: DESIGN.md — Coordinator card/calendar focus states and scanner 44 px touch targets preserve institutional tokens.
@@ -146,6 +166,11 @@ Release status: V2.0.4 on main; V2.1.0 candidate not yet recorded (QUALIFICATION
 - Reviewed unchanged: ARCHITECTURE.md — V2.1 keeps env.AI exclusively in src/worker.ts.
 - Reviewed unchanged: DESIGN.md — V2.1 version alignment does not alter visual design tokens or layout.
 - Reviewed unchanged: README.md — V2.1 release note wording alignment does not alter setup or test commands.
+- Reviewed unchanged: QUALITY.md — V2.1.1 multi-file printing and directory linking (84d744b) preserve all release gates.
+- Reviewed unchanged: README.md — V2.1.1 does not alter setup or test commands.
+- Reviewed unchanged: TECHNICAL-OVERVIEW.md — V2.1.1 does not alter runtime stack or bindings.
+- Reviewed unchanged: ARCHITECTURE.md — V2.1.1 adds migration 0035 columns and server-side directory linking within existing D1/R2 boundaries.
+- Reviewed unchanged: DESIGN.md — V2.1.1 multi-file /print UI preserves institutional tokens and 44 px touch targets.
 - Reviewed unchanged: README.md — V2.0.2 release metadata (214bfc3) does not alter setup or test commands.
 - Reviewed unchanged: ARCHITECTURE.md — Phone touch-target sizing for .home-views does not alter Worker, D1, or R2 architecture.
 - Reviewed unchanged: DESIGN.md — .home-views phone buttons meet 44 px minimum touch target.
@@ -172,6 +197,11 @@ Release status: V2.0.4 on main; V2.1.0 candidate not yet recorded (QUALIFICATION
 - Reviewed unchanged: ARCHITECTURE.md — V2.1 keeps env.AI exclusively in src/worker.ts.
 - Reviewed unchanged: DESIGN.md — V2.1 version alignment does not alter visual design tokens or layout.
 - Reviewed unchanged: README.md — V2.1 release note wording alignment does not alter setup or test commands.
+- Reviewed unchanged: QUALITY.md — V2.1.1 multi-file printing and directory linking (84d744b) preserve all release gates.
+- Reviewed unchanged: README.md — V2.1.1 does not alter setup or test commands.
+- Reviewed unchanged: TECHNICAL-OVERVIEW.md — V2.1.1 does not alter runtime stack or bindings.
+- Reviewed unchanged: ARCHITECTURE.md — V2.1.1 adds migration 0035 columns and server-side directory linking within existing D1/R2 boundaries.
+- Reviewed unchanged: DESIGN.md — V2.1.1 multi-file /print UI preserves institutional tokens and 44 px touch targets.
 - Reviewed unchanged: README.md — V2.0.2 release metadata (fd70e5b) does not alter setup or test commands.
 - Reviewed unchanged: ARCHITECTURE.md — Scanner viewfinder, reticle, and barcode lookup reuse existing APIs without schema changes.
 - Reviewed unchanged: DESIGN.md — Scanner viewfinder, frosted pills, gold reticle, and shutter dock preserve institutional tokens and WCAG AA contrast.
@@ -198,6 +228,11 @@ Release status: V2.0.4 on main; V2.1.0 candidate not yet recorded (QUALIFICATION
 - Reviewed unchanged: ARCHITECTURE.md — V2.1 keeps env.AI exclusively in src/worker.ts.
 - Reviewed unchanged: DESIGN.md — V2.1 version alignment does not alter visual design tokens or layout.
 - Reviewed unchanged: README.md — V2.1 release note wording alignment does not alter setup or test commands.
+- Reviewed unchanged: QUALITY.md — V2.1.1 multi-file printing and directory linking (84d744b) preserve all release gates.
+- Reviewed unchanged: README.md — V2.1.1 does not alter setup or test commands.
+- Reviewed unchanged: TECHNICAL-OVERVIEW.md — V2.1.1 does not alter runtime stack or bindings.
+- Reviewed unchanged: ARCHITECTURE.md — V2.1.1 adds migration 0035 columns and server-side directory linking within existing D1/R2 boundaries.
+- Reviewed unchanged: DESIGN.md — V2.1.1 multi-file /print UI preserves institutional tokens and 44 px touch targets.
 - Reviewed unchanged: README.md — V2.0.3 release metadata (21cbaf6) does not alter setup or test commands.
 - Reviewed unchanged: ARCHITECTURE.md — V2.0.4 security, D1 index (0033), and sync/scanner fixes preserve the existing Worker, D1, and R2 architecture.
 - Reviewed unchanged: DESIGN.md — V2.0.4 scanner 44 px touch targets and mobile coordinator alignment preserve institutional tokens and WCAG AA contrast.
