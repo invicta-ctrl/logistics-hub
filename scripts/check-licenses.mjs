@@ -10,7 +10,7 @@ const allowed=new Set(["MIT","Apache-2.0","MIT OR Apache-2.0","BSD-2-Clause","BS
 const reviewedTools = new Map([
   ["node_modules/@axe-core/playwright", {version:"4.14.1",license:"MPL-2.0",notice:"LICENSE",scope:"Playwright accessibility testing only"}],
   ["node_modules/axe-core", {version:"4.14.1",license:"MPL-2.0",notice:"LICENSE",scope:"Playwright accessibility testing only"}],
-  ["node_modules/minimatch", {version:"11.0.9",license:"BlueOak-1.0.0",notice:"LICENSE.md",scope:"ESLint tooling only"}],
+  ["node_modules/minimatch", {version:"11.0.13",license:"BlueOak-1.0.0",integrity:"sha512-TWcAlkmh2ownNpGJH476QHAIPg4OOf/tp1RsGS6xsvdc9xmrhRvImOZamqTrcW6z22e/DAuMnGwGPS0loIE88w==",notice:"LICENSE.md",scope:"ESLint tooling only"}],
   ["node_modules/@isaacs/nonrecursive-glob-match", {version:"1.1.0",license:"BlueOak-1.0.0",notice:"LICENSE.md",scope:"ESLint tooling only"}],
   ["node_modules/@img/sharp-libvips-darwin-arm64", {version:"1.3.4",license:"LGPL-3.0-or-later",integrity:"sha512-5R89nBYiRdUlSWJxPhO+GVtaXzXSxKnRu/xqMn3KTA3L9EB9Oy/P+Nn2f2vlhPuUdy/Zusb2DarbyTpGCfEDuw==",notice:"README.md",optional:true,scope:"Wrangler/Miniflare local development and CI only; no application distribution"}],
   ["node_modules/@img/sharp-libvips-darwin-x64", {version:"1.3.4",license:"LGPL-3.0-or-later",integrity:"sha512-iR2OKH80yi0U+dUplyh3/xdpFvps6YkCwsXenIJxqxR1v9o+xtKTGbS9H7cps+2Vxjc8B1j96p75NmTGjIhtpQ==",notice:"README.md",optional:true,scope:"Wrangler/Miniflare local development and CI only; no application distribution"}],

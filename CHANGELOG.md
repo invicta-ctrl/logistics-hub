@@ -2,9 +2,9 @@
 
 A concise index of what changed in each product version/revision and accepted specification amendment. It complements, but does not replace, the authoritative accepted specifications, `docs/PRODUCT_VERSION_GOVERNANCE.md`, and detailed per-version release records. Entries here never independently prove a release was deployed.
 
-## V2.2.0 — Workspace, Homespace, Team, Directory & React/Tailwind Overhaul
+## V2.2 — Workspace, Homespace, Team, Directory & React/Tailwind Overhaul
 
-[Release record](docs/road-to-v2/releases/v2.2.0.md) · V2.2.0 candidate (`ff8f0f2`); pending hosted CI qualification.
+[Release record](docs/road-to-v2/releases/v2.2.md) · V2.2 candidate; pending hosted CI qualification.
 
 ### What's new
 

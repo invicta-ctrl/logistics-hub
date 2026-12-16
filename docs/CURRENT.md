@@ -16,6 +16,11 @@ Release status: V2.1.4 on baseline `843859a`; V2.2.0 candidate (`ff8f0f2`) recor
 
 - Reviewed unchanged: QUALITY.md — V2.2.0 preserves all release gates, privacy scans, and verification requirements.
 - Reviewed unchanged: README.md — V2.2.0 release metadata (`ff8f0f2`) does not alter setup, scripts, or test commands.
+- Reviewed unchanged: ARCHITECTURE.md — vite and minimatch security patch does not alter Worker, D1, or R2 architecture.
+- Reviewed unchanged: DESIGN.md — vite and minimatch security patch does not alter visual design tokens or layout.
+- Reviewed unchanged: TECHNICAL-OVERVIEW.md — vite and minimatch security patch preserves runtime stack versions and bindings.
+- Reviewed unchanged: README.md — vite and minimatch security patch does not alter setup, scripts, or test commands.
+- Reviewed unchanged: CHANGELOG.md — dependency patch is included in the V2.2 release candidate before main integration.
 
 - Reviewed unchanged: README.md — licenses/assets.json sha256 update for public/theme-boot.js does not alter setup or test commands.
 
