@@ -619,4 +619,83 @@ describe("Printing system & unified operations tracking", () => {
     const pptxText = "PK\x03\x04ppt/slides/slide1.xmlPK\x03\x04ppt/slides/slide2.xmlPK\x03\x04ppt/slides/slide3.xmlPK\x03\x04ppt/slides/slide4.xml";
     expect(detectPageCountFromBytes(new TextEncoder().encode(pptxText), "deck.pptx")).toBe(4);
   });
+
+  it("records public CLAIMED with photo (staff-only photo route) and NOT_CLAIMED (cancels + zeroes balance), rejecting wrong key with 404", async () => {
+    vi.spyOn(globalThis, "fetch").mockImplementation(async () =>
+      new Response(JSON.stringify({ id: "resend-claim" }), { status: 200, headers: { "content-type": "application/json" } })
+    );
+    const staffCookie = await signIn("staff.dol", "correct horse battery");
+
+    // 1. Submit job A and claim with PNG photo
+    const keyA = `claim-key-a-${crypto.randomUUID()}`;
+    const resA = await call("/api/public/printing/submit", {
+      method: "POST",
+      headers: { origin },
+      body: buildPrintForm({ personName: "Claim User A", studentId: "20249101", category: "BW_XEROX", pages: "2", idempotencyKey: keyA })
+    });
+    expect(resA.status).toBe(201);
+    const jobA = (await resA.json() as { job: { id: string; reference: string } }).job;
+
+    // Wrong idempotencyKey -> 404
+    const wrongForm = new FormData();
+    wrongForm.set("reference", jobA.reference);
+    wrongForm.set("idempotencyKey", "wrong-idempotency-key");
+    wrongForm.set("claimStatus", "NOT_CLAIMED");
+    wrongForm.set("note", "Cancelled");
+    const wrongRes = await call("/api/public/printing/claim", { method: "POST", headers: { origin }, body: wrongForm });
+    expect(wrongRes.status).toBe(404);
+
+    // Valid CLAIMED with PNG photo
+    const pngBytes = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x0d]);
+    const claimForm = new FormData();
+    claimForm.set("reference", jobA.reference);
+    claimForm.set("idempotencyKey", keyA);
+    claimForm.set("claimStatus", "CLAIMED");
+    claimForm.set("photo", new File([pngBytes], "claimed.png", { type: "image/png" }));
+    const claimRes = await call("/api/public/printing/claim", { method: "POST", headers: { origin }, body: claimForm });
+    expect(claimRes.status).toBe(200);
+    expect(await claimRes.json()).toMatchObject({ ok: true, claimStatus: "CLAIMED", hasClaimPhoto: true });
+
+    const detailA = await call(`/api/staff/operations/printing/${jobA.id}`, { headers: { cookie: staffCookie } });
+    expect(detailA.status).toBe(200);
+    expect((await detailA.json() as { job: { fulfillmentStatus: string; claimStatus: string; hasClaimPhoto: boolean } }).job).toMatchObject({
+      fulfillmentStatus: "COMPLETED",
+      claimStatus: "CLAIMED",
+      hasClaimPhoto: true
+    });
+
+    // Unauthenticated claim-photo -> 401; Staff -> 200
+    const unauthPhoto = await call(`/api/staff/printing/${jobA.id}/claim-photo`);
+    expect(unauthPhoto.status).toBe(401);
+    const staffPhoto = await call(`/api/staff/printing/${jobA.id}/claim-photo`, { headers: { cookie: staffCookie } });
+    expect(staffPhoto.status).toBe(200);
+    expect(staffPhoto.headers.get("cache-control")).toContain("no-store");
+
+    // 2. Submit job B and mark NOT_CLAIMED -> CANCELLED + balanceCentavos = 0
+    const keyB = `claim-key-b-${crypto.randomUUID()}`;
+    const resB = await call("/api/public/printing/submit", {
+      method: "POST",
+      headers: { origin },
+      body: buildPrintForm({ personName: "Claim User B", studentId: "20249102", category: "FULL_COLOR", pages: "3", idempotencyKey: keyB })
+    });
+    expect(resB.status).toBe(201);
+    const jobB = (await resB.json() as { job: { id: string; reference: string } }).job;
+
+    const notClaimedForm = new FormData();
+    notClaimedForm.set("reference", jobB.reference);
+    notClaimedForm.set("idempotencyKey", keyB);
+    notClaimedForm.set("claimStatus", "NOT_CLAIMED");
+    notClaimedForm.set("note", "Printer jam");
+    const ncRes = await call("/api/public/printing/claim", { method: "POST", headers: { origin }, body: notClaimedForm });
+    expect(ncRes.status).toBe(200);
+
+    const detailB = await call(`/api/staff/operations/printing/${jobB.id}`, { headers: { cookie: staffCookie } });
+    expect(detailB.status).toBe(200);
+    expect((await detailB.json() as { job: { fulfillmentStatus: string; claimStatus: string; balanceCentavos: number; claimNote: string } }).job).toMatchObject({
+      fulfillmentStatus: "CANCELLED",
+      claimStatus: "NOT_CLAIMED",
+      balanceCentavos: 0,
+      claimNote: "Printer jam"
+    });
+  });
 });

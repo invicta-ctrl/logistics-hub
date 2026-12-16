@@ -32,7 +32,7 @@ import { linkedPerson } from "./staff-directory";
 import { openReorder, stockOverview, updateReorder } from "./stock";
 import { heldPhoto, networkOf, readBatch, resolveReview, reviewDecisions, selfServiceCatalog, selfServiceRecords, selfServiceReview, syncEvents } from "./self-service";
 import { operationsOverview, printingJobDetail } from "./operations";
-import { listPrintPaperItems, recordPrintCorrection, recordPrintPayment, retryPublicPrintEmail, retryStaffPrintEmail, submitPrintJob, updatePrintFulfillment } from "./printing";
+import { listPrintPaperItems, printClaimPhoto, recordPrintCorrection, recordPrintPayment, recordPublicPrintClaim, retryPublicPrintEmail, retryStaffPrintEmail, submitPrintJob, updatePrintFulfillment } from "./printing";
 
 export type Env = {
   DB: D1Database;
@@ -121,7 +121,7 @@ const MAX_SYNC_BYTES = 12 * 1024 * 1024;
 /** Printing uploads cap at 10 MB for the file plus multipart framing. */
 const MAX_PRINT_BODY = 11 * 1024 * 1024;
 const PRINT_OP_DETAIL_PATH = /^\/api\/staff\/operations\/printing\/(PRN-[0-9a-f-]{36})$/;
-const PRINT_ACTION_PATH = /^\/api\/staff\/printing\/(PRN-[0-9a-f-]{36})\/(fulfillment|payments|corrections|retry-email)$/;
+const PRINT_ACTION_PATH = /^\/api\/staff\/printing\/(PRN-[0-9a-f-]{36})\/(fulfillment|payments|corrections|retry-email|claim-photo)$/;
 /** One display, two small and two detail JPEGs, plus bounded form framing. */
 const MAX_PHOTO_BODY = 2_300_000;
 // Paths still usable while an account must replace a password someone else set.
@@ -572,6 +572,9 @@ async function staffApi(request: Request, env: Env, url: URL, ctx?: ExecutionCon
     const result = await retryStaffPrintEmail(env.DB, env.EVIDENCE, env, account, printAction[1]!);
     return json(result.body, result.status);
   }
+  if (printAction?.[2] === "claim-photo" && method === "GET") {
+    return printClaimPhoto(env.DB, env.EVIDENCE, printAction[1]!);
+  }
   if (path === "/api/staff/reorders" && method === "POST") return json(await openReorder(env.DB, account, await body()), 201);
   const review = REVIEW_PATH.exec(path);
   if (review?.[2] === "resolve" && method === "POST") return json(await resolveReview(env.DB, env.EVIDENCE, account, review[1]!, await body()));
@@ -790,6 +793,15 @@ async function route(request: Request, env: Env, url: URL, ctx?: ExecutionContex
       return json({ error: "Too many retry attempts. Please wait a few minutes." }, 429, { "retry-after": "600" });
     }
     const result = await retryPublicPrintEmail(env.DB, env.EVIDENCE, env, await request.json().catch(() => null));
+    return json(result.body, result.status);
+  }
+  if (path === "/api/public/printing/claim") {
+    if (request.method !== "POST") return json({ error: "Method not allowed." }, 405, { allow: "POST" });
+    if (!sameOrigin(request, url)) return json({ error: "Invalid request origin." }, 403);
+    if (await throttled(env.DB, clientKey(request, "print-claim"), 30, 10 * 60_000)) {
+      return json({ error: "Too many claim updates from this network. Please wait a few minutes." }, 429, { "retry-after": "600" });
+    }
+    const result = await recordPublicPrintClaim(env.DB, env.EVIDENCE, await request.formData());
     return json(result.body, result.status);
   }
   if (path.startsWith("/api/staff/")) return measuredStaffApi(request, env, url, ctx, requestId);

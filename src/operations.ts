@@ -91,6 +91,10 @@ export type PrintingJobItem = {
   fulfillmentLabel: string;
   fulfilledAt: string | null;
   fulfilledByName: string | null;
+  claimStatus: "CLAIMED" | "NOT_CLAIMED" | null;
+  claimNote: string | null;
+  claimedAt: string | null;
+  hasClaimPhoto: boolean;
   notes: string | null;
   createdAt: string;
 };
@@ -147,6 +151,8 @@ export async function operationsOverview(db: D1Database, params: URLSearchParams
       j.email_status AS emailStatus,
       j.email_last_error AS emailLastError, j.email_sent_at AS emailSentAt,
       j.fulfillment_status AS fulfillmentStatus, j.fulfilled_at AS fulfilledAt,
+      j.claim_status AS claimStatus, j.claim_note AS claimNote, j.claimed_at AS claimedAt,
+      j.claim_photo_r2_key AS claimPhotoKey,
       fa.display_name AS fulfilledByName, j.notes, j.created_at AS createdAt,
       COALESCE((SELECT SUM(p.amount_centavos) FROM printing_payments p WHERE p.job_id = j.id), 0) AS paidCentavos
     FROM printing_jobs j
@@ -163,6 +169,8 @@ export async function operationsOverview(db: D1Database, params: URLSearchParams
     directoryPersonId: string | null; directoryAccountId: string | null;
     directoryDepartment: string | null; directorySource: string | null;
     fulfillmentStatus: PrintFulfillmentStatus; fulfilledAt: string | null; fulfilledByName: string | null;
+    claimStatus: "CLAIMED" | "NOT_CLAIMED" | null; claimNote: string | null; claimedAt: string | null;
+    claimPhotoKey: string | null;
     notes: string | null; createdAt: string; paidCentavos: number;
   }>();
 
@@ -177,8 +185,10 @@ export async function operationsOverview(db: D1Database, params: URLSearchParams
         if (Array.isArray(parsed) && parsed.length > 0) files = parsed;
       } catch { /* fallback */ }
     }
+    const { claimPhotoKey, ...rest } = row;
     return {
-      ...row,
+      ...rest,
+      hasClaimPhoto: Boolean(claimPhotoKey),
       files,
       categoryLabel: PRINT_CATEGORY_LABELS[row.category],
       fulfillmentLabel: PRINT_FULFILLMENT_LABELS[row.fulfillmentStatus],
@@ -471,6 +481,8 @@ export async function printingJobDetail(db: D1Database, jobId: string) {
       j.file_name AS fileName, j.file_mime AS fileMime, j.file_size AS fileSize,
       j.email_status AS emailStatus, j.email_attempts AS emailAttempts, j.email_last_error AS emailLastError,
       j.email_sent_at AS emailSentAt, j.fulfillment_status AS fulfillmentStatus, j.fulfilled_at AS fulfilledAt,
+      j.claim_status AS claimStatus, j.claim_note AS claimNote, j.claimed_at AS claimedAt,
+      j.claim_photo_r2_key AS claimPhotoKey,
       fa.display_name AS fulfilledByName, j.notes, j.created_at AS createdAt, j.updated_at AS updatedAt,
       COALESCE((SELECT SUM(p.amount_centavos) FROM printing_payments p WHERE p.job_id = j.id), 0) AS paidCentavos
     FROM printing_jobs j
@@ -482,6 +494,8 @@ export async function printingJobDetail(db: D1Database, jobId: string) {
     pages: number; rateCentavos: number; totalCentavos: number; fileName: string; fileMime: string;
     fileSize: number; emailStatus: PrintEmailStatus; emailAttempts: number; emailLastError: string | null;
     emailSentAt: string | null; fulfillmentStatus: PrintFulfillmentStatus; fulfilledAt: string | null;
+    claimStatus: "CLAIMED" | "NOT_CLAIMED" | null; claimNote: string | null; claimedAt: string | null;
+    claimPhotoKey: string | null;
     fulfilledByName: string | null; notes: string | null; createdAt: string; updatedAt: string; paidCentavos: number;
   }>();
   if (!job) throw new InputError(404, "Printing job not found.");
@@ -499,9 +513,11 @@ export async function printingJobDetail(db: D1Database, jobId: string) {
   const balanceCentavos = usageType === "USC" || job.fulfillmentStatus === "CANCELLED" ? 0 : Math.max(0, job.totalCentavos - job.paidCentavos);
   const paymentStatus = derivePaymentStatus(job.totalCentavos, job.paidCentavos, usageType);
 
+  const { claimPhotoKey, ...jobRest } = job;
   return {
     job: {
-      ...job,
+      ...jobRest,
+      hasClaimPhoto: Boolean(claimPhotoKey),
       usageType,
       categoryLabel: PRINT_CATEGORY_LABELS[job.category],
       fulfillmentLabel: PRINT_FULFILLMENT_LABELS[job.fulfillmentStatus],

@@ -59,6 +59,10 @@ type PrintingJob = {
   fulfillmentLabel: string;
   fulfilledAt: string | null;
   fulfilledByName: string | null;
+  claimStatus?: "CLAIMED" | "NOT_CLAIMED" | null;
+  claimNote?: string | null;
+  claimedAt?: string | null;
+  hasClaimPhoto?: boolean;
   notes: string | null;
   createdAt: string;
 };
@@ -345,6 +349,18 @@ export async function operationsWorkspace(): Promise<void> {
             </div>
           ` : ""}
 
+          ${job.claimStatus || job.hasClaimPhoto ? html`
+            <section class="op-sheet-section" aria-labelledby="sheet-claim-title">
+              <h3 id="sheet-claim-title">Claim &amp; documentation</h3>
+              <p>
+                <span class="tag ${job.claimStatus === "CLAIMED" ? "tag--ok" : "tag--warn"}">${job.claimStatus === "CLAIMED" ? "Claimed" : "Not claimed"}</span>
+                ${job.claimedAt ? html` <span class="muted">· ${formatDateTime(job.claimedAt)}</span>` : ""}
+              </p>
+              ${job.claimNote ? html`<p class="muted">${job.claimNote}</p>` : ""}
+              ${job.hasClaimPhoto ? html`<p><img src="/api/staff/printing/${job.id}/claim-photo" alt="Print claim documentation photo" style="max-width:100%;max-height:260px;border-radius:var(--radius);border:1px solid var(--line)" /></p>` : ""}
+            </section>
+          ` : ""}
+
           <section class="op-sheet-section" aria-labelledby="sheet-fulfillment-title">
             <h3 id="sheet-fulfillment-title">Printing fulfillment</h3>
             <form class="op-sheet-form" id="sheet-fulfillment-form">
@@ -599,6 +615,7 @@ export async function operationsWorkspace(): Promise<void> {
                   <span class="tag ${emailTagClass(job.emailStatus)}">${emailLabel(job.emailStatus)}</span>
                   <span class="tag">${job.fulfillmentLabel}</span>
                   <span class="tag ${paymentTagClass(job.paymentStatus)}">${PRINT_PAYMENT_LABELS[job.paymentStatus]}</span>
+                  ${job.claimStatus === "CLAIMED" ? html`<span class="tag tag--ok">Claimed</span>` : job.claimStatus === "NOT_CLAIMED" ? html`<span class="tag tag--warn">Not claimed</span>` : ""}
                 </div>
               </div>
               <div class="op-row__end">

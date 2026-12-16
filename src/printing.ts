@@ -28,6 +28,8 @@ export const PRINT_JOB_ID = /^PRN-[0-9a-f-]{36}$/;
 const PRINT_REFERENCE_PATTERN = /^PR-(?:\d{4,}|[0-9A-HJ-NP-TV-Z]{4}-[0-9A-HJ-NP-TV-Z]{4})$/;
 const IDEMPOTENCY_KEY = /^[A-Za-z0-9-]{8,80}$/;
 const TEMP_PREFIX = "printing-tmp/";
+const CLAIM_PREFIX = "printing-claim/";
+const MAX_CLAIM_PHOTO_BYTES = 5 * 1024 * 1024;
 const TEMP_TTL_MS = 24 * 60 * 60 * 1000;
 
 export type PrintEmailEnv = {
@@ -1018,3 +1020,111 @@ export async function recordPrintCorrection(
 }
 
 export { PRINT_CATEGORIES };
+
+function detectClaimImageSignature(bytes: Uint8Array): { mime: string; ext: string } | null {
+  if (bytes.byteLength === 0 || bytes.byteLength > MAX_CLAIM_PHOTO_BYTES) return null;
+  if (bytes.length >= 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) {
+    return { mime: "image/jpeg", ext: "jpg" };
+  }
+  if (bytes.length >= 8 && ascii(bytes, 0, 8) === "\x89PNG\r\n\x1a\n") {
+    return { mime: "image/png", ext: "png" };
+  }
+  if (bytes.length >= 12 && ascii(bytes, 0, 4) === "RIFF" && ascii(bytes, 8, 12) === "WEBP") {
+    return { mime: "image/webp", ext: "webp" };
+  }
+  return null;
+}
+
+export async function recordPublicPrintClaim(
+  db: D1Database,
+  bucket: R2Bucket,
+  form: FormData
+): Promise<{ status: number; body: Record<string, unknown> }> {
+  const reference = typeof form.get("reference") === "string" ? String(form.get("reference")).trim().toUpperCase() : "";
+  const idempotencyKey = typeof form.get("idempotencyKey") === "string" ? String(form.get("idempotencyKey")).trim() : "";
+  if (!PRINT_REFERENCE_PATTERN.test(reference) || !IDEMPOTENCY_KEY.test(idempotencyKey)) {
+    throw new InputError(400, "Invalid claim reference.");
+  }
+
+  const rawStatus = typeof form.get("claimStatus") === "string" ? String(form.get("claimStatus")).trim().toUpperCase() : "";
+  if (rawStatus !== "CLAIMED" && rawStatus !== "NOT_CLAIMED") {
+    throw new InputError(400, "Choose whether you claimed the print or did not claim it.");
+  }
+  const claimStatus = rawStatus as "CLAIMED" | "NOT_CLAIMED";
+
+  const job = await db.prepare(
+    "SELECT id, reference FROM printing_jobs WHERE reference = ? AND idempotency_key = ? LIMIT 1"
+  ).bind(reference, idempotencyKey).first<{ id: string; reference: string }>();
+  if (!job) {
+    throw new InputError(404, "Printing submission not found.");
+  }
+
+  const photoEntry = form.get("photo");
+  let photoKey: string | null = null;
+  if (photoEntry instanceof File && photoEntry.size > 0) {
+    if (photoEntry.size > MAX_CLAIM_PHOTO_BYTES) {
+      throw new InputError(400, "Photo must be a JPEG, PNG, or WebP image under 5 MB.");
+    }
+    const bytes = new Uint8Array(await photoEntry.arrayBuffer());
+    const sig = detectClaimImageSignature(bytes);
+    if (!sig) {
+      throw new InputError(400, "Photo must be a valid JPEG, PNG, or WebP image under 5 MB.");
+    }
+    photoKey = `${CLAIM_PREFIX}${job.id}.${sig.ext}`;
+    await bucket.put(photoKey, bytes, {
+      httpMetadata: { contentType: sig.mime },
+      customMetadata: { reference: job.reference }
+    });
+  }
+
+  const now = new Date().toISOString();
+  if (claimStatus === "CLAIMED") {
+    if (!photoKey) {
+      throw new InputError(400, "Take or attach a photo of your claimed print.");
+    }
+    const note = cleanText(form.get("note"), "Note", 300, false);
+    await db.batch([
+      db.prepare(`UPDATE printing_jobs
+        SET claim_status = 'CLAIMED', claim_photo_r2_key = ?, claim_note = ?, claimed_at = ?,
+            fulfillment_status = 'COMPLETED', fulfilled_at = COALESCE(fulfilled_at, ?), updated_at = ?
+        WHERE id = ?`).bind(photoKey, note, now, now, now, job.id),
+      audit(db, null, "PRINT_CLAIMED", "PRINTING", job.id, { reference: job.reference, ...(note ? { note } : {}) }),
+      db.prepare(BUMP_REVISION)
+    ]);
+    return {
+      status: 200,
+      body: { ok: true, claimStatus: "CLAIMED", claimNote: note, claimedAt: now, hasClaimPhoto: true }
+    };
+  }
+
+  const reason = cleanText(form.get("note"), "Reason", 300, true)!;
+  await db.batch([
+    db.prepare(`UPDATE printing_jobs
+      SET claim_status = 'NOT_CLAIMED', claim_photo_r2_key = COALESCE(?, claim_photo_r2_key),
+          claim_note = ?, claimed_at = ?, fulfillment_status = 'CANCELLED', updated_at = ?
+      WHERE id = ?`).bind(photoKey, reason, now, now, job.id),
+    audit(db, null, "PRINT_NOT_CLAIMED", "PRINTING", job.id, { reference: job.reference, note: reason }),
+    db.prepare(BUMP_REVISION)
+  ]);
+  return {
+    status: 200,
+    body: { ok: true, claimStatus: "NOT_CLAIMED", claimNote: reason, claimedAt: now, hasClaimPhoto: Boolean(photoKey) }
+  };
+}
+
+export async function printClaimPhoto(db: D1Database, bucket: R2Bucket, jobId: string): Promise<Response> {
+  if (!PRINT_JOB_ID.test(jobId)) throw new InputError(404, "Claim photo not found.");
+  const key = await db.prepare("SELECT claim_photo_r2_key AS claimPhotoKey FROM printing_jobs WHERE id = ?")
+    .bind(jobId).first<string>("claimPhotoKey");
+  const object = key ? await bucket.get(key) : null;
+  if (!object) throw new InputError(404, "Claim photo not found.");
+  return new Response(object.body, {
+    headers: {
+      "content-type": object.httpMetadata?.contentType ?? "image/jpeg",
+      "cache-control": "private, no-store",
+      "x-content-type-options": "nosniff",
+      "cross-origin-resource-policy": "same-origin",
+      "content-disposition": "inline"
+    }
+  });
+}
