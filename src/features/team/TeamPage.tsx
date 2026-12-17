@@ -69,7 +69,7 @@ const STATUS_LABEL: Record<TeamTask["status"], string> = { OPEN: "Open", IN_PROG
 export function TeamPage({ session }: { session: Session }) {
   const today = React.useMemo(() => ISO_TODAY(), []);
   const [data, setData] = React.useState<TeamAnswer | null>(null);
-  const [statusText, setStatusText] = React.useState("Connecting…");
+  const statusRef = React.useRef<HTMLParagraphElement | null>(null);
   const [filter, setFilter] = React.useState<TaskFilter>("ALL");
   const [currentMonth, setCurrentMonth] = React.useState(today.slice(0, 7));
   const [selectedDay, setSelectedDay] = React.useState(today);
@@ -91,17 +91,12 @@ export function TeamPage({ session }: { session: Session }) {
 
   React.useEffect(() => {
     document.title = "Team · Logistics Hub";
-    const statusEl = { dataset: { state: "connecting" }, textContent: "Connecting…", title: "" } as unknown as HTMLElement;
     const poll = live<TeamAnswer>("/api/staff/team", {
       interval: 20_000,
-      status: () => {
-        setStatusText(statusEl.textContent ?? "Live");
-        return statusEl;
-      },
+      status: () => statusRef.current,
       onData: (next) => setData(next),
       onError: (err) => {
         if (err.status === 401) expired();
-        else setStatusText(err.message);
       }
     });
     pollRef.current = poll;
@@ -225,7 +220,7 @@ export function TeamPage({ session }: { session: Session }) {
           </p>
         </div>
         <div className="flex items-center gap-3">
-          <span className="text-xs font-medium text-faint">{statusText}</span>
+          <p ref={statusRef} className="live-status text-xs font-medium text-faint" aria-live="polite">Connecting…</p>
           <Button
             variant="primary"
             onClick={() => {

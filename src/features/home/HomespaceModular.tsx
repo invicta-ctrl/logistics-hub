@@ -16,7 +16,7 @@ import {
   parseHomespacePrefs
 } from "../../homespace-policy";
 import { type Session } from "../../staff-shell";
-import { api, failure, formatDate, navigate, toast } from "../../ui";
+import { api, expired, failure, formatDate, live, navigate, toast } from "../../ui";
 
 type HomeTeamData = {
   tasks: Array<{ id: string; title: string; status: string; dueDate: string | null; assigneeName: string | null }>;
@@ -41,23 +41,33 @@ export function HomespaceModular({
   onPrefsAppliedRef.current = onPrefsApplied;
   const prefsRef = React.useRef(prefs);
   prefsRef.current = prefs;
+  const prefsPollRef = React.useRef<{ refresh: () => Promise<void> } | null>(null);
+  const teamPollRef = React.useRef<{ refresh: () => Promise<void> } | null>(null);
 
   React.useEffect(() => {
-    let alive = true;
-    void api<{ prefs: HomespacePrefs }>("/api/staff/home/preferences")
-      .then((res) => {
-        if (!alive || !res?.prefs) return;
+    const prefsPoll = live<{ prefs: HomespacePrefs }>("/api/staff/home/preferences", {
+      interval: 120_000,
+      onData: (res) => {
+        if (!res?.prefs) return;
         const parsed = parseHomespacePrefs(res.prefs);
         setPrefs(parsed);
         onPrefsAppliedRef.current(parsed);
-      })
-      .catch(() => undefined);
-
-    void api<HomeTeamData>("/api/staff/team")
-      .then((res) => {
-        if (alive && res?.tasks) setTeam(res);
-      })
-      .catch(() => undefined);
+      },
+      onError: (err) => {
+        if (err.status === 401) expired();
+      }
+    });
+    const teamPoll = live<HomeTeamData>("/api/staff/team", {
+      interval: 60_000,
+      onData: (res) => {
+        if (res?.tasks) setTeam(res);
+      },
+      onError: (err) => {
+        if (err.status === 401) expired();
+      }
+    });
+    prefsPollRef.current = prefsPoll;
+    teamPollRef.current = teamPoll;
 
     const onOpenPersonalize = () => {
       setDraft(JSON.parse(JSON.stringify(prefsRef.current)) as HomespacePrefs);
@@ -66,7 +76,8 @@ export function HomespaceModular({
     const btn = document.querySelector("#home-customize");
     btn?.addEventListener("click", onOpenPersonalize);
     return () => {
-      alive = false;
+      prefsPoll.stop();
+      teamPoll.stop();
       btn?.removeEventListener("click", onOpenPersonalize);
     };
   }, []);
@@ -78,8 +89,7 @@ export function HomespaceModular({
         body: JSON.stringify({ status: "DONE" })
       });
       toast("Task completed.");
-      const next = await api<HomeTeamData>("/api/staff/team").catch(() => null);
-      if (next) setTeam(next);
+      await teamPollRef.current?.refresh();
     } catch (err) {
       toast(failure(err), "error");
     }
@@ -97,6 +107,7 @@ export function HomespaceModular({
       onPrefsApplied(saved.prefs);
       setSheetOpen(false);
       toast("Homespace saved.");
+      void prefsPollRef.current?.refresh();
     } catch (err) {
       toast(failure(err), "error");
     } finally {

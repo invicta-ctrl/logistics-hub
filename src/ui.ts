@@ -1,4 +1,3 @@
-import { type VisualItem, itemIconSvg, resolveItemVisual } from "./item-icons";
 import { LABELS } from "./catalog-policy";
 import { frameByPhoto, seatOnPedestal, unframe } from "./photo-frame";
 import { confirmDiscard, confirmSessionEnded, entryState, hasUnsaved, raiseQuestion, trackEdits, warnOnUnload } from "./unsaved";
@@ -99,13 +98,6 @@ const ICONS = {
 
 export type IconName = keyof typeof ICONS;
 
-/** A fixed frame always contains a local icon, beneath a selected photo while it loads. */
-export function itemVisual(item: VisualItem, url: (id: string) => string, className = "", meaningful = false): Html {
-  const visual = resolveItemVisual(item);
-  const key = visual.type === "PHOTO" ? visual.fallback.key : visual.icon.key;
-  return html`<span class="item-visual ${className}">${raw(itemIconSvg(key))}${visual.type === "PHOTO"
-    ? html`<img class="item-visual__photo" data-item-photo data-photo="${visual.photoId}" src="${url(visual.photoId)}" alt="${meaningful ? `Photo of ${item.name}` : ""}" width="160" height="160" loading="lazy" decoding="async" />` : ""}</span>`;
-}
 const thumbnailVersions = new Map<string, number>();
 /**
  * A thumbnail's address. `version` (staff lists pass the item's last change, which a new photo, a cleaned picture and its removal all
@@ -128,9 +120,6 @@ export function refreshItemThumbnail(id: string): void {
     }
   }
 }
-
-export const thumbImg = (item: VisualItem & { photo?: string | null }): Html =>
-  itemVisual({ ...item, photoId: item.photo }, itemThumbnailUrl, "item-thumb");
 
 // Resource events do not bubble. Capture lets redraws share one fallback handler without per-row listeners.
 document.addEventListener("load", (event) => {
@@ -674,7 +663,7 @@ export function keepFor(account: string, urls: readonly string[]): void {
   keptFor = account;
 }
 /** Forgets every answer kept for the account, and any read started early: the next page asks the Worker afresh. */
-export function forgetKept(): void { kept.clear(); keptFor = ""; early.clear(); }
+export function forgetKept(): void { kept.clear(); keptFor = ""; early.clear(); earlyLive.clear(); }
 const keepAnswer = (url: string, etag: string, data: unknown) => { if (keptFor && keepable.has(url) && etag) kept.set(url, { etag, data, at: new Date().toISOString() }); };
 
 /**
@@ -704,6 +693,14 @@ export function slowNetwork(): boolean {
 }
 
 const early = new Map<string, { at: number; answer: Promise<unknown> }>();
+const earlyLive = new Map<string, { at: number; etag: string; response: Promise<Response> }>();
+/** Starts an ETag-aware fetch early for a `live()` endpoint so route boot and data load run in parallel. */
+export function prefetchLive(url: string): void {
+  const etag = kept.get(url)?.etag ?? "";
+  const response = fetch(url, { credentials: "same-origin", headers: etag ? { "if-none-match": etag } : {} });
+  response.catch(() => undefined);
+  earlyLive.set(url, { at: Date.now(), etag, response });
+}
 /** Starts a read now (a cold staff page asks who is signed in while its code loads); `takePrefetched` hands the answer over once. */
 export function prefetch(url: string, essential = false): void {
   if (slowNetwork() && !essential) return;
@@ -831,7 +828,11 @@ export function live<T>(url: string, options: LiveOptions<T>): { refresh: () => 
     inFlight = abort;
     const limit = window.setTimeout(() => abort.abort(), LIVE_TIMEOUT);
     try {
-      const response = await fetch(url, { credentials: "same-origin", headers: etag ? { "if-none-match": etag } : {}, signal: abort.signal });
+      const prefetched = id === 1 ? earlyLive.get(url) : undefined;
+      if (prefetched) earlyLive.delete(url);
+      const response = prefetched && Date.now() - prefetched.at < 10_000 && prefetched.etag === etag
+        ? await prefetched.response
+        : await fetch(url, { credentials: "same-origin", headers: etag ? { "if-none-match": etag } : {}, signal: abort.signal });
       if (response.status === 200) {
         const data = await response.json() as T;
         if (stopped || id <= accepted) return !stopped;

@@ -174,7 +174,7 @@ const elsewhere = (session: Session, section: Section): string | null =>
   // Staff of other departments and officers have their account page only (the Worker refuses the rest anyway).
   (session.mustChangePassword || session.hub === false) && section !== "account" ? "/staff/account" : null;
 /** The reads a page move may draw from at once (ui.ts): catalog-shaped, the same for every account, and never about a borrower. */
-const KEPT = ["/api/staff/inventory", "/api/staff/stock", "/api/staff/locations", "/api/staff/kits", "/api/staff/team", "/api/staff/assist/consolidation"];
+const KEPT = ["/api/staff/inventory", "/api/staff/stock", "/api/staff/locations", "/api/staff/kits", "/api/staff/team", "/api/staff/assist/consolidation", "/api/staff/home/preferences"];
 const keep = (session: Session) => {
   noteBuild(session.build);
   known = session.mustChangePassword || session.hub === false ? null : session;

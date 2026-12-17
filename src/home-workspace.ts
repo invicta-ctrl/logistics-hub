@@ -3,7 +3,7 @@ import * as React from "react";
 import { type HomespacePrefs } from "./homespace-policy";
 import type { CalendarLoan, CoordinatorCheck, CoordinatorState, HomeView } from "./home-views";
 import { type AttentionGroup, ageOf, loadSession, shell, supplyAttention } from "./staff-shell";
-import { ApiError, type Html, api, emptyState, expired, failure, formatDateTime, html, icon, live, mount, navigate, onLeave, plural } from "./ui";
+import { ApiError, type Html, api, emptyState, expired, failure, formatDateTime, html, icon, live, mount, navigate, onLeave, plural, prefetchLive } from "./ui";
 
 /*
  * Home (/staff/home) and Attention (/staff/attention). Home is four groups (V1.16.4 §4.1): what needs attention, three entries a reason
@@ -194,6 +194,10 @@ function startInsights(path: string): void {
 async function homePage(): Promise<void> {
   const params = new URLSearchParams(window.location.search);
   if (QUEUE_KEYS.some((key) => params.has(key))) { navigate(`/staff/attention?${params}`, true); return; }
+  prefetchLive("/api/staff/home/preferences");
+  prefetchLive("/api/staff/team");
+  const mountMod = import("./app/react-mount");
+  const homeMod = import("./features/home/HomespaceModular");
   const session = await loadSession("home");
   if (!session) return;
   document.title = "Home · Staff workspace";
@@ -390,7 +394,7 @@ async function homePage(): Promise<void> {
     listAttn.hidden = currentView !== "list" || vis.get("attention") === false;
     document.querySelector<HTMLElement>("#home-insights-box")!.closest("section")!.hidden = vis.get("insights") === false;
   };
-  void Promise.all([import("./app/react-staff"), import("./features/home/HomespaceModular")]).then(
+  void Promise.all([mountMod, homeMod]).then(
     ([{ renderReactInto }, { HomespaceModular }]) => {
       if (!modularBox.isConnected) return;
       renderReactInto(

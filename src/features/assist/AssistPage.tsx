@@ -45,7 +45,7 @@ const DOMAIN_LABELS: Record<Domain, string> = {
 export function AssistPage() {
   const [domain, setDomain] = React.useState<Domain>("ALL");
   const [data, setData] = React.useState<ConsolidationAnswer | null>(null);
-  const [statusText, setStatusText] = React.useState("Connecting…");
+  const statusRef = React.useRef<HTMLParagraphElement | null>(null);
   const [busyId, setBusyId] = React.useState<string | null>(null);
   const [query, setQuery] = React.useState("");
   const [recognizing, setRecognizing] = React.useState(false);
@@ -54,17 +54,12 @@ export function AssistPage() {
 
   React.useEffect(() => {
     document.title = "Assist · Logistics Hub";
-    const statusEl = { dataset: { state: "connecting" }, textContent: "Connecting…", title: "" } as unknown as HTMLElement;
     const poll = live<ConsolidationAnswer>("/api/staff/assist/consolidation", {
       interval: 30_000,
-      status: () => {
-        setStatusText(statusEl.textContent ?? "Live");
-        return statusEl;
-      },
+      status: () => statusRef.current,
       onData: (next) => setData(next),
       onError: (err) => {
         if (err.status === 401) expired();
-        else setStatusText(err.message);
       }
     });
     pollRef.current = poll;
@@ -135,7 +130,7 @@ export function AssistPage() {
               : "Scanning records for matches and cleanup…"}
           </p>
         </div>
-        <span className="text-xs font-medium text-faint">{statusText}</span>
+        <p ref={statusRef} className="live-status text-xs font-medium text-faint" aria-live="polite">Connecting…</p>
       </header>
 
       <Card>

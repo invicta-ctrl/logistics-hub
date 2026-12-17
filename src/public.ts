@@ -1,5 +1,5 @@
 import { Folds, ListPager, foldMarkup, landOn, landOnFold, onLayoutChange, onPhone, stickBelow } from "./pager";
-import { CREST, MARK, type Html, animateNumber, app, categoryName, emptyState, html, icon, itemThumbnailUrl, itemVisual, label, live, mount, navigate, onLeave, ownQuery, plural, preservingFocus, sheet, sheetContent, thumbImg, units, writeParams } from "./ui";
+import { CREST, MARK, type Html, animateNumber, app, categoryName, emptyState, html, icon, itemThumbnailUrl, label, live, mount, navigate, onLeave, ownQuery, plural, preservingFocus, sheet, sheetContent, units, writeParams } from "./ui";
 import { UNSORTED_CATEGORY } from "./catalog-policy";
 
 /** A–Z groups by category name, with the catch-all "Others" (and unsorted items) last rather than wherever its first item falls. */
@@ -61,13 +61,13 @@ function availability(item: LendingItem, id = ""): Html {
  * is, and how to borrow or take it. While Self-Service is open and the item is not all out, it also offers to record it there, on the
  * visitor's phone. It shows only what the public catalog already publishes: no place, borrower or return date.
  */
-function lendingSheetBody(item: LendingItem | undefined, selfService: Catalog["selfService"]): Html {
+function lendingSheetBody(item: LendingItem | undefined, selfService: Catalog["selfService"], drawVisual: typeof import("./item-visual").itemVisual): Html {
   if (!item) return html`<p class="lend-sheet__gone">This item is no longer on the Lending Hub.</p>`;
   const consumable = item.itemType === "Consumable";
   const usc = item.audience === "USC_STAFF_ONLY";
   const recordable = selfService === "open" && item.available > 0;
   return html`<div class="lend-sheet">
-    <div class="lend-sheet__stage">${itemVisual({ ...item, photoId: item.photo }, (id) => itemThumbnailUrl(id, "public", "detail"), "lend-sheet__visual", true)}</div>
+    <div class="lend-sheet__stage">${drawVisual({ ...item, photoId: item.photo }, (id) => itemThumbnailUrl(id, "public", "detail"), "lend-sheet__visual", true)}</div>
     <div class="lend-sheet__facts">${availability(item)}<p class="lend-sheet__what">${consumable ? "Taken and not returned." : "Borrow it and bring it back."}${usc ? " For USC use only." : ""}</p></div>
     ${recordable ? html`<section class="lend-sheet__self" aria-labelledby="lend-self-title">
       <h3 id="lend-self-title">At the office? Record it yourself.</h3>
@@ -166,8 +166,9 @@ export function landing(): void {
   });
 }
 
-export function lending(): void {
+export async function lending(): Promise<void> {
   document.title = "Lending Hub · Department of Logistics";
+  const visualMod = import("./item-visual");
   page(html`<main id="main-content">
     <div class="page-intro">
       <div class="container">
@@ -220,6 +221,7 @@ export function lending(): void {
   const folds = new Folds();
   onLeave(stickBelow(results, document.querySelector<HTMLElement>(".filterbar")));
 
+  const { itemVisual, thumbImg } = await visualMod;
   // Each row is one button, named by the item, whose target covers the row (V1.16.8): pressing it opens the item's sheet.
   const row = (item: LendingItem) => html`<li class="catalogue__row catalogue__row--open ${changed.has(item.id) ? "is-changed" : ""}" data-key="${item.id}">${thumbImg(item)}
     <div class="catalogue__main"><h3 class="catalogue__name"><button type="button" class="catalogue__open" data-open-item="${item.id}" aria-haspopup="dialog" aria-describedby="avail-${item.id}">${item.name}</button></h3>${terms(item) ? html`<p class="catalogue__meta">${terms(item)}</p>` : ""}</div>${availability(item, `avail-${item.id}`)}<span class="catalogue__chevron" aria-hidden="true">${icon("next")}</span></li>`;
@@ -243,8 +245,8 @@ export function lending(): void {
     if (!openId || !catalog) return;
     const item = catalog.items.find((entry) => entry.id === openId);
     const body = dialog.querySelector(".sheet__body");
-    if (body) mount(body, lendingSheetBody(item, catalog.selfService));
-    else mount(dialog, sheetContent(item ? categoryName(item.category) : "Lending Hub", item?.name ?? "Item", lendingSheetBody(item, catalog.selfService), "lend-sheet-title"));
+    if (body) mount(body, lendingSheetBody(item, catalog.selfService, itemVisual));
+    else mount(dialog, sheetContent(item ? categoryName(item.category) : "Lending Hub", item?.name ?? "Item", lendingSheetBody(item, catalog.selfService, itemVisual), "lend-sheet-title"));
   };
   const showItem = (id: string, origin: Element | null) => {
     if (!catalog) return;

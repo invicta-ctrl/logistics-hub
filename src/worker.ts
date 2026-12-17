@@ -600,7 +600,14 @@ async function staffApi(request: Request, env: Env, url: URL, ctx?: ExecutionCon
   if (keeping && method === "POST") return json(await keepBoth(env.DB, account, keeping[1]!));
   if (path === "/api/staff/attention/summary" && method === "GET") return revisioned(request, env.DB, () => attentionSummary(env.DB), hourSalt());
   if (path === "/api/staff/home" && method === "GET") return json(await resumable(env.DB, account));
-  if (path === "/api/staff/home/preferences" && method === "GET") return json(await getHomespacePrefs(env.DB, account.accountId), 200, { "cache-control": "private, no-store" });
+  if (path === "/api/staff/home/preferences" && method === "GET") {
+    const result = await getHomespacePrefs(env.DB, account.accountId);
+    const etag = `W/"prefs-${account.accountId}-${result.updatedAt ?? "default"}"`;
+    if (request.headers.get("if-none-match") === etag) {
+      return new Response(null, { status: 304, headers: { etag, "cache-control": "private, no-store" } });
+    }
+    return json(result, 200, { etag, "cache-control": "private, no-store" });
+  }
   if (path === "/api/staff/home/preferences" && method === "PUT") return json(await saveHomespacePrefs(env.DB, account, await body()));
   if (path === "/api/staff/assist/consolidation" && method === "GET") return revisioned(request, env.DB, () => consolidationOverview(env.DB), hourSalt(), "private, no-store");
   if (path === "/api/staff/assist/consolidation/apply" && method === "POST") return json(await applyConsolidation(env.DB, account, await body()));

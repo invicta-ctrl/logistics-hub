@@ -367,7 +367,7 @@ export async function staffDirectory(): Promise<void> {
       root.append(host);
     }
     const target = host;
-    void Promise.all([import("./app/react-staff"), import("./features/directory/DirectorySyncSheet")]).then(
+    void Promise.all([import("./app/react-mount"), import("./features/directory/DirectorySyncSheet")]).then(
       ([{ renderReactInto }, { DirectorySyncSheet }]) => {
         const render = (open: boolean) => {
           renderReactInto(

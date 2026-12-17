@@ -5,9 +5,10 @@ import { type Preset, bindQuantityEditor, movementTitle, quantityEditor, signed 
 import { type OpenUnit, bindOpenUnits, sealedLine } from "./open-unit-panel";
 import { ListPager, landOn, onLayoutChange } from "./pager";
 import { UP_TO_ITEMS, loadSession, markCurrent, shell } from "./staff-shell";
+import { itemVisual } from "./item-visual";
 import {
   type Html, api, categoryName, emptyState, expired, failure, formatDate, formatDateTime, formatTime, html, icon, label, live, mount,
-  bindRowActionMenus, formatQuantity, itemThumbnailUrl, itemVisual, officeDay, onLeave, plural, preservingFocus, rowActionMenu, sheet as createSheet, sheetContent, toast, units, working, writeParams
+  bindRowActionMenus, formatQuantity, itemThumbnailUrl, officeDay, onLeave, plural, preservingFocus, rowActionMenu, sheet as createSheet, sheetContent, toast, units, working, writeParams
 } from "./ui";
 
 type StockItem = {

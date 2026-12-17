@@ -27,16 +27,17 @@ type MemberRow = {
   hasAvatar: number;
 };
 
-async function dolMembers(db: D1Database) {
-  const { results } = await db.prepare(`
-    SELECT a.id, a.username, a.display_name AS displayName, a.role, g.value AS groupValue,
-      p.id AS personId, p.position, CASE WHEN p.avatar_media_id IS NOT NULL THEN 1 ELSE 0 END AS hasAvatar
-    FROM staff_accounts a
-    LEFT JOIN system_settings g ON g.key = 'account_access:' || a.id
-    LEFT JOIN staff_directory p ON p.account_id = a.id AND p.active = 1
-    WHERE a.active = 1
-    ORDER BY a.display_name COLLATE NOCASE
-  `).all<MemberRow>();
+const DOL_MEMBERS_SQL = `
+  SELECT a.id, a.username, a.display_name AS displayName, a.role, g.value AS groupValue,
+    p.id AS personId, p.position, CASE WHEN p.avatar_media_id IS NOT NULL THEN 1 ELSE 0 END AS hasAvatar
+  FROM staff_accounts a
+  LEFT JOIN system_settings g ON g.key = 'account_access:' || a.id
+  LEFT JOIN staff_directory p ON p.account_id = a.id AND p.active = 1
+  WHERE a.active = 1
+  ORDER BY a.display_name COLLATE NOCASE
+`;
+
+function mapDolMembers(results: MemberRow[]) {
   return results
     .filter((row) => hubAccess({ role: row.role, group: row.groupValue }))
     .map((row) => ({
@@ -50,14 +51,19 @@ async function dolMembers(db: D1Database) {
     }));
 }
 
+async function dolMembers(db: D1Database) {
+  const { results } = await db.prepare(DOL_MEMBERS_SQL).all<MemberRow>();
+  return mapDolMembers(results);
+}
+
 async function assertHubMember(db: D1Database, accountId: string) {
   const members = await dolMembers(db);
   if (!members.some((m) => m.id === accountId)) throw new InputError(400, "Choose an active DoL staff member.");
 }
 
 export async function teamOverview(db: D1Database) {
-  const [members, tasksRes, eventsRes, loansRes, checksRes] = await Promise.all([
-    dolMembers(db),
+  const [membersRes, tasksRes, eventsRes, loansRes, checksRes] = await db.batch([
+    db.prepare(DOL_MEMBERS_SQL),
     db.prepare(`SELECT t.id, t.title, t.notes, t.status, t.priority, t.due_date AS dueDate,
         t.assignee_id AS assigneeId, a.display_name AS assigneeName, t.linked_href AS linkedHref,
         t.created_by AS createdBy, c.display_name AS createdByName, t.created_at AS createdAt, t.updated_at AS updatedAt, t.completed_at AS completedAt
@@ -68,29 +74,29 @@ export async function teamOverview(db: D1Database) {
         CASE t.priority WHEN 'URGENT' THEN 0 WHEN 'NORMAL' THEN 1 ELSE 2 END,
         COALESCE(t.due_date, '9999-99-99') ASC,
         t.created_at DESC
-      LIMIT 200`).all(),
+      LIMIT 200`),
     db.prepare(`SELECT e.id, e.title, e.notes, e.event_date AS eventDate, e.start_time AS startTime, e.end_time AS endTime,
         e.category, e.owner_id AS ownerId, a.display_name AS ownerName, e.created_at AS createdAt, e.updated_at AS updatedAt
       FROM team_events e
       LEFT JOIN staff_accounts a ON a.id = e.owner_id
       ORDER BY e.event_date ASC, COALESCE(e.start_time, '99:99') ASC
-      LIMIT 200`).all(),
+      LIMIT 200`),
     db.prepare(`SELECT l.id, i.name AS itemName, l.borrower_name AS borrowerName, l.return_by AS returnBy
       FROM loans l JOIN items i ON i.id = l.item_id
       WHERE l.status = 'OUT' AND l.return_by IS NOT NULL
-      ORDER BY l.return_by ASC LIMIT 120`).all(),
+      ORDER BY l.return_by ASC LIMIT 120`),
     db.prepare(`SELECT la.id, lp.path AS place, la.status, la.updated_at AS updatedAt
       FROM location_audits la LEFT JOIN location_paths lp ON lp.id = la.location_id
       WHERE la.status IN ('OPEN', 'PAUSED')
-      ORDER BY la.updated_at DESC LIMIT 40`).all()
+      ORDER BY la.updated_at DESC LIMIT 40`)
   ]);
 
   return {
-    members,
-    tasks: tasksRes.results,
-    events: eventsRes.results,
-    linkedLoans: loansRes.results,
-    openChecks: checksRes.results
+    members: mapDolMembers((membersRes?.results ?? []) as MemberRow[]),
+    tasks: tasksRes?.results ?? [],
+    events: eventsRes?.results ?? [],
+    linkedLoans: loansRes?.results ?? [],
+    openChecks: checksRes?.results ?? []
   };
 }
 

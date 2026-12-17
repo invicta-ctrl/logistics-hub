@@ -31,7 +31,7 @@ export function bulkBar(bar: HTMLElement, _dialog: HTMLDialogElement | null, dep
       return;
     }
     const callSeq = ++seq;
-    void Promise.all([import("./app/react-staff"), import("./features/items/BatchDock")]).then(
+    void Promise.all([import("./app/react-mount"), import("./features/items/BatchDock")]).then(
       ([{ renderReactInto }, { BatchDock }]) => {
         if (callSeq !== seq || !bar.isConnected) return;
         unmount = renderReactInto(

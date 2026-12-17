@@ -10,7 +10,7 @@ export const buttonVariants = cva(
         primary: "bg-brand text-on-brand border border-transparent hover:bg-brand-hover shadow-xs",
         secondary: "bg-surface text-ink border border-border-strong hover:bg-hover shadow-xs",
         ghost: "bg-transparent text-muted border border-transparent hover:bg-hover hover:text-ink",
-        danger: "bg-bad text-white border border-transparent hover:opacity-90"
+        danger: "bg-bad text-on-brand border border-transparent hover:opacity-90"
       },
       size: {
         sm: "min-h-8 px-2.5 text-[13px]",

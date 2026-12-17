@@ -2,6 +2,16 @@
 
 A concise index of what changed in each product version/revision and accepted specification amendment. It complements, but does not replace, the authoritative accepted specifications, `docs/PRODUCT_VERSION_GOVERNANCE.md`, and detailed per-version release records. Entries here never independently prove a release was deployed.
 
+## V2.2.1 — Button Contrast & Full-Stack Performance
+
+[Release record](docs/road-to-v2/releases/v2.2.1.md) · V2.2.1 candidate on `slice/v2.2.1-button-colors-and-perf`; pending owner merge authorization.
+
+### What's new
+
+- Fixes primary and danger button text contrast on React staff pages by layering base element resets.
+- Splits standalone React mounting from router bundles, parallelizes route loading, and defers item icon data to speed up initial loads.
+- Batches Team Workspace D1 queries into a single round-trip and adds conditional caching for Homespace preferences.
+
 ## V2.2 — Workspace, Homespace, Team, Directory & React/Tailwind Overhaul
 
 [Release record](docs/road-to-v2/releases/v2.2.md) · V2.2 candidate (`e2479cf`); pending hosted CI qualification.

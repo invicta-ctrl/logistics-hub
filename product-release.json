@@ -1,11 +1,10 @@
 {
-  "version": "V2.2",
-  "sourceCommit": "e2479cf7d4efed236a82bc20a4adeca2298a4103",
-  "record": "docs/road-to-v2/releases/v2.2.md",
+  "version": "V2.2.1",
+  "sourceCommit": "9e7e578e9ee6c18ec3dd5fd467f0e4166cd61c5f",
+  "record": "docs/road-to-v2/releases/v2.2.1.md",
   "changes": [
-    "Refactors staff interactive surfaces onto React 19, React Router 8, Tailwind v4, shadcn/ui, and Lucide React, splitting staff styles and adaptive polling for slow networks.",
-    "Adds a customizable D1-persisted Personal Homespace (/staff/home), a shared DoL Team Workspace (/staff/team), and a compact floating multi-field Batch Edit Dock.",
-    "Upgrades Ambient Assist recognition and cross-form record consolidation (/staff/assist) across catalog, self-service, loans, and printing with one-click staff confirmation.",
-    "Adds Owner-only USC 2627 Staff Directory sync with soft deactivation, standalone profile photos in private R2, and one-tap My USC ID self-access."
+    "Fixes primary and danger button text contrast on React staff pages by layering base element resets.",
+    "Splits standalone React mounting from router bundles, parallelizes route loading, and defers item icon data to speed up initial loads.",
+    "Batches Team Workspace D1 queries into a single round-trip and adds conditional caching for Homespace preferences."
   ]
 }
