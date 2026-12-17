@@ -325,10 +325,10 @@ export function linkedPerson(db: D1Database, accountId: string) {
 
 /** Additional self-access metadata for the linked directory profile (avatar/ID presence and student ID). */
 export async function linkedPersonMeta(db: D1Database, accountId: string) {
-  const row = await db.prepare(`SELECT p.id, p.officer, p.student_id AS studentId, p.avatar_media_id AS avatarMediaId, c.media_id AS mediaId
+  const row = await db.prepare(`SELECT p.id, p.officer, p.student_id AS studentId, p.avatar_media_id AS avatarMediaId, p.updated_at AS updatedAt, c.media_id AS mediaId
     FROM staff_directory p LEFT JOIN staff_id_cards c ON c.person_id = p.id
     WHERE p.account_id = ? AND p.active = 1`).bind(accountId).first<{
-      id: string; officer: number; studentId: string | null; avatarMediaId: string | null; mediaId: string | null;
+      id: string; officer: number; studentId: string | null; avatarMediaId: string | null; updatedAt: string; mediaId: string | null;
     }>();
   if (!row) return null;
   return {
@@ -336,7 +336,8 @@ export async function linkedPersonMeta(db: D1Database, accountId: string) {
     officer: row.officer === 1,
     studentId: row.studentId,
     hasId: Boolean(row.mediaId),
-    hasAvatar: Boolean(row.avatarMediaId)
+    hasAvatar: Boolean(row.avatarMediaId),
+    avatarVersion: row.avatarMediaId ? row.updatedAt : null
   };
 }
 
@@ -588,6 +589,20 @@ export async function avatarPicture(db: D1Database, bucket: R2Bucket, actor: Acc
   const object = await bucket.get(avatarKey(avatarMediaId));
   if (!object) throw new InputError(404, "Not found.");
   return new Response(object.body, { headers: { "content-type": "image/jpeg", "cache-control": "private, no-store", "cross-origin-resource-policy": "same-origin" } });
+}
+
+export async function putOwnAvatar(db: D1Database, bucket: R2Bucket, actor: Account, form: FormData) {
+  const row = await db.prepare("SELECT id FROM staff_directory WHERE account_id = ? AND active = 1")
+    .bind(actor.accountId).first<{ id: string }>();
+  if (!row) throw new InputError(404, "Your sign-in is not linked to an active USC Staff Directory profile yet.");
+  return putAvatar(db, bucket, actor, row.id, form);
+}
+
+export async function removeOwnAvatar(db: D1Database, bucket: R2Bucket, actor: Account) {
+  const row = await db.prepare("SELECT id FROM staff_directory WHERE account_id = ? AND active = 1")
+    .bind(actor.accountId).first<{ id: string }>();
+  if (!row) throw new InputError(404, "Your sign-in is not linked to an active USC Staff Directory profile yet.");
+  return removeAvatar(db, bucket, actor, row.id);
 }
 
 /* ---------- Self-access: My USC ID (own linked active profile only) ---------- */

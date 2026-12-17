@@ -17,3 +17,5 @@
 
 /* A card being opened: the tile it will fly from says the tap was taken. */
 .id-tile__button[aria-busy="true"], .dir-card[aria-busy="true"], [data-head][aria-busy="true"] { cursor: progress; opacity: .7; }
+.id-card { will-change: transform; }
+.id-card__face { backface-visibility: hidden; -webkit-backface-visibility: hidden; transform: translateZ(0); }

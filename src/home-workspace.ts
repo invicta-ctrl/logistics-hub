@@ -45,7 +45,8 @@ function ledeMarkup(_name: string, act: number | null): Html {
 
 /* ---------- Needs attention and When there is time ---------- */
 
-const SKELETON = html`<div class="home-skeleton" aria-hidden="true">${[1, 2, 3].map(() => html`<div class="home-skeleton__row"><span class="skeleton skeleton--text"></span><span class="skeleton skeleton--text"></span></div>`)}</div><span class="visually-hidden">Loading what needs attention</span>`;
+const SKELETON = html`<div class="home-skeleton" aria-hidden="true">${[1, 2, 3].map(() => html`<div class="home-skeleton__row"><span class="skeleton home-skeleton__dot"></span><span class="home-skeleton__text"><span class="skeleton skeleton--text"></span><span class="skeleton skeleton--text home-skeleton__sub"></span></span><span class="skeleton home-skeleton__go"></span></div>`)}</div><span class="visually-hidden">Loading what needs attention</span>`;
+const KPI_SKELETON = html`${[1, 2, 3, 4].map(() => html`<div class="home-kpi home-kpi--skeleton" aria-hidden="true"><span class="skeleton home-skeleton__num"></span><span class="skeleton skeleton--text"></span><span class="skeleton skeleton--text home-skeleton__sub"></span></div>`)}`;
 
 /** How soon, in words as well as the pip's colour, as Attention's bands name it. */
 const WHEN: Record<string, string> = { NOW: "Now", SOON: "Soon" };
@@ -227,7 +228,7 @@ async function homePage(): Promise<void> {
           </div>
         </div>
       </header>
-      <div class="home-kpis" id="home-kpis" aria-label="Operational summary"></div>
+      <div class="home-kpis" id="home-kpis" aria-label="Operational summary">${KPI_SKELETON}</div>
       <nav class="home-quickbar" id="home-quickbar" aria-label="Quick views">
         <a class="home-quickbar__link home-quickbar__link--active" href="/staff/attention" data-route>Needs attention<span class="home-quickbar__count" id="home-quick-urgent"></span></a>
         <a class="home-quickbar__link" href="/staff/items" data-route>All items</a>

@@ -1,10 +1,11 @@
 {
   "version": "V2.2.1",
-  "sourceCommit": "9e7e578e9ee6c18ec3dd5fd467f0e4166cd61c5f",
+  "sourceCommit": "98f4277b2731b20e0153cd9e19c2f73b92803bbc",
   "record": "docs/road-to-v2/releases/v2.2.1.md",
   "changes": [
     "Fixes primary and danger button text contrast on React staff pages by layering base element resets.",
-    "Splits standalone React mounting from router bundles, parallelizes route loading, and defers item icon data to speed up initial loads.",
-    "Batches Team Workspace D1 queries into a single round-trip and adds conditional caching for Homespace preferences."
+    "Adds self-service profile photo upload on My account, tunes 3D USC ID spring speed with parallel scan loading, and adds a draggable resizable sidebar with full brand visibility.",
+    "Maximizes the Home workspace grid, upgrades skeleton loaders to match actual layouts, and overhauls Administration with department grouping, concise copy, and enforced pagination.",
+    "Splits standalone React mounting from router bundles, batches Team Workspace D1 queries, and adds conditional caching for Homespace preferences."
   ]
 }

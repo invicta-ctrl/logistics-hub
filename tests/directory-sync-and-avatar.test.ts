@@ -135,7 +135,29 @@ describe("USC 2627 Directory sync, standalone avatars, and self-access My USC ID
     const ownAvatarRes = await as(officerCookie, "/api/staff/me/id/avatar");
     expect(ownAvatarRes.status).toBe(200);
 
-    // Unlinked staff cannot view any USC ID via /api/staff/me/id
+    // Linked user can replace and remove their own avatar via /api/staff/me/id/avatar
+    const replaceFd = new FormData();
+    replaceFd.append("avatar", new File([jpeg({ width: 64, height: 64 })], "me.jpg", { type: "image/jpeg" }));
+    const selfPut = await worker.fetch(
+      new Request(`${origin}/api/staff/me/id/avatar`, { method: "PUT", headers: { origin, cookie: officerCookie }, body: replaceFd }),
+      env
+    );
+    expect(selfPut.status).toBe(200);
+    expect((await selfPut.json() as { hasAvatar: boolean }).hasAvatar).toBe(true);
+
+    const selfDel = await as(officerCookie, "/api/staff/me/id/avatar", "DELETE");
+    expect(selfDel.status).toBe(200);
+    expect((await selfDel.json() as { hasAvatar: boolean }).hasAvatar).toBe(false);
+    expect((await as(officerCookie, "/api/staff/me/id/avatar")).status).toBe(404);
+
+    // Unlinked staff cannot view or upload any USC ID via /api/staff/me/id
     expect((await as(staffCookie, "/api/staff/me/id")).status).toBe(404);
+    const unlinkedFd = new FormData();
+    unlinkedFd.append("avatar", new File([jpeg({ width: 64, height: 64 })], "me.jpg", { type: "image/jpeg" }));
+    const unlinkedPut = await worker.fetch(
+      new Request(`${origin}/api/staff/me/id/avatar`, { method: "PUT", headers: { origin, cookie: staffCookie }, body: unlinkedFd }),
+      env
+    );
+    expect(unlinkedPut.status).toBe(404);
   });
 });

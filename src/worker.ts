@@ -31,7 +31,7 @@ import { closeLoan, createLoan, loanPhoto, loanThumb, loansOverview, officeDay, 
 import { selfServiceState } from "./settings";
 import { staffDirectory } from "./staff-directory-routes";
 import { lookupStudentBorrower, syncStudentDirectory } from "./student-directory";
-import { linkedPerson, linkedPersonMeta, ownIdDetail, ownIdMedia } from "./staff-directory";
+import { linkedPerson, linkedPersonMeta, ownIdDetail, ownIdMedia, putOwnAvatar, removeOwnAvatar } from "./staff-directory";
 import { openReorder, stockOverview, updateReorder } from "./stock";
 import { heldPhoto, networkOf, readBatch, resolveReview, reviewDecisions, selfServiceCatalog, selfServiceRecords, selfServiceReview, syncEvents } from "./self-service";
 import { operationsOverview, printingJobDetail } from "./operations";
@@ -426,6 +426,12 @@ async function staffApi(request: Request, env: Env, url: URL, ctx?: ExecutionCon
   if (path === "/api/staff/me/id" && method === "GET") return json(await ownIdDetail(env.DB, account), 200, { "cache-control": "private, no-store" });
   const ownIdMediaMatch = OWN_ID_MEDIA_PATH.exec(path);
   if (ownIdMediaMatch && method === "GET") return ownIdMedia(env.DB, env.STAFF_IDS, account, ownIdMediaMatch[1]!);
+  if (path === "/api/staff/me/id/avatar" && method === "PUT") {
+    const form = await readCappedFormData(request, MAX_PHOTO_BYTES + 16_384, "That profile photo is too large.");
+    if (!form) throw new InputError(400, "Invalid upload.");
+    return json(await putOwnAvatar(env.DB, env.STAFF_IDS, account, form));
+  }
+  if (path === "/api/staff/me/id/avatar" && method === "DELETE") return json(await removeOwnAvatar(env.DB, env.STAFF_IDS, account));
 
   if (path.startsWith("/api/staff/admin/")) {
     return handleAdminRoutes({

@@ -2,15 +2,16 @@
 
 A concise index of what changed in each product version/revision and accepted specification amendment. It complements, but does not replace, the authoritative accepted specifications, `docs/PRODUCT_VERSION_GOVERNANCE.md`, and detailed per-version release records. Entries here never independently prove a release was deployed.
 
-## V2.2.1 — Button Contrast & Full-Stack Performance
+## V2.2.1 — Button Contrast, Performance, Account & Linear Admin Overhaul
 
-[Release record](docs/road-to-v2/releases/v2.2.1.md) · V2.2.1 candidate on `slice/v2.2.1-button-colors-and-perf`; pending owner merge authorization.
+[Release record](docs/road-to-v2/releases/v2.2.1.md) · V2.2.1 candidate on `slice/v2.2.1-button-colors-and-perf`.
 
 ### What's new
 
 - Fixes primary and danger button text contrast on React staff pages by layering base element resets.
-- Splits standalone React mounting from router bundles, parallelizes route loading, and defers item icon data to speed up initial loads.
-- Batches Team Workspace D1 queries into a single round-trip and adds conditional caching for Homespace preferences.
+- Adds self-service profile photo upload on My account, tunes 3D USC ID spring speed with parallel scan loading, and adds a draggable resizable sidebar with full brand visibility.
+- Maximizes the Home workspace grid, upgrades skeleton loaders to match actual layouts, and overhauls Administration with department grouping, concise copy, and enforced pagination.
+- Splits standalone React mounting from router bundles, batches Team Workspace D1 queries, and adds conditional caching for Homespace preferences.
 
 ## V2.2 — Workspace, Homespace, Team, Directory & React/Tailwind Overhaul
 

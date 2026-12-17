@@ -140,9 +140,20 @@ const lastOwnerRefused = (error: unknown) => error instanceof Error && error.mes
 export async function listAccounts(db: D1Database) {
   const { results } = await db.prepare(`SELECT a.id, a.username, a.display_name AS displayName, a.role, a.active, a.must_change_password AS mustChangePassword,
       a.created_at AS createdAt, a.last_login_at AS lastLoginAt, (SELECT value FROM system_settings g WHERE g.key = 'account_access:' || a.id) AS "group",
-      (SELECT COUNT(*) FROM staff_sessions s WHERE s.account_id = a.id AND s.revoked_at IS NULL AND s.expires_at > ?) AS openSessions
-    FROM staff_accounts a ORDER BY CASE a.role WHEN 'OWNER' THEN 0 WHEN 'ADMIN' THEN 1 ELSE 2 END, a.username COLLATE NOCASE`).bind(Date.now()).all<Record<string, unknown>>();
-  return { accounts: results.map(({ group, ...row }) => ({ ...row, access: accessOf(row.role as Role, group as string | null), active: row.active === 1, mustChangePassword: row.mustChangePassword === 1 })) };
+      (SELECT COUNT(*) FROM staff_sessions s WHERE s.account_id = a.id AND s.revoked_at IS NULL AND s.expires_at > ?) AS openSessions,
+      p.id AS personId, p.department, p.position, CASE WHEN p.avatar_media_id IS NOT NULL THEN 1 ELSE 0 END AS hasAvatar
+    FROM staff_accounts a
+    LEFT JOIN staff_directory p ON p.account_id = a.id AND p.active = 1
+    ORDER BY CASE a.role WHEN 'OWNER' THEN 0 WHEN 'ADMIN' THEN 1 ELSE 2 END, a.username COLLATE NOCASE`).bind(Date.now()).all<Record<string, unknown>>();
+  return {
+    accounts: results.map(({ group, hasAvatar, ...row }) => ({
+      ...row,
+      access: accessOf(row.role as Role, group as string | null),
+      active: row.active === 1,
+      mustChangePassword: row.mustChangePassword === 1,
+      hasAvatar: hasAvatar === 1
+    }))
+  };
 }
 
 export type NewAccount = { id: string; username: string; displayName: string; role: Role; group: AccessGroup | null; passwordHash: string; generated: string | null };
