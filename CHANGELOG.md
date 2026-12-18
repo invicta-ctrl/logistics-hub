@@ -2,14 +2,16 @@
 
 A concise index of what changed in each product version/revision and accepted specification amendment. It complements, but does not replace, the authoritative accepted specifications, `docs/PRODUCT_VERSION_GOVERNANCE.md`, and detailed per-version release records. Entries here never independently prove a release was deployed.
 
-## Unreleased (`feat/react-router-workspace-perf`)
+## V2.2.2 — React Router 8, Workspace Overhaul, 3D ID Fix & Performance
 
-- Refactors all 25 routes onto React Router 8 (`BrowserRouter` + `React.lazy()` code-split route components) with `#router-host` isolation and zero regression on public bundle boundaries.
-- Fixes 3D USC ID viewer face transform override (`src/id-card.css`) and caches `/api/staff/me/id` metadata with immediate front-scan prefetching (`src/staff-ids.ts`).
-- Overhauls Homespace cards (single-button action tiles for My USC ID and Assist & Cleanup) and the Personalize drawer (real-time live preview, auto-save always ON, `"Save your work?"` exit guard, visual Layout/Density/Theme selectors, drag-and-drop widget ordering, and copy/capitalization fixes).
-- Adds Notion/AFFiNE-style Team Workspace customization, nested shared wiki pages, and a slash-command block editor (`migrations/0039_team_workspace_pages_and_prefs.sql`), plus List/Board/Table/Due task views.
-- Scopes `wrangler.jsonc` `run_worker_first` to dynamic routes, adds `public/_headers`, adds `caches.default` edge caching for public catalog/printing-paper reads, batches `systemStatus()` D1 probes, and adds `lighthouserc.json` + `.github/workflows/lighthouse.yml` (using `.node-version`).
-- Adds graceful pre-0039 missing-table fallbacks in `src/team-workspace.ts` so Team Workspace reads remain safe during migration rollout.
+[Release record](docs/road-to-v2/releases/v2.2.2.md) · V2.2.2 candidate (`7bdd3d2`) on `feat/react-router-workspace-perf`.
+
+### What's new
+
+- Refactors all 25 routes onto React Router 8 with lazy code splitting while preserving public bundle isolation.
+- Fixes 3D USC ID viewer back-face rendering and preloads self-access ID metadata and front scans.
+- Overhauls Homespace cards into single-button tiles and upgrades Personalize with live preview, auto-save, Theme/Layout/Density previews, and drag-and-drop widgets.
+- Adds Notion/AFFiNE-style Team workspace customization, nested wiki pages with a block editor, Worker edge asset/API caching, batched D1 probes, and Lighthouse CI.
 
 ## V2.2.1 — Button Contrast, Performance, Account & Linear Admin Overhaul
 
