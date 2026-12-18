@@ -22,6 +22,9 @@ Release status: V2.2 merged on `origin/main` (`9e7e578`); V2.2.1 candidate recor
 - Reviewed unchanged: ARCHITECTURE.md — V2.2.1 self-avatar routes (`/api/staff/me/id/avatar`) and directory metadata on `listAccounts` preserve Worker, D1, and R2 boundaries.
 - Reviewed unchanged: DESIGN.md — V2.2.1 Linear My Account, resizable rail, Home grid, and department-grouped Admin preserve institutional tokens and WCAG AA contrast.
 - Reviewed unchanged: README.md — V2.2.1 UI overhaul and tests do not alter setup, scripts, or test commands.
+- Reviewed unchanged: ARCHITECTURE.md — CI fix restoring admin labels, sequential ID card back-load, and coarse-pointer targets preserves Worker, D1, and R2 boundaries.
+- Reviewed unchanged: DESIGN.md — CI fix for coarse-pointer `.dept-pill` and `.hint-details` targets preserves 44 px touch accessibility.
+- Reviewed unchanged: README.md — CI fix does not alter setup, scripts, or test commands.
 
 - Reviewed unchanged: QUALITY.md — V2.2.0 preserves all release gates, privacy scans, and verification requirements.
 - Reviewed unchanged: README.md — V2.2.0 release metadata (`ff8f0f2`) does not alter setup, scripts, or test commands.

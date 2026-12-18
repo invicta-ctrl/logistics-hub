@@ -798,9 +798,10 @@ th.col-qty .sort-button { margin-right: calc(-1 * var(--space-2)); margin-left: 
 @media (min-width: 761px) and (max-width: 1180px) {
   .app-nav__link[aria-current="true"] { background: var(--rail-active); }
 }
+.rail-resizer { display: none; }
 @media (min-width: 1181px) {
   :root { --rail: var(--rail-user, 16.25rem); }
-  .rail-resizer { position: absolute; top: 0; right: -3px; bottom: 0; z-index: 40; width: 6px; cursor: col-resize; touch-action: none; }
+  .rail-resizer { display: block; position: absolute; top: 0; right: -3px; bottom: 0; z-index: 40; width: 6px; cursor: col-resize; touch-action: none; }
   .rail-resizer::after { position: absolute; inset: 0 2px; border-radius: 2px; background: transparent; content: ""; transition: background-color var(--dur-1); }
   .rail-resizer:hover::after, .rail-resizer:focus-visible::after, body.is-resizing-rail .rail-resizer::after { background: var(--brand); }
   .rail-resizer:focus-visible { outline: none; }

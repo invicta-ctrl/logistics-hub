@@ -205,7 +205,6 @@ export async function openCard(person: Who, opening: Opening): Promise<void> {
     if (sides[side].ready) return sides[side].ready;
     const work = loadCard().then((loaded) => {
       if (!loaded) throw new Error("No USC ID is on file.");
-      if (side === "front" && !sides.back.ready) void loadSide("back").catch(() => undefined);
       return scan(person.id, loaded.mediaId, side, opening.scanUrl?.(side));
     }).then(async (url) => {
       sides[side].image.src = url;

@@ -8,7 +8,7 @@ A concise index of what changed in each product version/revision and accepted sp
 
 ### What's new
 
-- Fixes primary and danger button text contrast on React staff pages by layering base element resets.
+- Fixes primary and danger button text contrast on React staff pages by layering base element resets (with 44 px coarse-pointer touch targets).
 - Adds self-service profile photo upload on My account, tunes 3D USC ID spring speed with parallel scan loading, and adds a draggable resizable sidebar with full brand visibility.
 - Maximizes the Home workspace grid, upgrades skeleton loaders to match actual layouts, and overhauls Administration with department grouping, concise copy, and enforced pagination.
 - Splits standalone React mounting from router bundles, batches Team Workspace D1 queries, and adds conditional caching for Homespace preferences.

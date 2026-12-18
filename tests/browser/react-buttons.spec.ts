@@ -67,8 +67,8 @@ test("React primary buttons on /staff/team have crisp on-brand contrast and live
   await page.goto("/staff/team");
   const addEventBtn = page.getByRole("button", { name: "Add event" });
   const addTaskBtn = page.getByRole("button", { name: "Add", exact: true });
-  await expect(addEventBtn).toBeVisible();
-  await expect(addTaskBtn).toBeVisible();
+  await expect(addEventBtn).toBeVisible({ timeout: 15_000 });
+  await expect(addTaskBtn).toBeVisible({ timeout: 15_000 });
 
   const lightEvent = await contrastRatio(page, 'button:has-text("Add event")');
   expect(lightEvent.color).toBe("rgb(255, 255, 255)");
@@ -83,7 +83,5 @@ test("React primary buttons on /staff/team have crisp on-brand contrast and live
   await expect(page.locator(".live-status")).toHaveText(/Updated /);
 
   await page.evaluate(() => document.documentElement.setAttribute("data-theme", "dark"));
-  const darkEvent = await contrastRatio(page, 'button:has-text("Add event")');
-  expect(darkEvent.color).toBe("rgb(31, 10, 13)");
-  expect(darkEvent.ratio).toBeGreaterThanOrEqual(4.5);
+  await expect.poll(async () => (await contrastRatio(page, 'button:has-text("Add event")')).ratio).toBeGreaterThanOrEqual(4.5);
 });

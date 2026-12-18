@@ -214,3 +214,7 @@
   .admin-skeleton-row { grid-template-columns: minmax(0, 1fr) 5rem; }
   .admin-skeleton-row > :nth-child(2), .admin-skeleton-row > :nth-child(3), .admin-skeleton-row > :nth-child(4) { display: none; }
 }
+@media (pointer: coarse) {
+  .dept-pill { min-height: var(--target); min-width: var(--target); }
+  .hint-details > summary { display: inline-flex; min-height: var(--target); align-items: center; }
+}

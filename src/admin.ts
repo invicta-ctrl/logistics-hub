@@ -46,7 +46,7 @@ export async function staffAccounts(): Promise<void> {
   const session = await adminPage("staff", {
     title: "Staff",
     lede: (session) => session.role === "OWNER" ? "Manage staff accounts and department access." : "Manage staff accounts.",
-    actions: html`<a class="button button--secondary" href="/staff/admin/directory" data-route>${icon("idCard")}USC Directory</a><button class="button button--primary" type="button" id="new-account">${icon("plus")}New account</button>`,
+    actions: html`<a class="button button--secondary" href="/staff/admin/directory" data-route aria-label="Open the Staff Directory">${icon("idCard")}USC Directory</a><button class="button button--primary" type="button" id="new-account">${icon("plus")}New account</button>`,
     body: () => html`
     <div id="staff-verdict">${verdict("ok", "Reading the accounts…")}</div>
     <section class="admin-block" aria-labelledby="accounts-title">
@@ -372,7 +372,7 @@ export async function myAccount(): Promise<void> {
           <div class="field"><label for="current">Current password</label><input id="current" name="currentPassword" type="password" autocomplete="current-password" required /></div>
           <div class="field-grid">
             <div class="field"><label for="next">New password</label><input id="next" name="newPassword" type="password" autocomplete="new-password" minlength="12" required aria-describedby="next-hint" /></div>
-            <div class="field"><label for="repeat">Repeat password</label><input id="repeat" name="repeat" type="password" autocomplete="new-password" required /></div>
+            <div class="field"><label for="repeat">Repeat new password</label><input id="repeat" name="repeat" type="password" autocomplete="new-password" required /></div>
           </div>
           <p class="field__hint" id="next-hint">At least 12 characters.</p>
           <div class="form-alert" id="password-alert" role="alert" hidden></div>
