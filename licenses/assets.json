@@ -138,5 +138,12 @@
     "sha256": "daecef7a3177a836aaadd2ac784277796814d2893e390a46d0550e80de091761",
     "evidence": "Git f5b8c4f and 0d2b4ac; docs/PRODUCT_REFERENCE.md (canonical brand files); byte matches in the preserved PR #89 checkout. Earl, rights-holder attestation and approval, 2026-12-05. See docs/evidence/LH-GOV-001.md.",
     "reason": "Approved to publish and redistribute this app-icon derivative in the Logistics Hub website and public repository."
+  },
+  "public/_headers": {
+    "status": "approved",
+    "license": "MIT",
+    "sha256": "5542518f2824d60f1361609ae597fe1365c695a5c76857ebc09448eb7baef769",
+    "evidence": "Repository-authored Cloudflare Assets security and cache headers; root LICENSE (MIT).",
+    "reason": "First-party application configuration."
   }
 }

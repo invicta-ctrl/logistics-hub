@@ -18,4 +18,8 @@
 /* A card being opened: the tile it will fly from says the tap was taken. */
 .id-tile__button[aria-busy="true"], .dir-card[aria-busy="true"], [data-head][aria-busy="true"] { cursor: progress; opacity: .7; }
 .id-card { will-change: transform; }
-.id-card__face { backface-visibility: hidden; -webkit-backface-visibility: hidden; transform: translateZ(0); }
+.id-card__face { backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+.id-card__face--front { transform: rotateY(0deg) translateZ(0.5px); }
+.id-card__face--back { transform: rotateY(180deg) translateZ(0.5px); }
+.id-card__scan.is-loading { background: linear-gradient(110deg, rgb(255 255 255 / 12%) 25%, rgb(255 255 255 / 26%) 50%, rgb(255 255 255 / 12%) 75%) 0 0 / 300% 100%; }
+@media (prefers-reduced-motion: no-preference) { .id-card__scan.is-loading { animation: id-tile-shimmer 1.4s linear infinite; } }

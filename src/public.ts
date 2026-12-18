@@ -154,7 +154,15 @@ export function landing(): void {
   let left = false;
   let stopWater: (() => void) | undefined;
   onLeave(() => { left = true; stopWater?.(); });
-  if (canvas && hero) void import("./water").then(({ startWater }) => { if (!left) stopWater = startWater(canvas, hero); }, () => { /* offline or blocked: the still image stays */ });
+  if (canvas && hero) {
+    const start = () => {
+      if (left) return;
+      void import("./water").then(({ startWater }) => { if (!left) stopWater = startWater(canvas, hero); }, () => { /* offline or blocked: the still image stays */ });
+    };
+    const ric = (window as unknown as { requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => void }).requestIdleCallback;
+    if (ric) ric(start, { timeout: 600 });
+    else globalThis.setTimeout(start, 250);
+  }
 
   // The entry card is a plain GET form to /lending; with the router running it navigates in place. It shows no counts and
   // makes no catalog request: availability lives only in the Lending Hub.

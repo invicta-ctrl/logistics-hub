@@ -261,6 +261,12 @@ export function handOverQuery(): boolean {
  * Moves within the app. A move someone chose (a link, the rail, a row) asks first while something is unsaved; a redirect (`replace`)
  * never does: account redirects happen at sign-in, before any form, and an ended session asks in its own words (`expired`).
  */
+type RouterNavigate = (path: string, options?: { replace?: boolean; state?: object }) => void;
+let routerNavigate: RouterNavigate | null = null;
+export function setRouterNavigate(fn: RouterNavigate | null): void {
+  routerNavigate = fn;
+}
+
 export function navigate(path: string, replace = false, state: object = {}): void {
   if (!replace && hasUnsaved()) {
     void confirmDiscard().then((discard) => { if (discard) navigate(path, replace, state); });
@@ -268,6 +274,10 @@ export function navigate(path: string, replace = false, state: object = {}): voi
   }
   // A page replaced by itself (a saved profile, a revoked key) is drawn again: otherwise the router ignores an address it already shows.
   if (replace && path === window.location.pathname + window.location.search) shown.address = "";
+  if (routerNavigate) {
+    routerNavigate(path, { replace, state: entryState(state, replace) });
+    return;
+  }
   window.history[replace ? "replaceState" : "pushState"](entryState(state, replace), "", path);
   window.dispatchEvent(new PopStateEvent("popstate"));
 }
@@ -523,7 +533,7 @@ export function sheet(dialog: HTMLDialogElement, options: { dirty?: () => boolea
       intended = false;
       leaving = false;
       cleanupPending = true;
-      opener = document.activeElement as HTMLElement | null;
+      opener = origin instanceof HTMLElement ? origin : document.activeElement as HTMLElement | null;
       dialog.showModal();
       // The sheet takes focus itself rather than its close button, so no ring sits on the X before anyone uses the keyboard; Tab reaches it next.
       if (document.activeElement instanceof HTMLElement && document.activeElement.matches("[data-close]")) { dialog.tabIndex = -1; dialog.focus({ preventScroll: true }); }

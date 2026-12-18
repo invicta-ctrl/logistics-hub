@@ -47,7 +47,15 @@ export function scan(personId: string, mediaId: string, side: Side, customUrl?: 
   scans.set(key, { at: Date.now(), url });
   return url;
 }
-export const forgetScans = (): void => scans.clear();
+type MyCardPayload = {
+  person: { id: string; name: string; department: string; position: string | null; officer: boolean; studentId: string | null; hasId: boolean; hasAvatar: boolean };
+  card: Card | null;
+};
+let myCardCache: { at: number; promise: Promise<MyCardPayload> } | null = null;
+export const forgetScans = (): void => {
+  scans.clear();
+  myCardCache = null;
+};
 
 /** How long a person's card details may take before the viewer gives up and says so. */
 const CARD_TIMEOUT_MS = 15_000;
@@ -814,11 +822,19 @@ export function cardSource(card: Card): Html {
 
 /** Opens the signed-in user's own linked USC ID card from anywhere in the Hub. */
 export async function openMyCard(): Promise<void> {
-  const data = await api<{
-    person: { id: string; name: string; department: string; position: string | null; officer: boolean; studentId: string | null; hasId: boolean; hasAvatar: boolean };
-    card: Card | null;
-  }>("/api/staff/me/id");
+  if (!myCardCache || Date.now() - myCardCache.at >= KEEP_MS) {
+    const promise = api<MyCardPayload>("/api/staff/me/id").catch((error) => {
+      myCardCache = null;
+      throw error;
+    });
+    myCardCache = { at: Date.now(), promise };
+  }
+  const data = await myCardCache.promise;
   const { person, card } = data;
+  if (card) {
+    // Start fetching the front scan immediately so the viewer does not wait serially.
+    void scan(person.id, card.mediaId, "front", "/api/staff/me/id/front").catch(() => undefined);
+  }
   const deptName = DEPARTMENTS[person.department as DepartmentCode] ?? person.department;
   const avatarUrl = person.hasAvatar ? "/api/staff/me/id/avatar" : person.hasId ? "/api/staff/me/id/face" : null;
   const initialsText = person.name.split(/\s+/).filter(Boolean).slice(0, 2).map((p) => p[0]!.toUpperCase()).join("");

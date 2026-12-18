@@ -2,17 +2,39 @@
 Status: active
 
 Accepted specification: docs/specs/LH-V22-WORKSPACE-OVERHAUL.md
-Idle reason: V2.2.1 button contrast and full-stack performance fix complete on `slice/v2.2.1-button-colors-and-perf`; awaiting owner authorization before push, PR, or merge to `main`.
-Target root/repo, branch and baseline SHA: invicta-ctrl/logistics-hub; branch `slice/v2.2.1-button-colors-and-perf`; baseline `9e7e578` (`V2.2`).
-Working tree / active writers / owned paths: Single writer (`invicta-ctrl/logistics-hub` workspace); owns `src/styles.css`, `src/components/ui/button.tsx`, `src/app/react-mount.tsx`, `src/app/react-staff.tsx`, `src/item-visual.ts`, `src/ui.ts`, `src/public.ts`, `src/item-photo.ts`, `src/search-palette.ts`, `src/self-service-app.ts`, `src/stock-workspace.ts`, `src/bulk-select.ts`, `src/directory-workspace.ts`, `src/home-workspace.ts`, `src/team-workspace-ui.ts`, `src/assist-workspace.ts`, `src/team-workspace.ts`, `src/worker.ts`, `src/staff-shell.ts`, `src/features/team/TeamPage.tsx`, `src/features/assist/AssistPage.tsx`, `src/features/home/HomespaceModular.tsx`, `tests/`, and `V2.2.1` release docs.
-PLAN.md / accepted scope and grilling evidence: Owner request (2026-12-17): fix primary button colorings on React staff pages, eliminate slowness/waterfalls across client bundles and D1/prefs caching, and clarify GitHub Languages display.
+Idle reason: V2.2.2 (`6dafcb6`) React Router 8 refactor, Homespace Personalize overhaul, Notion/AFFiNE Team Workspace, 3D ID viewer fix, and Worker/Edge + Lighthouse/Unlighthouse CI ready for PR & merge to `main`.
+Target root/repo, branch and baseline SHA: invicta-ctrl/logistics-hub; branch `feat/react-router-workspace-perf`; baseline `ebeb9bc` (`main`).
+Working tree / active writers / owned paths: Single writer (`invicta-ctrl/logistics-hub` workspace); owns `src/app/AppRouter.tsx`, `src/app/useLegacyView.ts`, `src/features/routes/*`, `src/features/home/HomespaceModular.tsx`, `src/features/team/*`, `src/homespace-policy.ts`, `src/team-workspace-policy.ts`, `src/team-workspace.ts`, `src/worker.ts`, `src/system-status.ts`, `src/staff-ids.ts`, `src/id-card.css`, `src/home.css`, `src/home-workspace.ts`, `src/ui.ts`, `src/main.ts`, `src/inventory.ts`, `src/components/ui/sheet.tsx`, `migrations/0039_team_workspace_pages_and_prefs.sql`, `wrangler.jsonc`, `public/_headers`, `lighthouserc.json`, `.github/workflows/lighthouse.yml`, `package.json`, and `tests/`.
+PLAN.md / accepted scope and grilling evidence: Owner request (2026-12-18): fix nested card buttons, overhaul Homespace Personalize (live preview, auto-save on, "Save your work?" exit guard, Layout/Density/Theme visual selectors, drag-and-drop widgets, copy fixes), add Notion/AFFiNE Team workspace customization + nested pages/block editor, fix 3D USC ID viewer bug, optimize Worker/Edge caching + add Lighthouse CI, and refactor all 25 routes to React Router 8.
 Local preview command, URL, owned process and verified state (or reason unavailable/inapplicable): `npx wrangler dev --local --port 8791` at `http://127.0.0.1:8791` (isolated local D1/R2).
-Current objective and exclusions: Deliver verified V2.2.1 candidate on `slice/v2.2.1-button-colors-and-perf`. Excludes unapproved push to `main`, merge, or production Cloudflare D1/R2 writes/deploys.
-Visual baseline if applicable: Public landing pixel baselines preserved (`tests/browser/governance-visual.spec.ts`, maxDiffPixels: 64) and React button WCAG AA contrast verified (`tests/browser/react-buttons.spec.ts`).
-Acceptance and verification: `npm run lint`, `npm run typecheck`, `npm run build`, `npm run test:license`, `npm run verify:privacy`, targeted Vitest + Playwright suites, `node scripts/check-governance.mjs`, `node scripts/check-docs.mjs --staged`, and `node scripts/check-release-metadata.mjs`.
-Results / evidence / unrun checks: PASS `lint`, `typecheck`, `build` (`main` 121.5 kB -> 85.04 kB / 30.56 kB gzip; `react-mount` 213.46 kB / 66.42 kB gzip; `react-staff` 20.65 kB / 8.01 kB gzip; `item-visual` 37.24 kB / 7.87 kB gzip); PASS `test:license` (352 dependencies, 20 assets, 0 failures); PASS `verify:privacy` (1362 files, 0 matches); PASS `check-governance.mjs`, `check-release-metadata.mjs`, `check-docs.mjs --staged`; PASS 59/59 Vitest (`module-boundaries`, `v2-boundaries`, `homespace-and-team`, `directory-sync-and-avatar`, `assist-consolidate`, `pager`, `worker`); PASS 95/95 Playwright browser tests (`v221-overhaul`, `react-buttons`, `v1167-slice3`, `governance-visual`, `accessibility`, `tab-style`, `home`, `shell`, `staff-shell`, `worker-v115-wording`, `worker-v115-phone`). Full CI suite runs on PR.
-Next exact action and stop condition: Owner review of `slice/v2.2.1-button-colors-and-perf`; stop before push, merge, or production deploy.
-Release status: V2.2 merged on `origin/main` (`9e7e578`); V2.2.1 candidate recorded on `slice/v2.2.1-button-colors-and-perf`.
+Current objective and exclusions: Complete PR #130 on `feat/react-router-workspace-perf`: repair all remaining CI failures, verify the complete candidate, push the fixes, and merge to `main` under the owner's explicit 2026-12-18 authorization. Production Cloudflare D1/R2 writes and deployment remain excluded.
+Visual baseline if applicable: Public landing pixel baselines preserved (`tests/browser/governance-visual.spec.ts`) and React button WCAG AA contrast verified (`tests/browser/react-buttons.spec.ts`); this repair is navigation/runtime behavior only.
+Acceptance and verification: `npm test`, `npm run lint`, `npm run typecheck`, `npm run build`, `npm run test:license`, `npm run verify:privacy`, full `npm run test:browser`, full `npm run test:browser:worker`, `node scripts/check-governance.mjs`, `node scripts/check-release-metadata.mjs`, and `node scripts/check-docs.mjs --worktree`.
+Results / evidence / unrun checks: PASS lint, typecheck, build (25 code-split React Router routes), license audit (352 dependencies, 21 assets, 0 failures), privacy scan (1,402 files; 0 matches), governance check, and targeted navigation/audit browser regressions (6/6). Initial full unit run had one timing-threshold failure in the 600-item catalogue performance test; its isolated rerun passed 54/54. CI-only release metadata mode is not runnable locally without GitHub event environment; local release check and full hosted checks remain pending. Full browser and Worker E2E suites remain pending.
+Next exact action and stop condition: Finish full browser/Worker and unit reruns, release/doc checks; review the complete diff; commit and push only verified PR changes; verify hosted required checks; merge PR #130 using its exact current head SHA. Stop before production deployment.
+Release status: V2.2.1 merged on `origin/main` (`ebeb9bc`); V2.2.2 PR #130 is in active remediation and not yet merged.
+
+- Reviewed unchanged: README.md — navigation lifecycle and CI workflow fixes do not change installation, setup, or user-facing feature instructions.
+- Reviewed unchanged: DESIGN.md — held browser-history navigation preserves existing form, sheet, focus, and visual interaction patterns.
+- Reviewed unchanged: ARCHITECTURE.md — router history interception and route remount handling do not change Worker, D1, R2, or authorization boundaries.
+- Reviewed unchanged: QUALITY.md — targeted router regressions extend existing Playwright coverage; all release gates remain required.
+- Reviewed unchanged: TECHNICAL-OVERVIEW.md — router lifecycle and Lighthouse action pin do not change runtime bindings or application stack.
+
+- Reviewed unchanged: ARCHITECTURE.md — defers decorative WebGL water and React Router hydration on `/` and `/lending` after first paint without altering D1/R2 boundaries.
+- Reviewed unchanged: DESIGN.md — deferred water and async hydration preserve landing visual baselines and motion rules.
+- Reviewed unchanged: QUALITY.md — preserves all release gates, Lighthouse + Unlighthouse CI, and lean workflow structure.
+- Reviewed unchanged: TECHNICAL-OVERVIEW.md — deferred landing hydration preserves runtime stack and Cloudflare bindings.
+- Reviewed unchanged: README.md — V2.2.2 release metadata (`6dafcb6`) alignment does not alter setup or test commands.
+- Reviewed unchanged: QUALITY.md — pre-0039 fallback and Lighthouse Node version alignment preserve all release gates.
+- Reviewed unchanged: README.md — pre-0039 fallback and Lighthouse CI `.node-version` alignment do not alter setup or test commands.
+- Reviewed unchanged: ARCHITECTURE.md — pre-0039 missing-table fallback in `src/team-workspace.ts` preserves D1 boundaries during migration rollout.
+- Reviewed unchanged: DESIGN.md — pre-0039 fallback and Lighthouse CI fix do not alter visual design tokens or layout.
+- Reviewed unchanged: TECHNICAL-OVERVIEW.md — runtime stack versions and Cloudflare bindings remain unchanged.
+- Reviewed unchanged: QUALITY.md — preserves all release gates, privacy scans, and verification requirements.
+- Reviewed unchanged: README.md — `preview` script added; setup and test commands remain intact.
+- Reviewed unchanged: ARCHITECTURE.md — migration `0039`, `run_worker_first` asset bypass, `caches.default` public API caching, and batched `systemStatus` preserve Worker, D1, and R2 boundaries.
+- Reviewed unchanged: DESIGN.md — single-button Homespace tiles, Theme/Layout/Density visual selectors, and Team workspace cover/page editor preserve institutional tokens and WCAG AA contrast.
+- Reviewed unchanged: TECHNICAL-OVERVIEW.md — runtime stack (React 19, React Router 8, Cloudflare Workers/D1/R2) and bindings remain unchanged.
 
 - Reviewed unchanged: QUALITY.md — V2.2.1 preserves all release gates, privacy scans, and verification requirements.
 - Reviewed unchanged: README.md — V2.2.1 CSS cascade fix and bundle/D1 performance optimizations do not alter setup, scripts, or test commands.
