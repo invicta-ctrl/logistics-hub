@@ -4,7 +4,7 @@ A concise index of what changed in each product version/revision and accepted sp
 
 ## V2.2.1 — Button Contrast, Performance, Account & Linear Admin Overhaul
 
-[Release record](docs/road-to-v2/releases/v2.2.1.md) · V2.2.1 candidate on `slice/v2.2.1-button-colors-and-perf`.
+[Release record](docs/road-to-v2/releases/v2.2.1.md) · V2.2.1 candidate (`5bdc863`) on `slice/v2.2.1-button-colors-and-perf`.
 
 ### What's new
 
