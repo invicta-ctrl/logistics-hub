@@ -687,9 +687,10 @@ th.col-qty .sort-button { margin-right: calc(-1 * var(--space-2)); margin-left: 
   .app-bar { position: fixed; inset: 0 auto 0 0; width: var(--rail); border: 0; border-right: 1px solid var(--rail-border); container-type: normal; }
   .app-bar__inner { position: relative; height: 100%; min-height: 0; flex-direction: column; align-items: stretch; gap: var(--space-4); max-width: none; margin: 0; padding: var(--space-4); }
   .app-bar__inner > * { flex-shrink: 0; }
-  .app-bar__brand { margin-right: 2.75rem; padding: var(--space-1) var(--space-2); }
+  .app-bar__brand { margin-right: 2.25rem; gap: var(--space-2); padding: var(--space-1); }
   .app-bar__brand:hover { background: var(--rail-hover); }
-  .app-bar__brand .crest { height: 2.75rem; }
+  .app-bar__brand .crest { height: 2.125rem; }
+  .app-bar__title { font-size: .9375rem; }
   .app-search { width: 100%; min-height: 2.5rem; margin: 0; justify-content: flex-start; border-color: var(--rail-border); border-radius: var(--radius-lg); background: var(--rail-search-bg); }
   .app-search__text { flex: 1; }
   .app-bell { position: absolute; top: var(--space-5); right: var(--space-3); width: 2.5rem; height: 2.5rem; margin: 0; }
@@ -797,7 +798,14 @@ th.col-qty .sort-button { margin-right: calc(-1 * var(--space-2)); margin-left: 
 @media (min-width: 761px) and (max-width: 1180px) {
   .app-nav__link[aria-current="true"] { background: var(--rail-active); }
 }
+.rail-resizer { display: none; }
 @media (min-width: 1181px) {
+  :root { --rail: var(--rail-user, 16.25rem); }
+  .rail-resizer { display: block; position: absolute; top: 0; right: -3px; bottom: 0; z-index: 40; width: 6px; cursor: col-resize; touch-action: none; }
+  .rail-resizer::after { position: absolute; inset: 0 2px; border-radius: 2px; background: transparent; content: ""; transition: background-color var(--dur-1); }
+  .rail-resizer:hover::after, .rail-resizer:focus-visible::after, body.is-resizing-rail .rail-resizer::after { background: var(--brand); }
+  .rail-resizer:focus-visible { outline: none; }
+  body.is-resizing-rail { user-select: none; cursor: col-resize; }
   .app-nav__children { display: grid; gap: 2px; }
   .app-nav__child { display: flex; min-height: 2.25rem; padding-left: calc(var(--space-3) + 1.25rem + var(--space-3)); color: var(--text-2); font-size: .8125rem; }
   .app-nav__child[aria-current="page"] { color: var(--rail-current); font-weight: 600; }

@@ -306,6 +306,7 @@ export async function staffDirectory(): Promise<void> {
       <label class="checkbox"><input type="checkbox" name="officer" ${person?.officer ? html`checked` : ""} /><span>Officer of the council</span></label>
       <div class="field"><label for="p-student">Student ID number <span class="field__optional">optional</span></label><input id="p-student" name="studentId" type="text" inputmode="numeric" value="${person?.studentId ?? ""}" maxlength="30" autocomplete="off" spellcheck="false" aria-describedby="p-student-hint" />
         <p class="field__hint" id="p-student-hint" aria-live="polite">Type it from a record you trust. It finds their loans and phone records; it is never read from the scan.</p></div>
+      ${person ? html`<div class="field"><label for="p-avatar">Profile photo <span class="field__optional">optional</span></label><input id="p-avatar" name="avatar" type="file" accept="image/*" /></div>` : ""}
       ${person ? html`<fieldset class="segmented segmented--2"><legend class="visually-hidden">Status</legend>
         <label><input type="radio" name="active" value="1" ${person.active ? html`checked` : ""} /><span>Active</span></label><label><input type="radio" name="active" value="0" ${person.active ? "" : html`checked`} /><span>Inactive</span></label></fieldset>` : ""}
       <div class="form-alert" role="alert" hidden id="person-alert"></div>
@@ -335,7 +336,14 @@ export async function staffDirectory(): Promise<void> {
       try {
         if (person) {
           const result = await api<{ changed: number }>(`/api/staff/admin/directory/${person.id}`, { method: "PATCH", body: JSON.stringify(body) });
-          toast(result.changed ? "Profile saved." : "No changes to save.");
+          const avatarFile = form.querySelector<HTMLInputElement>("#p-avatar")?.files?.[0];
+          if (avatarFile) {
+            const blob = await shrinkPhoto(avatarFile, 400_000, 900, 0.84);
+            const fd = new FormData();
+            fd.append("avatar", new File([blob], "avatar.jpg", { type: "image/jpeg" }));
+            await api(`/api/staff/admin/directory/${encodeURIComponent(person.id)}/avatar`, { method: "PUT", body: fd });
+          }
+          toast(result.changed || avatarFile ? "Profile saved." : "No changes to save.");
         } else {
           const { id } = await api<{ id: string }>("/api/staff/admin/directory", { method: "POST", body: JSON.stringify(body) });
           toast(`${String(body.name).trim()} added.`);
@@ -367,7 +375,7 @@ export async function staffDirectory(): Promise<void> {
       root.append(host);
     }
     const target = host;
-    void Promise.all([import("./app/react-staff"), import("./features/directory/DirectorySyncSheet")]).then(
+    void Promise.all([import("./app/react-mount"), import("./features/directory/DirectorySyncSheet")]).then(
       ([{ renderReactInto }, { DirectorySyncSheet }]) => {
         const render = (open: boolean) => {
           renderReactInto(
@@ -409,7 +417,10 @@ export async function staffDirectory(): Promise<void> {
           <p>${person.position ? html`${person.position} · ` : ""}${departmentName(person.department)}</p>
           <p class="tags">${person.officer ? html`<span class="tag tag--gold">Officer</span>` : ""}${person.active ? html`<span class="tag tag--ok">Active</span>` : html`<span class="tag tag--bad">Inactive</span>`}${person.hasId ? html`<span class="tag tag--ok">USC ID on file</span>` : html`<span class="tag">No USC ID</span>`}${person.account ? html`<span class="tag tag--brand">Signs in as ${person.account.username}</span>` : html`<span class="tag">Not linked to a sign-in</span>`}</p>
         </div>
-        <div class="person-head__actions"><button class="button button--secondary" type="button" data-edit>Edit profile</button></div>
+        <div class="person-head__actions">
+          <label class="button button--secondary button--sm">${icon("camera")}${person.hasAvatar ? "Change photo" : "Add photo"}<input type="file" accept="image/*" hidden data-head-avatar /></label>
+          <button class="button button--secondary button--sm" type="button" data-edit>Edit profile</button>
+        </div>
       </header>
       <div class="tabs" role="tablist" aria-label="Profile sections">${TABS.map(([key, text]) => html`<button type="button" role="tab" id="tab-${key}" aria-controls="panel-${key}" aria-selected="${key === tab}" tabindex="${key === tab ? 0 : -1}">${text}</button>`)}</div>
       ${TABS.map(([key]) => html`<section class="person-panel" id="panel-${key}" role="tabpanel" aria-labelledby="tab-${key}" tabindex="0" ${key === tab ? "" : html`hidden`}></section>`)}`);
@@ -436,6 +447,20 @@ export async function staffDirectory(): Promise<void> {
       });
     });
     root.querySelector("[data-edit]")!.addEventListener("click", () => openEditor(person, reload));
+    root.querySelector<HTMLInputElement>("[data-head-avatar]")?.addEventListener("change", async (event) => {
+      const file = (event.target as HTMLInputElement).files?.[0];
+      if (!file) return;
+      try {
+        const blob = await shrinkPhoto(file, 400_000, 900, 0.84);
+        const fd = new FormData();
+        fd.append("avatar", new File([blob], "avatar.jpg", { type: "image/jpeg" }));
+        await api(`/api/staff/admin/directory/${encodeURIComponent(person.id)}/avatar`, { method: "PUT", body: fd });
+        toast("Profile photo updated.");
+        await reload();
+      } catch (error) {
+        toast(failure(error), "error");
+      }
+    });
     // Their card is right here: pressed, it opens on their USC ID when one is on file.
     const head = root.querySelector<HTMLElement>("[data-head]")!;
     tiltTile(head);

@@ -22,7 +22,7 @@ export type Session = {
   id: string; username: string; displayName: string; role: Role; access?: Access; hub?: boolean; mustChangePassword: boolean; recovery: { configured: boolean; createdAt: string | null } | null; selfServiceReviews: number; selfServiceClosed: boolean;
   /** The Staff Directory entry linked to this sign-in, if an administrator linked one. */
   directory: { name: string; department: string; position: string | null } | null;
-  directoryMeta?: { id: string; officer: boolean; studentId: string | null; hasId: boolean; hasAvatar: boolean } | null;
+  directoryMeta?: { id: string; officer: boolean; studentId: string | null; hasId: boolean; hasAvatar: boolean; avatarVersion?: string | null } | null;
 };
 type Section = "home" | "team" | "items" | "stock" | "locations" | "kits" | "catalogue" | "loans" | "self-service" | "activity" | "operations" | "assist" | "attention" | "admin" | "directory" | "account";
 
@@ -174,7 +174,7 @@ const elsewhere = (session: Session, section: Section): string | null =>
   // Staff of other departments and officers have their account page only (the Worker refuses the rest anyway).
   (session.mustChangePassword || session.hub === false) && section !== "account" ? "/staff/account" : null;
 /** The reads a page move may draw from at once (ui.ts): catalog-shaped, the same for every account, and never about a borrower. */
-const KEPT = ["/api/staff/inventory", "/api/staff/stock", "/api/staff/locations", "/api/staff/kits", "/api/staff/team", "/api/staff/assist/consolidation"];
+const KEPT = ["/api/staff/inventory", "/api/staff/stock", "/api/staff/locations", "/api/staff/kits", "/api/staff/team", "/api/staff/assist/consolidation", "/api/staff/home/preferences"];
 const keep = (session: Session) => {
   noteBuild(session.build);
   known = session.mustChangePassword || session.hub === false ? null : session;
@@ -325,7 +325,29 @@ export function shell(session: Session, section: Section, main: Html): void {
   const childCurrent = (at: number) => at === shown ? html`aria-current="page"` : "";
   const railChildren = html`<ul class="app-nav__children" id="nav-items-pages" aria-label="Items">${ITEM_CHILDREN.map((child, at) => html`<li><a class="app-nav__link app-nav__child" href="${child.href}" data-route data-child="${at}" ${childCurrent(at)}><span class="app-nav__text">${child.text}${child.attention ? html`<span class="attn-slot" data-attention="${child.attention}"></span>` : ""}</span></a></li>`)}</ul>`;
   const menuChildren = html`<li class="menu__parent"><p class="menu__heading" id="menu-items">Items</p><ul class="menu__children" aria-labelledby="menu-items">${ITEM_CHILDREN.map((child, at) => html`<li><a class="menu__item" href="${child.href}" data-route data-child="${at}" ${childCurrent(at)}>${icon(child.icon)}${child.text}</a></li>`)}</ul></li>`;
-  const avatarUrl = session.directoryMeta?.hasAvatar ? "/api/staff/me/id/avatar" : session.directoryMeta?.hasId ? "/api/staff/me/id/face" : null;
+  const RAIL_WIDTH_KEY = "staff-rail-width";
+  const RAIL_DEFAULT = 260;
+  const RAIL_MIN = 216;
+  const RAIL_MAX = 384;
+  const clampRail = (px: number) => Math.max(RAIL_MIN, Math.min(RAIL_MAX, Math.round(px)));
+  const applyRailWidth = (px: number | null) => {
+    if (px === null) {
+      document.documentElement.style.removeProperty("--rail-user");
+      try { localStorage.removeItem(RAIL_WIDTH_KEY); } catch { /* ignore */ }
+      return RAIL_DEFAULT;
+    }
+    const clamped = clampRail(px);
+    document.documentElement.style.setProperty("--rail-user", `${clamped}px`);
+    try { localStorage.setItem(RAIL_WIDTH_KEY, String(clamped)); } catch { /* ignore */ }
+    return clamped;
+  };
+  try {
+    const savedRail = Number(localStorage.getItem(RAIL_WIDTH_KEY));
+    if (Number.isFinite(savedRail) && savedRail >= RAIL_MIN) applyRailWidth(savedRail);
+  } catch { /* ignore */ }
+
+  const avatarQuery = session.directoryMeta?.avatarVersion ? `?v=${encodeURIComponent(session.directoryMeta.avatarVersion)}` : "";
+  const avatarUrl = session.directoryMeta?.hasAvatar ? `/api/staff/me/id/avatar${avatarQuery}` : session.directoryMeta?.hasId ? "/api/staff/me/id/face" : null;
   const avatar = html`<span class="avatar" aria-hidden="true">${initials(session.displayName)}${avatarUrl ? html`<img class="avatar__img" src="${avatarUrl}" alt="" decoding="async" />` : ""}</span>`;
   const chrome = html`
     <header class="app-bar">
@@ -355,6 +377,7 @@ export function shell(session: Session, section: Section, main: Html): void {
         <button class="account" type="button" popovertarget="staff-menu" data-tip="${session.displayName}">${avatar}<span class="account__name"><span class="visually-hidden">Account: </span>${session.displayName}<small>${accessLabel(sessionAccess(session))}</small></span></button>
       </div>
       <div class="rail-tip" popover="manual" aria-hidden="true"></div>
+      <div class="rail-resizer" role="separator" aria-orientation="vertical" aria-label="Resize sidebar" aria-valuemin="${RAIL_MIN}" aria-valuemax="${RAIL_MAX}" tabindex="0"></div>
     </header>
     <div class="menu" id="staff-menu" popover>
       <div class="menu__identity">${avatar}<p><strong>${session.displayName}</strong><span>${accessLabel(sessionAccess(session))} · <span class="mono">${session.username}</span></span></p><button class="menu__theme" type="button" data-staff-theme aria-label="Dark theme" aria-pressed="${String(staffDark())}">${icon("sun")}${icon("moon")}</button></div>
@@ -415,6 +438,34 @@ export function shell(session: Session, section: Section, main: Html): void {
     }
   });
   document.querySelector("#staff-logout")!.addEventListener("click", signOut);
+  const resizer = app.querySelector<HTMLElement>(".rail-resizer");
+  if (resizer) {
+    const syncAria = (px: number) => resizer.setAttribute("aria-valuenow", String(px));
+    syncAria(clampRail(app.querySelector<HTMLElement>(".app-bar")?.getBoundingClientRect().width || RAIL_DEFAULT));
+    resizer.addEventListener("pointerdown", (event) => {
+      if (event.button !== 0) return;
+      event.preventDefault();
+      resizer.setPointerCapture(event.pointerId);
+      document.body.classList.add("is-resizing-rail");
+    });
+    resizer.addEventListener("pointermove", (event) => {
+      if (!resizer.hasPointerCapture(event.pointerId)) return;
+      syncAria(applyRailWidth(event.clientX));
+    });
+    const endResize = (event: PointerEvent) => {
+      if (resizer.hasPointerCapture(event.pointerId)) resizer.releasePointerCapture(event.pointerId);
+      document.body.classList.remove("is-resizing-rail");
+    };
+    resizer.addEventListener("pointerup", endResize);
+    resizer.addEventListener("pointercancel", endResize);
+    resizer.addEventListener("dblclick", () => syncAria(applyRailWidth(null)));
+    resizer.addEventListener("keydown", (event) => {
+      const currentWidth = app.querySelector<HTMLElement>(".app-bar")?.getBoundingClientRect().width || RAIL_DEFAULT;
+      if (event.key === "ArrowLeft") { event.preventDefault(); syncAria(applyRailWidth(currentWidth - 12)); }
+      else if (event.key === "ArrowRight") { event.preventDefault(); syncAria(applyRailWidth(currentWidth + 12)); }
+      else if (event.key === "Home") { event.preventDefault(); syncAria(applyRailWidth(null)); }
+    });
+  }
   railTips();
   tipsForPage();
   // Home and Attention hold the queue, whose answer carries these numbers, so there the bar takes them from it (supplyAttention).

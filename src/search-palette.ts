@@ -1,7 +1,8 @@
 import "./search-palette.css";
 import { ITEM_LINKS_CHANGED, RELATION_WORDS } from "./relation-policy";
 import { type GoHit, type ItemHit, type KitHit, type PersonHit, type PlaceHit, type Prepared, type SearchIndex, type Why, MIN_QUERY, prepare, queryWords, searchCatalog, searchShortcuts } from "./search";
-import { ApiError, type Html, type IconName, categoryName, html, icon, itemVisual, itemThumbnailUrl, mount, navigate } from "./ui";
+import { itemVisual } from "./item-visual";
+import { ApiError, type Html, type IconName, categoryName, html, icon, itemThumbnailUrl, mount, navigate } from "./ui";
 
 /*
  * Global search (V1.11): one dialog for the whole staff workspace, opened from the top bar or with Ctrl+K (⌘K on a Mac). It is the

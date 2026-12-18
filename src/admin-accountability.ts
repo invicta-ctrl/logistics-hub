@@ -1,7 +1,8 @@
 import "./admin.css";
 import { type AccountEvent, eventText } from "./account-ui";
 import { adminPage, confirmImpact, decisions, settingRows, settingsGroup, stateTag, verdict } from "./admin-frame";
-import { api, emptyState, failure, formatDateTime, html, mount, plural, setMessage, toast, stillShown } from "./ui";
+import { api, emptyState, failure, formatDateTime, html, mount, onLeave, plural, setMessage, toast, stillShown } from "./ui";
+import { ListPager, landOn, onLayoutChange } from "./pager";
 
 type Due = { loans: number; phoneRecords: number; photos: number };
 
@@ -20,30 +21,47 @@ export async function accountability(): Promise<void> {
       : verdict("ok", "Who borrowed or took something is kept for accountability.", "Only the owner can remove old personal details.")}</div>
     <div id="ret-decide"></div>
     ${settingsGroup("ret-title", "Old personal details", html`
-      <p>Who borrowed or took something is kept for accountability: two years after a loan closes and one year after a phone record is settled. After that the borrower's name, student ID and photo can be removed. The record itself (the item, quantity, dates and stock) stays, and free text people typed is not touched. Nothing is removed by itself.</p>
+      <p>Borrower names, student IDs, and photos can be removed two years after a loan closes or one year after a phone record settles.</p>
       ${session.role === "OWNER" ? html`${settingRows([{ key: "retention", name: "Ready to remove", value: html`<span id="ret-state">${stateTag("ok", "Checking…")}</span>`, does: html`<span id="ret-status" role="status">Checking…</span>`,
         action: html`<button type="button" class="button button--danger button--sm" id="ret-run" disabled>Remove old personal details</button>` }])}
       <div class="form-alert" id="ret-alert" role="alert" hidden></div>`
         : html`<p>Only the owner can remove them.</p>`}`)}
     <section class="admin-block settings-group activity" aria-labelledby="activity-title">
       <div class="admin-block__head"><h2 id="activity-title" class="section-title">Security activity</h2></div>
-      <ol class="history" id="activity"><li class="history__empty">Loading…</li></ol>
+      <div id="activity-wrap"><ol class="history" id="activity" aria-hidden="true">${Array.from({ length: 4 }, () => html`<li class="history__item"><div><p class="history__title"><span class="skeleton skeleton--text"></span></p><p class="history__meta"><span class="skeleton skeleton--text"></span></p></div></li>`)}</ol></div>
     </section>`
   });
   if (!session) return;
+
+  const activityWrap = document.querySelector<HTMLElement>("#activity-wrap")!;
+  const activityPager = new ListPager("page", "Security activity pages", true, 15);
+  let activityEvents: AccountEvent[] = [];
+
+  function drawActivity(): void {
+    if (!activityEvents.length) {
+      mount(activityWrap, html`<ol class="history" id="activity"><li class="history__empty">No account or setting changes yet.</li></ol>`);
+      return;
+    }
+    const page = activityPager.slice(activityEvents);
+    mount(activityWrap, html`<ol class="history" id="activity">${page.rows.map((event) => html`<li class="history__item"><div><p class="history__title">${eventText(event)}</p><p class="history__meta"><time datetime="${event.at}">${formatDateTime(event.at)}</time></p></div></li>`)}</ol>${page.footer}`);
+  }
 
   async function loadActivity(): Promise<void> {
     try {
       const { events } = await api<{ events: AccountEvent[] }>("/api/staff/admin/activity");
       if (!onPage()) return;
-      mount(document.querySelector("#activity")!, events.length
-        ? html`${events.map((event) => html`<li class="history__item"><div><p class="history__title">${eventText(event)}</p><p class="history__meta"><time datetime="${event.at}">${formatDateTime(event.at)}</time></p></div></li>`)}`
-        : html`<li class="history__empty">No account or setting changes yet.</li>`);
+      activityEvents = events;
+      drawActivity();
     } catch (error) {
       if (!onPage()) return;
-      mount(document.querySelector("#activity")!, html`<li>${emptyState("Activity could not be loaded", failure(error), "", "error", 3)}</li>`);
+      mount(activityWrap, html`<ol class="history" id="activity"><li>${emptyState("Activity could not be loaded", failure(error), "", "error", 3)}</li></ol>`);
     }
   }
+  onLeave(onLayoutChange(() => { if (activityEvents.length) drawActivity(); }));
+  activityWrap.addEventListener("click", (event) => {
+    const turned = activityPager.handle(event.target as HTMLElement);
+    if (turned) { drawActivity(); landOn(activityWrap, turned, () => [...activityWrap.querySelectorAll<HTMLElement>("#activity .history__item")]); }
+  });
 
   const status = document.querySelector<HTMLElement>("#ret-status");
   const alert = document.querySelector<HTMLElement>("#ret-alert");

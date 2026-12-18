@@ -3,11 +3,19 @@ import { DEPARTMENTS, type DepartmentCode } from "./directory-policy";
 import { ACCESS_HINT, accessChoices, accessTag, bindCopy, canManage, oneTime } from "./account-ui";
 import { adminPage, confirmImpact, verdict } from "./admin-frame";
 import { type Access, type Role, accessLabel, forgetSession, loadSession, sessionAccess, shell } from "./staff-shell";
-import { type Html, api, emptyState, failure, formatDateTime, html, icon, mount, navigate, onLeave, plural, setMessage, sheet as createSheet, sheetContent, toast, working, stillShown } from "./ui";
+import { type Html, api, emptyState, failure, formatDateTime, html, icon, mount, navigate, onLeave, plural, setMessage, sheet as createSheet, sheetContent, shrinkPhoto, toast, working, stillShown } from "./ui";
 import { formEdits, trackEdits } from "./unsaved";
 import { ListPager, landOn, onLayoutChange } from "./pager";
 
-type Row = { id: string; username: string; displayName: string; role: Role; access: Access; active: boolean; mustChangePassword: boolean; createdAt: string; lastLoginAt: string | null; openSessions: number };
+type Row = {
+  id: string; username: string; displayName: string; role: Role; access: Access;
+  active: boolean; mustChangePassword: boolean; createdAt: string; lastLoginAt: string | null; openSessions: number;
+  department?: string | null; position?: string | null; personId?: string | null; hasAvatar?: boolean;
+};
+
+const accountDept = (row: Row): string =>
+  row.department ?? (row.access in DEPARTMENTS ? row.access : row.access === "OWNER" || row.access === "ADMIN" || row.access === "DOL_DIRECTOR" ? "DoL" : "OFFICER");
+const deptLabel = (code: string): string => code === "OFFICER" ? "Officers" : DEPARTMENTS[code as DepartmentCode] ?? code;
 
 /* ---------- Administration > Staff ---------- */
 
@@ -37,29 +45,30 @@ export async function staffAccounts(): Promise<void> {
   const onPage = stillShown();
   const session = await adminPage("staff", {
     title: "Staff",
-    lede: (session) => session.role === "OWNER" ? "Owners manage every account and role. People's Staff Directory records are kept in the Staff Directory." : "Administrators manage staff accounts. Owner and administrator accounts are managed by an owner.",
-    actions: html`<button class="button button--primary" type="button" id="new-account">${icon("plus")}New account</button>`,
+    lede: (session) => session.role === "OWNER" ? "Manage staff accounts and department access." : "Manage staff accounts.",
+    actions: html`<a class="button button--secondary" href="/staff/admin/directory" data-route aria-label="Open the Staff Directory">${icon("idCard")}USC Directory</a><button class="button button--primary" type="button" id="new-account">${icon("plus")}New account</button>`,
     body: () => html`
     <div id="staff-verdict">${verdict("ok", "Reading the accounts…")}</div>
-    <section class="admin-block settings-group" aria-labelledby="accounts-title">
-      <div class="admin-block__head"><h2 id="accounts-title" class="section-title">Accounts</h2></div>
-      <div id="accounts"><div class="data-table-wrap" aria-hidden="true">${Array.from({ length: 4 }, () => html`<div class="skeleton-row"><span class="skeleton skeleton--text"></span></div>`)}</div></div>
+    <section class="admin-block" aria-labelledby="accounts-title">
+      <div class="admin-toolbar">
+        <div class="dept-pills" id="dept-pills" role="group" aria-label="Filter by department"></div>
+        <div class="admin-toolbar__search"><label class="visually-hidden" for="accounts-search">Search accounts</label><input id="accounts-search" type="search" autocomplete="off" placeholder="Search name, username, or role…" /></div>
+      </div>
+      <h2 id="accounts-title" class="visually-hidden">Accounts by department</h2>
+      <div id="accounts"><div class="dept-section" aria-hidden="true">${Array.from({ length: 5 }, () => html`<div class="admin-skeleton-row"><span class="skeleton skeleton--text"></span><span class="skeleton skeleton--text"></span><span class="skeleton skeleton--text"></span><span class="skeleton skeleton--text"></span><span class="skeleton skeleton--text"></span></div>`)}</div></div>
     </section>
-    <section class="admin-block settings-group" aria-labelledby="roles-title">
-      <div class="admin-block__head"><h2 id="roles-title" class="section-title">What each role can do</h2></div>
+    <details class="hint-details">
+      <summary>Role permissions guide</summary>
       <dl class="guide">${ROLE_GUIDE.map((entry) => html`<div><dt>${entry.role}</dt><dd>${entry.can}</dd></div>`)}</dl>
-    </section>
-    <section class="admin-block settings-group" aria-labelledby="directory-title">
-      <div class="admin-block__head"><h2 id="directory-title" class="section-title">Staff Directory</h2></div>
-      <p>The directory holds who works in each department, their positions and their official ID cards. An account is linked to a person there, and a sign-in can be created or linked from a person's page.</p>
-      <a class="button button--secondary" href="/staff/admin/directory" data-route>Open the Staff Directory</a>
-    </section>
+    </details>
     <dialog class="sheet" id="sheet" aria-labelledby="sheet-title"></dialog>`
   });
   if (!session) return;
 
   const sheet = document.querySelector<HTMLDialogElement>("#sheet")!;
   let rows: Row[] = [];
+  let activeDept = "ALL";
+  let query = "";
   bindCopy(sheet);
   // What the open sheet's forms hold that is not saved (V1.16.4 §4.7); a form already answered (created, reset) holds nothing.
   let edited: () => boolean = () => false;
@@ -76,7 +85,7 @@ export async function staffAccounts(): Promise<void> {
       const pending = accounts.filter((row) => row.active && row.mustChangePassword).length;
       mount(document.querySelector("#staff-verdict")!, verdict(pending ? "warn" : "ok",
         `${plural(accounts.length, "account")}, ${enabled === accounts.length ? "all active" : `${enabled} active`}.`,
-        pending ? `${pending === 1 ? "One person" : `${pending} people`} must still set a password at first sign-in.` : "Everyone who can sign in has set their own password."));
+        pending ? `${pending === 1 ? "One person" : `${pending} people`} must still set a password at first sign-in.` : "All active accounts have passwords set."));
       drawAccounts();
     } catch (error) {
       if (!onPage()) return;
@@ -85,21 +94,62 @@ export async function staffAccounts(): Promise<void> {
     }
   }
 
-  /** The accounts, 25 to a page on desktop and growing by 25 on a phone (V1.16.12). */
-  const pager = new ListPager("page", "Account pages");
+  /** Accounts separated by department and paginated at 12 rows per page. */
+  const pager = new ListPager("page", "Account pages", true, 12);
   function drawAccounts(): void {
-    const page = pager.slice(rows);
-    mount(document.querySelector("#accounts")!, html`<div class="data-table-wrap data-table-wrap--responsive"><table class="data-table data-table--static">
-        <caption class="visually-hidden">Accounts that can sign in to the staff workspace</caption>
-        <thead><tr><th scope="col">Account</th><th scope="col">Role</th><th scope="col">Status</th><th scope="col">Last sign-in</th><th scope="col" class="col-qty">Sessions</th><th scope="col"><span class="visually-hidden">Actions</span></th></tr></thead>
-        <tbody>${page.rows.map((row) => html`<tr>
-          <td><span class="cell-strong">${row.displayName}${row.id === session!.id ? html` <span class="muted">(you)</span>` : ""}</span><span class="cell-sub mono">${row.username}</span></td>
-          <td>${accessTag(row.access)}</td>
-          <td><span class="tags">${row.active ? html`<span class="tag tag--ok">Active</span>` : html`<span class="tag tag--bad">Disabled</span>`}${row.mustChangePassword ? html`<span class="tag tag--warn">Must set password</span>` : ""}</span></td>
-          <td>${row.lastLoginAt ? formatDateTime(row.lastLoginAt) : html`<span class="muted">Never</span>`}</td>
-          <td class="col-qty">${row.openSessions}</td>
-          <td class="col-actions">${canManage(session!, row) && row.id !== session!.id ? html`<button type="button" class="button button--secondary button--sm" data-manage="${row.id}">Manage</button>` : row.id === session!.id ? html`<a class="button button--secondary button--sm" href="/staff/account" data-route>My account</a>` : html`<span class="muted">Owner only</span>`}</td>
-        </tr>`)}</tbody></table></div>${page.footer}`);
+    const deptCounts = new Map<string, number>();
+    for (const row of rows) {
+      const d = accountDept(row);
+      deptCounts.set(d, (deptCounts.get(d) ?? 0) + 1);
+    }
+    const depts = [...deptCounts.keys()].sort((a, b) => (a === "DoL" ? -1 : b === "DoL" ? 1 : a.localeCompare(b)));
+    if (activeDept !== "ALL" && !deptCounts.has(activeDept)) activeDept = "ALL";
+    mount(document.querySelector("#dept-pills")!, html`
+      <button type="button" class="dept-pill" data-dept="ALL" aria-pressed="${String(activeDept === "ALL")}">All <span class="dept-pill__count">${rows.length}</span></button>
+      ${depts.map((d) => html`<button type="button" class="dept-pill" data-dept="${d}" aria-pressed="${String(activeDept === d)}"><span class="dept-dot dept-${d}" aria-hidden="true"></span>${d} <span class="dept-pill__count">${deptCounts.get(d)}</span></button>`)}
+    `);
+
+    const q = query.trim().toLowerCase();
+    const filtered = rows.filter((row) => {
+      if (activeDept !== "ALL" && accountDept(row) !== activeDept) return false;
+      if (!q) return true;
+      return `${row.displayName} ${row.username} ${accessLabel(row.access)} ${deptLabel(accountDept(row))} ${row.position ?? ""}`.toLowerCase().includes(q);
+    });
+    pager.ask(`${activeDept}:${q}`);
+    const page = pager.slice(filtered);
+    if (!page.rows.length) {
+      mount(document.querySelector("#accounts")!, emptyState("No matching accounts", "Try a different department or search term.", "", "", 3));
+      return;
+    }
+
+    const grouped = new Map<string, Row[]>();
+    for (const row of page.rows) {
+      const d = accountDept(row);
+      const list = grouped.get(d) ?? [];
+      list.push(row);
+      grouped.set(d, list);
+    }
+    const orderedGroups = [...grouped.entries()].sort(([a], [b]) => (a === "DoL" ? -1 : b === "DoL" ? 1 : a.localeCompare(b)));
+
+    mount(document.querySelector("#accounts")!, html`<div class="dept-sections">${orderedGroups.map(([dept, members]) => html`
+      <section class="dept-section" aria-label="${deptLabel(dept)} accounts">
+        <header class="dept-section__head">
+          <h3 class="dept-section__title"><span class="dept-dot dept-${dept}" aria-hidden="true"></span>${deptLabel(dept)}</h3>
+          <span class="dept-section__count">${plural(deptCounts.get(dept) ?? members.length, "account")}</span>
+        </header>
+        <div class="data-table-wrap data-table-wrap--responsive"><table class="data-table data-table--static">
+          <caption class="visually-hidden">${deptLabel(dept)} accounts</caption>
+          <thead><tr><th scope="col">Account</th><th scope="col">Role</th><th scope="col">Status</th><th scope="col">Last sign-in</th><th scope="col" class="col-qty">Sessions</th><th scope="col"><span class="visually-hidden">Actions</span></th></tr></thead>
+          <tbody>${members.map((row) => html`<tr>
+            <td><span class="cell-strong">${row.displayName}${row.id === session!.id ? html` <span class="muted">(you)</span>` : ""}</span><span class="cell-sub mono">${row.username}${row.position ? ` · ${row.position}` : ""}</span></td>
+            <td>${accessTag(row.access)}</td>
+            <td><span class="tags">${row.active ? html`<span class="tag tag--ok">Active</span>` : html`<span class="tag tag--bad">Disabled</span>`}${row.mustChangePassword ? html`<span class="tag tag--warn">Must set password</span>` : ""}</span></td>
+            <td>${row.lastLoginAt ? formatDateTime(row.lastLoginAt) : html`<span class="muted">Never</span>`}</td>
+            <td class="col-qty">${row.openSessions}</td>
+            <td class="col-actions">${canManage(session!, row) && row.id !== session!.id ? html`<button type="button" class="button button--secondary button--sm" data-manage="${row.id}">Manage</button>` : row.id === session!.id ? html`<a class="button button--secondary button--sm" href="/staff/account" data-route>My account</a>` : html`<span class="muted">Owner only</span>`}</td>
+          </tr>`)}</tbody>
+        </table></div>
+      </section>`)}</div>${page.footer}`);
   }
 
   function sheetShell(kicker: string, title: string, body: Html): void {
@@ -241,6 +291,18 @@ export async function staffAccounts(): Promise<void> {
   }
 
   document.querySelector("#new-account")!.addEventListener("click", openCreate);
+  document.querySelector("#dept-pills")?.addEventListener("click", (event) => {
+    const btn = (event.target as HTMLElement).closest<HTMLButtonElement>("[data-dept]");
+    if (!btn) return;
+    activeDept = btn.dataset.dept!;
+    drawAccounts();
+  });
+  let searchTimer = 0;
+  document.querySelector<HTMLInputElement>("#accounts-search")?.addEventListener("input", (event) => {
+    const val = (event.target as HTMLInputElement).value;
+    window.clearTimeout(searchTimer);
+    searchTimer = window.setTimeout(() => { query = val; drawAccounts(); }, 100);
+  });
   const accountsList = document.querySelector<HTMLElement>("#accounts")!;
   onLeave(onLayoutChange(() => { if (rows.length) drawAccounts(); }));
   accountsList.addEventListener("click", (event) => {
@@ -262,61 +324,111 @@ export async function myAccount(): Promise<void> {
   document.title = "My account · Staff workspace";
   const recovery = session.recovery;
   let configured = Boolean(recovery?.configured);
+  const meta = session.directoryMeta;
+  const vQuery = meta?.avatarVersion ? `?v=${encodeURIComponent(meta.avatarVersion)}` : "";
+  const avatarUrl = meta?.hasAvatar ? `/api/staff/me/id/avatar${vQuery}` : meta?.hasId ? "/api/staff/me/id/face" : null;
+  const avatarInitials = session.displayName.split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part[0]!.toUpperCase()).join("") || "?";
+  const deptName = session.directory ? (DEPARTMENTS[session.directory.department as DepartmentCode] ?? session.directory.department) : null;
+
   shell(session, "account", html`
-    <header class="page-header"><div><h1>My account</h1><p>${session.displayName} · <span class="mono">${session.username}</span> · ${accessLabel(sessionAccess(session))}</p>
-      ${session.directory ? html`<p>Staff Directory: ${session.directory.name}${session.directory.position ? `, ${session.directory.position}` : ""} · ${DEPARTMENTS[session.directory.department as DepartmentCode] ?? session.directory.department}</p>` : ""}</div></header>
-    ${session.hub === false && !session.mustChangePassword ? html`<div class="callout callout--action">${icon("info")}<p><strong>Your sign-in is set up as ${accessLabel(sessionAccess(session))}.</strong> The Logistics Hub's items, stock, loans and records are for the Department of Logistics; this page is where you look after your account.</p></div>` : ""}
-    ${session.mustChangePassword ? html`<div class="callout callout--action" role="alert">${icon("alert")}<p><strong>Choose your own password to continue.</strong> Your current password was set by an administrator; the rest of the workspace opens once you replace it.</p></div>` : ""}
-    <div class="panels panels--account">
-      <form class="panel form" id="password-form" novalidate>
-        <h2 class="panel__title">Password</h2>
-        <div class="field"><label for="current">Current password</label><input id="current" name="currentPassword" type="password" autocomplete="current-password" required /></div>
-        <div class="field"><label for="next">New password</label><input id="next" name="newPassword" type="password" autocomplete="new-password" minlength="12" required aria-describedby="next-hint" /><p class="field__hint" id="next-hint">At least 12 characters. A short phrase is easier to remember.</p></div>
-        <div class="field"><label for="repeat">Repeat new password</label><input id="repeat" name="repeat" type="password" autocomplete="new-password" required /></div>
-        <div class="form-alert" id="password-alert" role="alert" hidden></div>
-        <div class="form-actions"><button class="button button--primary" type="submit">Change password</button></div>
-      </form>
-      ${session.directory ? html`
-      <section class="panel" aria-labelledby="my-usc-id-title">
-        <h2 class="panel__title" id="my-usc-id-title">My USC ID</h2>
-        <p class="field__hint">${session.directory.name}${session.directory.position ? ` · ${session.directory.position}` : ""} · ${DEPARTMENTS[session.directory.department as DepartmentCode] ?? session.directory.department}</p>
-        ${session.directoryMeta?.studentId ? html`<p class="mono">${session.directoryMeta.studentId}</p>` : ""}
-        <div class="form-actions form-actions--start">
-          <button class="button button--secondary" type="button" id="view-my-id">${icon("idCard")}View USC ID</button>
-          ${session.directoryMeta?.studentId ? html`<button class="button button--ghost" type="button" data-copy="${session.directoryMeta.studentId}">Copy Student ID</button>` : ""}
+    <header class="page-header">
+      <div><h1>My account</h1><p>Personal profile, sign-in security, and USC ID access.</p></div>
+    </header>
+    ${session.hub === false && !session.mustChangePassword ? html`<div class="callout callout--action">${icon("info")}<p><strong>Your sign-in is set up as ${accessLabel(sessionAccess(session))}.</strong> Logistics Hub inventory tools are limited to Department of Logistics staff; manage your account and USC ID here.</p></div>` : ""}
+    ${session.mustChangePassword ? html`<div class="callout callout--action" role="alert">${icon("alert")}<p><strong>Choose your own password to continue.</strong> Replace your temporary password to unlock the workspace.</p></div>` : ""}
+    <section class="account-hero" aria-label="Profile overview">
+      <div class="account-hero__identity">
+        <span class="account-hero__avatar" aria-hidden="true">${avatarInitials}${avatarUrl ? html`<img class="avatar__img" src="${avatarUrl}" alt="" decoding="async" />` : ""}</span>
+        <div class="account-hero__meta">
+          <div class="account-hero__title"><h2>${session.displayName}</h2>${accessTag(sessionAccess(session))}</div>
+          <p class="account-hero__sub"><span class="mono">${session.username}</span>${session.directory ? html` · ${session.directory.position ? `${session.directory.position} · ` : ""}${deptName}` : " · No linked directory record"}</p>
+          ${meta?.studentId ? html`<p class="account-hero__id mono">Student ID ${meta.studentId}</p>` : ""}
         </div>
-      </section>` : ""}
-      ${session.mustChangePassword ? "" : html`
-      <form class="panel form" id="profile-form" novalidate>
-        <h2 class="panel__title">Profile</h2>
-        <div class="field"><label for="name">Display name</label><input id="name" name="displayName" value="${session.displayName}" maxlength="80" /></div>
-        <div class="field"><label for="username">Username</label><input id="username" name="username" value="${session.username}" maxlength="64" autocapitalize="none" spellcheck="false" /><p class="field__hint">Changing it signs you out on your other devices.</p></div>
-        <div class="form-alert" id="profile-alert" role="alert" hidden></div>
-        <div class="form-actions"><button class="button button--primary" type="submit">Save profile</button></div>
-      </form>
-      <section class="panel" aria-labelledby="sessions-title">
-        <h2 class="panel__title" id="sessions-title">Sessions</h2>
-        <p class="field__hint">Signed in somewhere you no longer use? End every session except this one.</p>
-        <div class="form-actions form-actions--start"><button class="button button--secondary" type="button" id="revoke-others">Sign out other devices</button></div>
-      </section>`}
-      ${session.role === "OWNER" && !session.mustChangePassword ? html`
-      <section class="panel panel--wide" aria-labelledby="recovery-title">
-        <h2 class="panel__title" id="recovery-title">Owner recovery key</h2>
-        <p class="field__hint">If you ever forget your username or password, a recovery key resets your owner password without Cloudflare or database access. It can do nothing else, works once, and only its fingerprint is stored.</p>
-        <p class="recovery-status">${recovery?.configured ? html`<span class="tag tag--ok">Configured</span> since ${formatDateTime(recovery.createdAt!)}` : html`<span class="tag tag--warn">Not configured</span>`}</p>
-        <p class="field__hint">The simplest way to keep it safe is the Owner Console on your PC: <strong>9. Pair this computer</strong> stores it encrypted to your Windows account. You can also issue one here to print or store offline.</p>
-        <div class="form-alert" id="recovery-alert" role="alert" hidden></div>
-        <div class="form-actions form-actions--start">
-          <button class="button button--secondary" type="button" id="rotate-key">${recovery?.configured ? "Replace recovery key" : "Create recovery key"}</button>
-          ${recovery?.configured ? html`<button class="button button--danger" type="button" id="revoke-key">Revoke recovery key</button>` : ""}
-        </div>
-        <div id="recovery-result"></div>
-      </section>` : ""}
+      </div>
+      <div class="account-hero__actions">
+        ${session.directory ? html`
+          <label class="button button--secondary button--sm">${icon("camera")}${meta?.hasAvatar ? "Change photo" : "Upload photo"}<input type="file" accept="image/*" hidden data-own-avatar /></label>
+          ${meta?.hasAvatar ? html`<button class="button button--ghost button--sm" type="button" data-own-avatar-remove>Remove photo</button>` : ""}
+          <button class="button button--primary button--sm" type="button" id="view-my-id">${icon("idCard")}View 3D USC ID</button>
+          ${meta?.studentId ? html`<button class="button button--ghost button--sm" type="button" data-copy="${meta.studentId}">Copy ID</button>` : ""}
+        ` : html`<span class="muted">Link your sign-in in USC Directory to upload a profile photo or view your 3D ID.</span>`}
+      </div>
+    </section>
+    <div class="account-grid">
+      <div class="account-col">
+        ${session.mustChangePassword ? "" : html`
+        <form class="panel form" id="profile-form" novalidate>
+          <h2 class="panel__title">Profile</h2>
+          <div class="field-grid">
+            <div class="field"><label for="name">Display name</label><input id="name" name="displayName" value="${session.displayName}" maxlength="80" /></div>
+            <div class="field"><label for="username">Username</label><input id="username" name="username" value="${session.username}" maxlength="64" autocapitalize="none" spellcheck="false" /></div>
+          </div>
+          <p class="field__hint">Changing your username signs out other devices.</p>
+          <div class="form-alert" id="profile-alert" role="alert" hidden></div>
+          <div class="form-actions"><button class="button button--primary" type="submit">Save profile</button></div>
+        </form>`}
+        <form class="panel form" id="password-form" novalidate>
+          <h2 class="panel__title">Password</h2>
+          <div class="field"><label for="current">Current password</label><input id="current" name="currentPassword" type="password" autocomplete="current-password" required /></div>
+          <div class="field-grid">
+            <div class="field"><label for="next">New password</label><input id="next" name="newPassword" type="password" autocomplete="new-password" minlength="12" required aria-describedby="next-hint" /></div>
+            <div class="field"><label for="repeat">Repeat new password</label><input id="repeat" name="repeat" type="password" autocomplete="new-password" required /></div>
+          </div>
+          <p class="field__hint" id="next-hint">At least 12 characters.</p>
+          <div class="form-alert" id="password-alert" role="alert" hidden></div>
+          <div class="form-actions"><button class="button button--primary" type="submit">Change password</button></div>
+        </form>
+      </div>
+      <div class="account-col">
+        ${session.mustChangePassword ? "" : html`
+        <section class="panel" aria-labelledby="sessions-title">
+          <h2 class="panel__title" id="sessions-title">Active sessions</h2>
+          <p class="field__hint">End every session except this device.</p>
+          <div class="form-actions form-actions--start"><button class="button button--secondary" type="button" id="revoke-others">Sign out other devices</button></div>
+        </section>`}
+        ${session.role === "OWNER" && !session.mustChangePassword ? html`
+        <section class="panel" aria-labelledby="recovery-title">
+          <h2 class="panel__title" id="recovery-title">Owner recovery key</h2>
+          <p class="recovery-status">${recovery?.configured ? html`<span class="tag tag--ok">Configured</span> since ${formatDateTime(recovery.createdAt!)}` : html`<span class="tag tag--warn">Not configured</span>`}</p>
+          <p class="field__hint">One-time offline reset key for owner access. Store it in a password manager or pair via Owner Console.</p>
+          <div class="form-alert" id="recovery-alert" role="alert" hidden></div>
+          <div class="form-actions form-actions--start">
+            <button class="button button--secondary" type="button" id="rotate-key">${recovery?.configured ? "Replace recovery key" : "Create recovery key"}</button>
+            ${recovery?.configured ? html`<button class="button button--danger" type="button" id="revoke-key">Revoke recovery key</button>` : ""}
+          </div>
+          <div id="recovery-result"></div>
+        </section>` : ""}
+      </div>
     </div>`);
   // The page area stays from page to page (V1.16.5), so this listener leaves with the page.
   onLeave(bindCopy(document.querySelector("#main-content")!));
   document.querySelector("#view-my-id")?.addEventListener("click", () => {
     void import("./staff-ids").then((module) => module.openMyCard()).catch(() => toast("Could not open your USC ID.", "error"));
+  });
+  document.querySelector<HTMLInputElement>("[data-own-avatar]")?.addEventListener("change", async (event) => {
+    const file = (event.target as HTMLInputElement).files?.[0];
+    if (!file) return;
+    try {
+      const blob = await shrinkPhoto(file, 400_000, 900, 0.84);
+      const fd = new FormData();
+      fd.append("avatar", new File([blob], "avatar.jpg", { type: "image/jpeg" }));
+      await api("/api/staff/me/id/avatar", { method: "PUT", body: fd });
+      toast("Profile photo updated.");
+      forgetSession();
+      if (onPage()) navigate("/staff/account", true);
+    } catch (error) {
+      toast(failure(error), "error");
+    }
+  });
+  document.querySelector("[data-own-avatar-remove]")?.addEventListener("click", async () => {
+    try {
+      await api("/api/staff/me/id/avatar", { method: "DELETE" });
+      toast("Profile photo removed.");
+      forgetSession();
+      if (onPage()) navigate("/staff/account", true);
+    } catch (error) {
+      toast(failure(error), "error");
+    }
   });
 
   const passwordForm = document.querySelector<HTMLFormElement>("#password-form")!;

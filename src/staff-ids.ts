@@ -64,7 +64,6 @@ const within = <T>(work: Promise<T>, ms: number, message: string): Promise<T> =>
  * shape first, so nothing moves when the picture arrives.
  */
 export function fillTiles(host: HTMLElement, personId: string, card: Card): void {
-  const frontSettled: { done: Promise<void> | null } = { done: null };
   const load = (button: HTMLElement) => {
     const side = button.dataset.open as Side;
     const figure = button.closest("figure")!;
@@ -73,9 +72,10 @@ export function fillTiles(host: HTMLElement, personId: string, card: Card): void
     if (failedNote?.contains(document.activeElement)) button.focus({ preventScroll: true });
     failedNote?.remove();
     button.classList.add("is-loading");
-    const after = side === "back" ? frontSettled.done ?? Promise.resolve() : Promise.resolve();
-    const done = after.then(() => scan(personId, card.mediaId, side)).then((url) => {
-      button.querySelector("img")!.src = url;
+    void scan(personId, card.mediaId, side).then(async (url) => {
+      const img = button.querySelector("img")!;
+      img.src = url;
+      await img.decode?.().catch(() => undefined);
       button.classList.remove("is-loading");
     }, (error: unknown) => {
       button.classList.remove("is-loading");
@@ -86,7 +86,6 @@ export function fillTiles(host: HTMLElement, personId: string, card: Card): void
       note.querySelector("button")!.addEventListener("click", () => load(button));
       figure.append(note);
     });
-    if (side === "front") frontSettled.done = done;
   };
   const tiles = [...host.querySelectorAll<HTMLElement>("[data-open]")];
   if (!("IntersectionObserver" in window)) return tiles.forEach(load);
@@ -202,23 +201,28 @@ export async function openCard(person: Who, opening: Opening): Promise<void> {
   const cover = opening.cover();
   const element = (content: Content) => content === "details" ? opening.details : content === "cover" ? cover : sides[content].holder;
   /** Fetches a side's scan once (the Worker records the opening) and resolves when it can be drawn. */
-  const loadSide = (side: Side) => sides[side].ready ??= loadCard().then((loaded) => {
-    if (!loaded) throw new Error("No USC ID is on file.");
-    return scan(person.id, loaded.mediaId, side, opening.scanUrl?.(side));
-  }).then(async (url) => {
-    sides[side].image.src = url;
-    await sides[side].image.decode().catch(() => undefined);
-    sides[side].holder.classList.remove("is-loading", "is-failed");
-    sides[side].failed.hidden = true;
-  }, (error: unknown) => {
-    const failed = sides[side];
-    failed.ready = null;
-    failed.message.textContent = failure(error);
-    failed.holder.classList.remove("is-loading");
-    failed.holder.classList.add("is-failed");
-    failed.failed.hidden = false;
-    throw error;
-  });
+  const loadSide = (side: Side) => {
+    if (sides[side].ready) return sides[side].ready;
+    const work = loadCard().then((loaded) => {
+      if (!loaded) throw new Error("No USC ID is on file.");
+      return scan(person.id, loaded.mediaId, side, opening.scanUrl?.(side));
+    }).then(async (url) => {
+      sides[side].image.src = url;
+      await sides[side].image.decode().catch(() => undefined);
+      sides[side].holder.classList.remove("is-loading", "is-failed");
+      sides[side].failed.hidden = true;
+    }, (error: unknown) => {
+      const failed = sides[side];
+      failed.ready = null;
+      failed.message.textContent = failure(error);
+      failed.holder.classList.remove("is-loading");
+      failed.holder.classList.add("is-failed");
+      failed.failed.hidden = false;
+      throw error;
+    });
+    sides[side].ready = work;
+    return work;
+  };
   /** Asks again for a side that could not be opened; the card shows its loading state until the answer. */
   const retrySide = (side: Side) => {
     // "Try again" is hidden with its note, so focus stays in the viewer instead of falling to the page.

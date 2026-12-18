@@ -12,7 +12,8 @@ import { Folds, ListPager, foldMarkup, landOn, landOnFold, onLayoutChange, onPho
 import { bindStudentId, studentIdProblem } from "./student-id-field";
 import { formEdits } from "./unsaved";
 import { type Step, openWhereIsIt } from "./where-is-it";
-import { ApiError, type Html, MARK, app, categoryName, dataUrl, formatTime, html, icon, keepFailure, mount, navigate, onLeave, ownQuery, reducedMotion, setMessage, sheet, shrinkPhoto, itemVisual, itemThumbnailUrl, units } from "./ui";
+import { itemVisual } from "./item-visual";
+import { ApiError, type Html, MARK, app, categoryName, dataUrl, formatTime, html, icon, keepFailure, mount, navigate, onLeave, ownQuery, reducedMotion, setMessage, sheet, shrinkPhoto, itemThumbnailUrl, units } from "./ui";
 
 /*
  * Self-Service (/self-service): what a student or staff member sees after scanning the QR code

@@ -2,17 +2,30 @@
 Status: active
 
 Accepted specification: docs/specs/LH-V22-WORKSPACE-OVERHAUL.md
-Idle reason: Single-slice V2.2.0 implementation complete on `feat/v2.2-workspace-overhaul`; awaiting owner review before any merge, push, or production D1/R2 migration/deploy.
-Target root/repo, branch and baseline SHA: invicta-ctrl/logistics-hub; branch `feat/v2.2-workspace-overhaul`; baseline `843859a` (`V2.1.4`).
-Working tree / active writers / owned paths: Single writer (`invicta-ctrl/logistics-hub` workspace); owns `migrations/0038_workspace_homespace_team_and_avatars.sql`, `src/app/`, `src/components/ui/`, `src/features/`, `src/assist-*.ts`, `src/homespace*.ts`, `src/team-workspace*.ts`, `src/directory-*.ts`, `src/staff-directory*.ts`, `src/bulk*.ts`, `src/staff-core.css`, `src/styles/tailwind.css`, `tests/`, and release/governance docs. Private local roster stored git-ignored at `data/private/usc-2627-directory.json`.
-PLAN.md / accepted scope and grilling evidence: Owner Q1–Q6 decisions (Earl, 2026-12-17): refactor interactive staff UI to React 19 + React Router 8 + Tailwind CSS v4 + shadcn/ui + Lucide React; remove Figma; deliver in 1 vertical slice; Owner-only 2627 Directory sync with soft deactivation + ID scan deletion; standalone profile photos + My USC ID self-access; Ambient Assist consolidation; compact Batch Edit Dock + Personal Homespace + Shared DoL Team Workspace.
-Local preview command, URL, owned process and verified state (or reason unavailable/inapplicable): `npm run dev:live` at `http://127.0.0.1:8791` (isolated local D1/R2, daemon started for verification).
-Current objective and exclusions: Deliver verified V2.2.0 candidate on `feat/v2.2-workspace-overhaul`. Excludes push to `main`, merge, or production Cloudflare D1/R2 writes/deploys.
-Visual baseline if applicable: Figma removed per 2026-12-17 owner directive; public landing pixel baselines preserved (`tests/browser/governance-visual.spec.ts`, maxDiffPixels: 64) and live browser/a11y verified.
-Acceptance and verification: `npm run lint`, `npm run typecheck`, `npm run build`, `npm run test:license`, `npm run verify:privacy`, Vitest unit/Worker suites, Playwright browser + Worker E2E suites, `node scripts/check-governance.mjs`, `node scripts/check-docs.mjs --staged`, and `node scripts/check-release-metadata.mjs`.
-Results / evidence / unrun checks: PASS `lint`, `typecheck`, `build` (after final edit); PASS `test:license` (352 dependencies, 0 failures); PASS `verify:privacy` (1328 files scanned, 0 matches); PASS `worker-v115-phone.spec.ts` (5/5 after final edit); PASS 118/118 key Playwright browser suite (`governance-visual`, `home`, `catalogue`, `shell`, `staff-shell`, before final 17-line `staff-core.css` coarse-pointer append); PASS 74/75 Vitest suites non-parallel + 45/47 `production-release.test.ts` (1 skipped, 1 Windows-only `bash` `spawnSync` ENOENT at line 695).
-Next exact action and stop condition: Owner review of `feat/v2.2-workspace-overhaul` at `http://127.0.0.1:8791`; stop before push, merge, or production D1/R2 migration/deploy.
-Release status: V2.1.4 on baseline `843859a`; V2.2 candidate (`e2479cf`) recorded on `feat/v2.2-workspace-overhaul` (QUALIFICATION_PENDING).
+Idle reason: V2.2.1 button contrast and full-stack performance fix complete on `slice/v2.2.1-button-colors-and-perf`; awaiting owner authorization before push, PR, or merge to `main`.
+Target root/repo, branch and baseline SHA: invicta-ctrl/logistics-hub; branch `slice/v2.2.1-button-colors-and-perf`; baseline `9e7e578` (`V2.2`).
+Working tree / active writers / owned paths: Single writer (`invicta-ctrl/logistics-hub` workspace); owns `src/styles.css`, `src/components/ui/button.tsx`, `src/app/react-mount.tsx`, `src/app/react-staff.tsx`, `src/item-visual.ts`, `src/ui.ts`, `src/public.ts`, `src/item-photo.ts`, `src/search-palette.ts`, `src/self-service-app.ts`, `src/stock-workspace.ts`, `src/bulk-select.ts`, `src/directory-workspace.ts`, `src/home-workspace.ts`, `src/team-workspace-ui.ts`, `src/assist-workspace.ts`, `src/team-workspace.ts`, `src/worker.ts`, `src/staff-shell.ts`, `src/features/team/TeamPage.tsx`, `src/features/assist/AssistPage.tsx`, `src/features/home/HomespaceModular.tsx`, `tests/`, and `V2.2.1` release docs.
+PLAN.md / accepted scope and grilling evidence: Owner request (2026-12-17): fix primary button colorings on React staff pages, eliminate slowness/waterfalls across client bundles and D1/prefs caching, and clarify GitHub Languages display.
+Local preview command, URL, owned process and verified state (or reason unavailable/inapplicable): `npx wrangler dev --local --port 8791` at `http://127.0.0.1:8791` (isolated local D1/R2).
+Current objective and exclusions: Deliver verified V2.2.1 candidate on `slice/v2.2.1-button-colors-and-perf`. Excludes unapproved push to `main`, merge, or production Cloudflare D1/R2 writes/deploys.
+Visual baseline if applicable: Public landing pixel baselines preserved (`tests/browser/governance-visual.spec.ts`, maxDiffPixels: 64) and React button WCAG AA contrast verified (`tests/browser/react-buttons.spec.ts`).
+Acceptance and verification: `npm run lint`, `npm run typecheck`, `npm run build`, `npm run test:license`, `npm run verify:privacy`, targeted Vitest + Playwright suites, `node scripts/check-governance.mjs`, `node scripts/check-docs.mjs --staged`, and `node scripts/check-release-metadata.mjs`.
+Results / evidence / unrun checks: PASS `lint`, `typecheck`, `build` (`main` 121.5 kB -> 85.04 kB / 30.56 kB gzip; `react-mount` 213.46 kB / 66.42 kB gzip; `react-staff` 20.65 kB / 8.01 kB gzip; `item-visual` 37.24 kB / 7.87 kB gzip); PASS `test:license` (352 dependencies, 20 assets, 0 failures); PASS `verify:privacy` (1362 files, 0 matches); PASS `check-governance.mjs`, `check-release-metadata.mjs`, `check-docs.mjs --staged`; PASS 59/59 Vitest (`module-boundaries`, `v2-boundaries`, `homespace-and-team`, `directory-sync-and-avatar`, `assist-consolidate`, `pager`, `worker`); PASS 95/95 Playwright browser tests (`v221-overhaul`, `react-buttons`, `v1167-slice3`, `governance-visual`, `accessibility`, `tab-style`, `home`, `shell`, `staff-shell`, `worker-v115-wording`, `worker-v115-phone`). Full CI suite runs on PR.
+Next exact action and stop condition: Owner review of `slice/v2.2.1-button-colors-and-perf`; stop before push, merge, or production deploy.
+Release status: V2.2 merged on `origin/main` (`9e7e578`); V2.2.1 candidate recorded on `slice/v2.2.1-button-colors-and-perf`.
+
+- Reviewed unchanged: QUALITY.md — V2.2.1 preserves all release gates, privacy scans, and verification requirements.
+- Reviewed unchanged: README.md — V2.2.1 CSS cascade fix and bundle/D1 performance optimizations do not alter setup, scripts, or test commands.
+- Reviewed unchanged: ARCHITECTURE.md — V2.2.1 `db.batch()` and `ETag` additions preserve Worker, D1, and R2 architecture.
+- Reviewed unchanged: DESIGN.md — V2.2.1 `@layer base` cascade fix restores intended institutional `--brand` / `--on-brand` and `--bad` token contrast.
+- Reviewed unchanged: TECHNICAL-OVERVIEW.md — V2.2.1 preserves runtime stack versions and Cloudflare bindings.
+- Reviewed unchanged: ARCHITECTURE.md — V2.2.1 self-avatar routes (`/api/staff/me/id/avatar`) and directory metadata on `listAccounts` preserve Worker, D1, and R2 boundaries.
+- Reviewed unchanged: DESIGN.md — V2.2.1 Linear My Account, resizable rail, Home grid, and department-grouped Admin preserve institutional tokens and WCAG AA contrast.
+- Reviewed unchanged: README.md — V2.2.1 UI overhaul and tests do not alter setup, scripts, or test commands.
+- Reviewed unchanged: ARCHITECTURE.md — CI fix restoring admin labels, sequential ID card back-load, and coarse-pointer targets preserves Worker, D1, and R2 boundaries.
+- Reviewed unchanged: DESIGN.md — CI fix for coarse-pointer `.dept-pill` and `.hint-details` targets preserves 44 px touch accessibility.
+- Reviewed unchanged: README.md — CI fix does not alter setup, scripts, or test commands.
+- Reviewed unchanged: README.md — V2.2.1 release metadata (`5bdc863`) alignment does not alter setup, scripts, or test commands.
 
 - Reviewed unchanged: QUALITY.md — V2.2.0 preserves all release gates, privacy scans, and verification requirements.
 - Reviewed unchanged: README.md — V2.2.0 release metadata (`ff8f0f2`) does not alter setup, scripts, or test commands.

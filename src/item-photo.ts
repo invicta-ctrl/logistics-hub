@@ -3,7 +3,8 @@ import type { PhotoCleanup, PhotoCrop } from "./catalog-draft";
 export type { PhotoCleanup } from "./catalog-draft";
 import type { VisualItem } from "./item-icons";
 import { detectSubjectCrop } from "./photo-frame";
-import { ApiError, type Html, api, bindRowActionMenus, dataUrl, failure, html, icon, jpegOf, itemVisual, itemThumbnailUrl, refreshItemThumbnail, mount, toast } from "./ui";
+import { itemVisual } from "./item-visual";
+import { ApiError, type Html, api, bindRowActionMenus, dataUrl, failure, html, icon, jpegOf, itemThumbnailUrl, refreshItemThumbnail, mount, toast } from "./ui";
 export { openViewer } from "./item-viewer";
 
 /** `cutout`: a cleaned picture (background removed) is kept beside the original. `cleanable`: the Worker can make one (src/item-cutout.ts). */

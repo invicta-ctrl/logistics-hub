@@ -30,7 +30,7 @@ export async function catalogSettings(): Promise<void> {
     <div id="catalog-decide"></div>
     <section class="admin-band admin-band--glance" aria-labelledby="coverage-title">
       <h2 id="coverage-title" class="band-title">At a glance</h2>
-      <div id="coverage" aria-busy="true"><div class="skeleton skeleton--block skeleton--coverage" aria-hidden="true"></div></div>
+      <div id="coverage" aria-busy="true"><dl class="stat-strip" aria-hidden="true">${[1, 2, 3, 4].map(() => html`<div class="stat"><dt><span class="skeleton skeleton--text"></span></dt><dd><span class="skeleton skeleton--num"></span><span class="skeleton skeleton--text"></span></dd></div>`)}</dl></div>
     </section>
     <section class="admin-block settings-group admin-cataloguing" aria-labelledby="cataloguing-title">
       <div class="admin-block__head"><h2 id="cataloguing-title" class="section-title">Cataloguing</h2></div>
@@ -220,7 +220,7 @@ export async function catalogSettings(): Promise<void> {
   let items: AliasItem[] = [];
   let more = false;
   let searchedFor = "";
-  const namesPager = new ListPager("names", "Other-name pages");
+  const namesPager = new ListPager("names", "Other-name pages", true, 12);
 
   function renderNames(): void {
     const target = document.querySelector<HTMLElement>("#names")!;

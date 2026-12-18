@@ -30,10 +30,10 @@ export function onLayoutChange(callback: () => void): () => void {
 const count = (n: number) => n.toLocaleString();
 
 /** Desktop pager: nothing when everything fits on one page. `label` names the list for screen readers ("Items pages"). */
-export function pagerMarkup(slice: Slice<unknown>, label: string, key = "page"): Html {
+export function pagerMarkup(slice: Slice<unknown>, label: string, key = "page", pageSize = PAGE_SIZE): Html {
   if (slice.pages <= 1) return html``;
   const { page, pages, first, total } = slice;
-  const last = Math.min(first + PAGE_SIZE, total);
+  const last = Math.min(first + pageSize, total);
   return html`<nav class="pager" aria-label="${label}" data-pager="${key}">
     <p class="pager__range">${count(first + 1)}–${count(last)} <span>of ${count(total)}</span></p>
     <ul class="pager__pages">
@@ -47,9 +47,9 @@ export function pagerMarkup(slice: Slice<unknown>, label: string, key = "page"):
 }
 
 /** Phone: "Show 25 more" under a list that grows in place, with how many are shown. Nothing once all are. */
-export function moreMarkup(shown: number, total: number, key = "page"): Html {
+export function moreMarkup(shown: number, total: number, key = "page", pageSize = PAGE_SIZE): Html {
   if (shown >= total) return html``;
-  return html`<p class="table-more pager-more"><button type="button" class="button button--secondary" data-more-rows="${key}">Show ${count(Math.min(PAGE_SIZE, total - shown))} more <span class="muted">(${count(shown)} of ${count(total)} shown)</span></button></p>`;
+  return html`<p class="table-more pager-more"><button type="button" class="button button--secondary" data-more-rows="${key}">Show ${count(Math.min(pageSize, total - shown))} more <span class="muted">(${count(shown)} of ${count(total)} shown)</span></button></p>`;
 }
 
 /**
@@ -58,12 +58,13 @@ export function moreMarkup(shown: number, total: number, key = "page"): Html {
  */
 export class ListPager {
   page: number;
-  limit = PAGE_SIZE;
+  limit: number;
   private question = "";
   private lastPages = 1;
 
   /** `key` is the list's address key (`page` for a page's main list); `inAddress` false keeps it out of the address. */
-  constructor(readonly key = "page", readonly label = "Pages", private readonly inAddress = true) {
+  constructor(readonly key = "page", readonly label = "Pages", private readonly inAddress = true, readonly pageSize = PAGE_SIZE) {
+    this.limit = pageSize;
     const fromAddress = Number(new URLSearchParams(window.location.search).get(key));
     this.page = inAddress && Number.isInteger(fromAddress) && fromAddress > 1 ? fromAddress : 1;
   }
@@ -74,7 +75,7 @@ export class ListPager {
    */
   ask(question: string): boolean {
     const changed = Boolean(this.question) && question !== this.question;
-    if (changed) { this.page = 1; this.limit = PAGE_SIZE; this.write(); }
+    if (changed) { this.page = 1; this.limit = this.pageSize; this.write(); }
     this.question = question;
     return changed;
   }
@@ -83,19 +84,19 @@ export class ListPager {
   slice<T>(list: readonly T[]): { rows: T[]; first: number; footer: Html } {
     if (onPhone()) {
       const rows = list.slice(0, this.limit);
-      return { rows, first: 0, footer: moreMarkup(rows.length, list.length, this.key) };
+      return { rows, first: 0, footer: moreMarkup(rows.length, list.length, this.key, this.pageSize) };
     }
-    const slice = pageOf(list, this.page, PAGE_SIZE);
+    const slice = pageOf(list, this.page, this.pageSize);
     this.lastPages = slice.pages;
     if (slice.page !== this.page) { this.page = slice.page; this.write(); }
-    return { rows: slice.rows, first: slice.first, footer: pagerMarkup(slice, this.label, this.key) };
+    return { rows: slice.rows, first: slice.first, footer: pagerMarkup(slice, this.label, this.key, this.pageSize) };
   }
 
   /** Makes sure the row at `index` of the list is drawn (an item opened by link or search). */
   reveal(index: number): void {
     if (index < 0) return;
     if (onPhone()) this.limit = Math.max(this.limit, index + 1);
-    else { const page = Math.floor(index / PAGE_SIZE) + 1; if (page !== this.page) { this.page = page; this.write(); } }
+    else { const page = Math.floor(index / this.pageSize) + 1; if (page !== this.page) { this.page = page; this.write(); } }
   }
 
   /**
@@ -107,11 +108,11 @@ export class ListPager {
     if (step && !step.disabled) {
       this.page = Math.min(Math.max(1, Number(step.dataset.page)), this.lastPages);
       this.write();
-      return { kind: "page", from: (this.page - 1) * PAGE_SIZE };
+      return { kind: "page", from: (this.page - 1) * this.pageSize };
     }
     if (target.closest(`[data-more-rows="${this.key}"]`)) {
       const from = this.limit;
-      this.limit += PAGE_SIZE;
+      this.limit += this.pageSize;
       return { kind: "more", from };
     }
     return null;

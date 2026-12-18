@@ -95,12 +95,47 @@ describe("Personal Homespace & Shared DoL Team Workspace", () => {
 
     const overviewRes = await as(staffCookie, "/api/staff/team");
     expect(overviewRes.status).toBe(200);
-    const overview = await overviewRes.json() as { members: Array<{ id: string }>; tasks: Array<{ id: string; status: string }>; events: Array<{ id: string }> };
+    const overview = await overviewRes.json() as {
+      members: Array<{ id: string }>;
+      tasks: Array<{ id: string; status: string }>;
+      events: Array<{ id: string }>;
+      linkedLoans: unknown[];
+      openChecks: unknown[];
+    };
     expect(overview.members.map((m) => m.id)).toEqual(["ACC-DOL"]);
     expect(overview.tasks).toHaveLength(1);
     expect(overview.events).toHaveLength(1);
+    expect(Array.isArray(overview.linkedLoans)).toBe(true);
+    expect(Array.isArray(overview.openChecks)).toBe(true);
 
     expect((await as(staffCookie, `/api/staff/team/tasks/${taskId}`, "PATCH", { status: "DONE" })).status).toBe(200);
     expect((await as(staffCookie, `/api/staff/team/events/${eventId}`, "DELETE")).status).toBe(200);
+  });
+
+  it("returns an ETag and 304 Not Modified on GET /api/staff/home/preferences", async () => {
+    const first = await as(staffCookie, "/api/staff/home/preferences");
+    expect(first.status).toBe(200);
+    const etag1 = first.headers.get("etag");
+    expect(etag1).toBeTruthy();
+
+    const notModified = await worker.fetch(
+      new Request(`${origin}/api/staff/home/preferences`, {
+        headers: { origin, cookie: staffCookie, "if-none-match": etag1! }
+      }),
+      env
+    );
+    expect(notModified.status).toBe(304);
+
+    const saved = await as(staffCookie, "/api/staff/home/preferences", "PUT", { layout: "dense" });
+    expect(saved.status).toBe(200);
+
+    const afterSave = await worker.fetch(
+      new Request(`${origin}/api/staff/home/preferences`, {
+        headers: { origin, cookie: staffCookie, "if-none-match": etag1! }
+      }),
+      env
+    );
+    expect(afterSave.status).toBe(200);
+    expect(afterSave.headers.get("etag")).not.toBe(etag1);
   });
 });

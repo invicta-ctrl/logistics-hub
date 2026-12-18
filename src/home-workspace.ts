@@ -3,7 +3,7 @@ import * as React from "react";
 import { type HomespacePrefs } from "./homespace-policy";
 import type { CalendarLoan, CoordinatorCheck, CoordinatorState, HomeView } from "./home-views";
 import { type AttentionGroup, ageOf, loadSession, shell, supplyAttention } from "./staff-shell";
-import { ApiError, type Html, api, emptyState, expired, failure, formatDateTime, html, icon, live, mount, navigate, onLeave, plural } from "./ui";
+import { ApiError, type Html, api, emptyState, expired, failure, formatDateTime, html, icon, live, mount, navigate, onLeave, plural, prefetchLive } from "./ui";
 
 /*
  * Home (/staff/home) and Attention (/staff/attention). Home is four groups (V1.16.4 §4.1): what needs attention, three entries a reason
@@ -45,7 +45,8 @@ function ledeMarkup(_name: string, act: number | null): Html {
 
 /* ---------- Needs attention and When there is time ---------- */
 
-const SKELETON = html`<div class="home-skeleton" aria-hidden="true">${[1, 2, 3].map(() => html`<div class="home-skeleton__row"><span class="skeleton skeleton--text"></span><span class="skeleton skeleton--text"></span></div>`)}</div><span class="visually-hidden">Loading what needs attention</span>`;
+const SKELETON = html`<div class="home-skeleton" aria-hidden="true">${[1, 2, 3].map(() => html`<div class="home-skeleton__row"><span class="skeleton home-skeleton__dot"></span><span class="home-skeleton__text"><span class="skeleton skeleton--text"></span><span class="skeleton skeleton--text home-skeleton__sub"></span></span><span class="skeleton home-skeleton__go"></span></div>`)}</div><span class="visually-hidden">Loading what needs attention</span>`;
+const KPI_SKELETON = html`${[1, 2, 3, 4].map(() => html`<div class="home-kpi home-kpi--skeleton" aria-hidden="true"><span class="skeleton home-skeleton__num"></span><span class="skeleton skeleton--text"></span><span class="skeleton skeleton--text home-skeleton__sub"></span></div>`)}`;
 
 /** How soon, in words as well as the pip's colour, as Attention's bands name it. */
 const WHEN: Record<string, string> = { NOW: "Now", SOON: "Soon" };
@@ -194,6 +195,10 @@ function startInsights(path: string): void {
 async function homePage(): Promise<void> {
   const params = new URLSearchParams(window.location.search);
   if (QUEUE_KEYS.some((key) => params.has(key))) { navigate(`/staff/attention?${params}`, true); return; }
+  prefetchLive("/api/staff/home/preferences");
+  prefetchLive("/api/staff/team");
+  const mountMod = import("./app/react-mount");
+  const homeMod = import("./features/home/HomespaceModular");
   const session = await loadSession("home");
   if (!session) return;
   document.title = "Home · Staff workspace";
@@ -223,7 +228,7 @@ async function homePage(): Promise<void> {
           </div>
         </div>
       </header>
-      <div class="home-kpis" id="home-kpis" aria-label="Operational summary"></div>
+      <div class="home-kpis" id="home-kpis" aria-label="Operational summary">${KPI_SKELETON}</div>
       <nav class="home-quickbar" id="home-quickbar" aria-label="Quick views">
         <a class="home-quickbar__link home-quickbar__link--active" href="/staff/attention" data-route>Needs attention<span class="home-quickbar__count" id="home-quick-urgent"></span></a>
         <a class="home-quickbar__link" href="/staff/items" data-route>All items</a>
@@ -390,7 +395,7 @@ async function homePage(): Promise<void> {
     listAttn.hidden = currentView !== "list" || vis.get("attention") === false;
     document.querySelector<HTMLElement>("#home-insights-box")!.closest("section")!.hidden = vis.get("insights") === false;
   };
-  void Promise.all([import("./app/react-staff"), import("./features/home/HomespaceModular")]).then(
+  void Promise.all([mountMod, homeMod]).then(
     ([{ renderReactInto }, { HomespaceModular }]) => {
       if (!modularBox.isConnected) return;
       renderReactInto(

@@ -69,7 +69,7 @@ const STATUS_LABEL: Record<TeamTask["status"], string> = { OPEN: "Open", IN_PROG
 export function TeamPage({ session }: { session: Session }) {
   const today = React.useMemo(() => ISO_TODAY(), []);
   const [data, setData] = React.useState<TeamAnswer | null>(null);
-  const [statusText, setStatusText] = React.useState("Connecting…");
+  const statusRef = React.useRef<HTMLParagraphElement | null>(null);
   const [filter, setFilter] = React.useState<TaskFilter>("ALL");
   const [currentMonth, setCurrentMonth] = React.useState(today.slice(0, 7));
   const [selectedDay, setSelectedDay] = React.useState(today);
@@ -91,17 +91,12 @@ export function TeamPage({ session }: { session: Session }) {
 
   React.useEffect(() => {
     document.title = "Team · Logistics Hub";
-    const statusEl = { dataset: { state: "connecting" }, textContent: "Connecting…", title: "" } as unknown as HTMLElement;
     const poll = live<TeamAnswer>("/api/staff/team", {
       interval: 20_000,
-      status: () => {
-        setStatusText(statusEl.textContent ?? "Live");
-        return statusEl;
-      },
+      status: () => statusRef.current,
       onData: (next) => setData(next),
       onError: (err) => {
         if (err.status === 401) expired();
-        else setStatusText(err.message);
       }
     });
     pollRef.current = poll;
@@ -225,7 +220,7 @@ export function TeamPage({ session }: { session: Session }) {
           </p>
         </div>
         <div className="flex items-center gap-3">
-          <span className="text-xs font-medium text-faint">{statusText}</span>
+          <p ref={statusRef} className="live-status text-xs font-medium text-faint" aria-live="polite">Connecting…</p>
           <Button
             variant="primary"
             onClick={() => {
@@ -250,7 +245,14 @@ export function TeamPage({ session }: { session: Session }) {
             </span>
           ))}
         </div>
-      ) : null}
+      ) : (
+        <div className="flex flex-wrap items-center gap-2" aria-hidden="true">
+          <Skeleton className="h-8 w-36 rounded-full" />
+          <Skeleton className="h-8 w-32 rounded-full" />
+          <Skeleton className="h-8 w-40 rounded-full" />
+          <Skeleton className="h-8 w-28 rounded-full" />
+        </div>
+      )}
 
       <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[1.15fr_1fr]">
         <Card>
@@ -297,9 +299,17 @@ export function TeamPage({ session }: { session: Session }) {
             </form>
 
             {!data ? (
-              <div className="space-y-2">
-                <Skeleton className="h-14 w-full" />
-                <Skeleton className="h-14 w-full" />
+              <div className="space-y-2" aria-hidden="true">
+                {[1, 2, 3].map((n) => (
+                  <div key={n} className="grid grid-cols-[auto_1fr_auto] items-center gap-3 rounded-lg border border-border bg-paper px-3 py-2.5">
+                    <Skeleton className="h-6 w-6 rounded-md" />
+                    <div className="space-y-1.5">
+                      <Skeleton className="h-4 w-3/5" />
+                      <Skeleton className="h-3 w-2/5" />
+                    </div>
+                    <Skeleton className="h-7 w-7 rounded-md" />
+                  </div>
+                ))}
               </div>
             ) : !visibleTasks.length ? (
               <div className="rounded-lg border border-dashed border-border py-8 text-center">
