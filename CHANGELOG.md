@@ -8,7 +8,8 @@ A concise index of what changed in each product version/revision and accepted sp
 - Fixes 3D USC ID viewer face transform override (`src/id-card.css`) and caches `/api/staff/me/id` metadata with immediate front-scan prefetching (`src/staff-ids.ts`).
 - Overhauls Homespace cards (single-button action tiles for My USC ID and Assist & Cleanup) and the Personalize drawer (real-time live preview, auto-save always ON, `"Save your work?"` exit guard, visual Layout/Density/Theme selectors, drag-and-drop widget ordering, and copy/capitalization fixes).
 - Adds Notion/AFFiNE-style Team Workspace customization, nested shared wiki pages, and a slash-command block editor (`migrations/0039_team_workspace_pages_and_prefs.sql`), plus List/Board/Table/Due task views.
-- Scopes `wrangler.jsonc` `run_worker_first` to dynamic routes, adds `public/_headers`, adds `caches.default` edge caching for public catalog/printing-paper reads, batches `systemStatus()` D1 probes, and adds `lighthouserc.json` + `.github/workflows/lighthouse.yml`.
+- Scopes `wrangler.jsonc` `run_worker_first` to dynamic routes, adds `public/_headers`, adds `caches.default` edge caching for public catalog/printing-paper reads, batches `systemStatus()` D1 probes, and adds `lighthouserc.json` + `.github/workflows/lighthouse.yml` (using `.node-version`).
+- Adds graceful pre-0039 missing-table fallbacks in `src/team-workspace.ts` so Team Workspace reads remain safe during migration rollout.
 
 ## V2.2.1 — Button Contrast, Performance, Account & Linear Admin Overhaul
 

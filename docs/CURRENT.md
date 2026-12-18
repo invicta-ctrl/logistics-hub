@@ -14,6 +14,11 @@ Results / evidence / unrun checks: PASS `lint`, `typecheck`, `build` (14.89s; 25
 Next exact action and stop condition: Owner review of `feat/react-router-workspace-perf`; stop before push, merge, or production deploy.
 Release status: V2.2.1 merged on `origin/main` (`ebeb9bc`); `feat/react-router-workspace-perf` candidate ready for review.
 
+- Reviewed unchanged: QUALITY.md — pre-0039 fallback and Lighthouse Node version alignment preserve all release gates.
+- Reviewed unchanged: README.md — pre-0039 fallback and Lighthouse CI `.node-version` alignment do not alter setup or test commands.
+- Reviewed unchanged: ARCHITECTURE.md — pre-0039 missing-table fallback in `src/team-workspace.ts` preserves D1 boundaries during migration rollout.
+- Reviewed unchanged: DESIGN.md — pre-0039 fallback and Lighthouse CI fix do not alter visual design tokens or layout.
+- Reviewed unchanged: TECHNICAL-OVERVIEW.md — runtime stack versions and Cloudflare bindings remain unchanged.
 - Reviewed unchanged: QUALITY.md — preserves all release gates, privacy scans, and verification requirements.
 - Reviewed unchanged: README.md — `preview` script added; setup and test commands remain intact.
 - Reviewed unchanged: ARCHITECTURE.md — migration `0039`, `run_worker_first` asset bypass, `caches.default` public API caching, and batched `systemStatus` preserve Worker, D1, and R2 boundaries.

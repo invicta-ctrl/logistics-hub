@@ -108,8 +108,15 @@ function mapPageRow(row: TeamPageRow) {
   };
 }
 
+const TEAM_WORKSPACE_MISSING_TABLE = /no such table:\s*team_workspace_(settings|pages)/i;
+
+function isMissingTeamTableError(error: unknown): boolean {
+  const message = error instanceof Error ? error.message : String(error ?? "");
+  return TEAM_WORKSPACE_MISSING_TABLE.test(message);
+}
+
 export async function teamOverview(db: D1Database) {
-  const [membersRes, tasksRes, eventsRes, loansRes, checksRes, settingsRes, pagesRes] = await db.batch([
+  const coreBatch = () => [
     db.prepare(DOL_MEMBERS_SQL),
     db.prepare(`SELECT t.id, t.title, t.notes, t.status, t.priority, t.due_date AS dueDate,
         t.assignee_id AS assigneeId, a.display_name AS assigneeName, t.linked_href AS linkedHref,
@@ -135,15 +142,32 @@ export async function teamOverview(db: D1Database) {
     db.prepare(`SELECT la.id, lp.path AS place, la.status, la.updated_at AS updatedAt
       FROM location_audits la LEFT JOIN location_paths lp ON lp.id = la.location_id
       WHERE la.status IN ('OPEN', 'PAUSED')
-      ORDER BY la.updated_at DESC LIMIT 40`),
-    db.prepare("SELECT value_json AS valueJson, updated_at AS updatedAt FROM team_workspace_settings WHERE key = ?").bind(SETTINGS_KEY),
-    db.prepare(`SELECT id, parent_id AS parentId, title, icon, cover_style AS coverStyle, blocks_json AS blocksJson,
-        sort_order AS sortOrder, pinned, created_by AS createdBy, created_at AS createdAt, updated_by AS updatedBy, updated_at AS updatedAt
-      FROM team_workspace_pages
-      WHERE archived = 0
-      ORDER BY pinned DESC, sort_order ASC, created_at ASC
-      LIMIT 200`)
-  ]);
+      ORDER BY la.updated_at DESC LIMIT 40`)
+  ];
+
+  let membersRes: D1Result<unknown> | undefined;
+  let tasksRes: D1Result<unknown> | undefined;
+  let eventsRes: D1Result<unknown> | undefined;
+  let loansRes: D1Result<unknown> | undefined;
+  let checksRes: D1Result<unknown> | undefined;
+  let settingsRes: D1Result<unknown> | undefined;
+  let pagesRes: D1Result<unknown> | undefined;
+
+  try {
+    [membersRes, tasksRes, eventsRes, loansRes, checksRes, settingsRes, pagesRes] = await db.batch([
+      ...coreBatch(),
+      db.prepare("SELECT value_json AS valueJson, updated_at AS updatedAt FROM team_workspace_settings WHERE key = ?").bind(SETTINGS_KEY),
+      db.prepare(`SELECT id, parent_id AS parentId, title, icon, cover_style AS coverStyle, blocks_json AS blocksJson,
+          sort_order AS sortOrder, pinned, created_by AS createdBy, created_at AS createdAt, updated_by AS updatedBy, updated_at AS updatedAt
+        FROM team_workspace_pages
+        WHERE archived = 0
+        ORDER BY pinned DESC, sort_order ASC, created_at ASC
+        LIMIT 200`)
+    ]);
+  } catch (error) {
+    if (!isMissingTeamTableError(error)) throw error;
+    [membersRes, tasksRes, eventsRes, loansRes, checksRes] = await db.batch(coreBatch());
+  }
 
   const rawSettings = (settingsRes?.results?.[0] as { valueJson?: string } | undefined)?.valueJson;
   let settings = defaultTeamWorkspaceSettings();
@@ -337,13 +361,18 @@ export async function deleteTeamEvent(db: D1Database, actor: Account, id: string
 }
 
 export async function getTeamWorkspaceSettings(db: D1Database) {
-  const row = await db.prepare("SELECT value_json AS valueJson, updated_at AS updatedAt FROM team_workspace_settings WHERE key = ?")
-    .bind(SETTINGS_KEY).first<{ valueJson: string; updatedAt: string }>();
-  if (!row) return { settings: defaultTeamWorkspaceSettings(), updatedAt: null };
   try {
-    return { settings: parseTeamWorkspaceSettings(JSON.parse(row.valueJson)), updatedAt: row.updatedAt };
-  } catch {
-    return { settings: defaultTeamWorkspaceSettings(), updatedAt: row.updatedAt };
+    const row = await db.prepare("SELECT value_json AS valueJson, updated_at AS updatedAt FROM team_workspace_settings WHERE key = ?")
+      .bind(SETTINGS_KEY).first<{ valueJson: string; updatedAt: string }>();
+    if (!row) return { settings: defaultTeamWorkspaceSettings(), updatedAt: null };
+    try {
+      return { settings: parseTeamWorkspaceSettings(JSON.parse(row.valueJson)), updatedAt: row.updatedAt };
+    } catch {
+      return { settings: defaultTeamWorkspaceSettings(), updatedAt: row.updatedAt };
+    }
+  } catch (error) {
+    if (isMissingTeamTableError(error)) return { settings: defaultTeamWorkspaceSettings(), updatedAt: null };
+    throw error;
   }
 }
 
@@ -351,111 +380,136 @@ export async function saveTeamWorkspaceSettings(db: D1Database, actor: Account, 
   if (!input || typeof input !== "object") throw new InputError(400, "Invalid workspace settings.");
   const settings = parseTeamWorkspaceSettings(input);
   const now = new Date().toISOString();
-  await db.batch([
-    db.prepare(`INSERT INTO team_workspace_settings(key, value_json, updated_by, updated_at) VALUES(?1, ?2, ?3, ?4)
-      ON CONFLICT(key) DO UPDATE SET value_json = ?2, updated_by = ?3, updated_at = ?4`)
-      .bind(SETTINGS_KEY, JSON.stringify(settings), actor.accountId, now),
-    audit(db, actor.accountId, "TEAM_WORKSPACE_UPDATED", "TEAM_WORKSPACE", SETTINGS_KEY, { title: settings.title, coverStyle: settings.coverStyle }, true),
-    db.prepare(BUMP_REVISION)
-  ]);
+  try {
+    await db.batch([
+      db.prepare(`INSERT INTO team_workspace_settings(key, value_json, updated_by, updated_at) VALUES(?1, ?2, ?3, ?4)
+        ON CONFLICT(key) DO UPDATE SET value_json = ?2, updated_by = ?3, updated_at = ?4`)
+        .bind(SETTINGS_KEY, JSON.stringify(settings), actor.accountId, now),
+      audit(db, actor.accountId, "TEAM_WORKSPACE_UPDATED", "TEAM_WORKSPACE", SETTINGS_KEY, { title: settings.title, coverStyle: settings.coverStyle }, true),
+      db.prepare(BUMP_REVISION)
+    ]);
+  } catch (error) {
+    if (isMissingTeamTableError(error)) throw new InputError(503, "Team workspace migration is still applying. Please try again shortly.");
+    throw error;
+  }
   return { settings, updatedAt: now };
 }
 
 export async function listTeamPages(db: D1Database) {
-  const { results } = await db.prepare(`SELECT id, parent_id AS parentId, title, icon, cover_style AS coverStyle, blocks_json AS blocksJson,
-      sort_order AS sortOrder, pinned, created_by AS createdBy, created_at AS createdAt, updated_by AS updatedBy, updated_at AS updatedAt
-    FROM team_workspace_pages
-    WHERE archived = 0
-    ORDER BY pinned DESC, sort_order ASC, created_at ASC
-    LIMIT 200`).all<TeamPageRow>();
-  return results.map(mapPageRow);
+  try {
+    const { results } = await db.prepare(`SELECT id, parent_id AS parentId, title, icon, cover_style AS coverStyle, blocks_json AS blocksJson,
+        sort_order AS sortOrder, pinned, created_by AS createdBy, created_at AS createdAt, updated_by AS updatedBy, updated_at AS updatedAt
+      FROM team_workspace_pages
+      WHERE archived = 0
+      ORDER BY pinned DESC, sort_order ASC, created_at ASC
+      LIMIT 200`).all<TeamPageRow>();
+    return results.map(mapPageRow);
+  } catch (error) {
+    if (isMissingTeamTableError(error)) return [];
+    throw error;
+  }
 }
 
 export async function createTeamPage(db: D1Database, actor: Account, input: unknown) {
   const body = (input && typeof input === "object" ? input : {}) as Record<string, unknown>;
   const title = typeof body.title === "string" && body.title.trim() ? body.title.trim().slice(0, 120) : "Untitled page";
   const parentId = typeof body.parentId === "string" && PAGE_ID.test(body.parentId.trim()) ? body.parentId.trim() : null;
-  if (parentId) {
-    const parent = await db.prepare("SELECT id FROM team_workspace_pages WHERE id = ? AND archived = 0").bind(parentId).first();
-    if (!parent) throw new InputError(400, "Parent page not found.");
+  try {
+    if (parentId) {
+      const parent = await db.prepare("SELECT id FROM team_workspace_pages WHERE id = ? AND archived = 0").bind(parentId).first();
+      if (!parent) throw new InputError(400, "Parent page not found.");
+    }
+    const icon = typeof body.icon === "string" && body.icon.trim() ? body.icon.trim().slice(0, 8) : "📄";
+    const coverStyle = typeof body.coverStyle === "string" && (TEAM_COVER_STYLES as readonly string[]).includes(body.coverStyle)
+      ? (body.coverStyle as TeamCoverStyle)
+      : null;
+    const blocks = parseTeamBlocks(body.blocks);
+    const pinned = body.pinned ? 1 : 0;
+    const id = `PAG-${crypto.randomUUID()}`;
+    const now = new Date().toISOString();
+
+    await db.batch([
+      db.prepare(`INSERT INTO team_workspace_pages(id, parent_id, title, icon, cover_style, blocks_json, sort_order, pinned, archived, created_by, created_at, updated_by, updated_at)
+        VALUES(?, ?, ?, ?, ?, ?, 0, ?, 0, ?, ?, ?, ?)`).bind(id, parentId, title, icon, coverStyle, JSON.stringify(blocks), pinned, actor.accountId, now, actor.accountId, now),
+      audit(db, actor.accountId, "TEAM_PAGE_CREATED", "TEAM_PAGE", id, { title, parentId }, true),
+      db.prepare(BUMP_REVISION)
+    ]);
+
+    return { id, parentId, title, icon, coverStyle, blocks, sortOrder: 0, pinned: pinned === 1, createdBy: actor.accountId, createdAt: now, updatedBy: actor.accountId, updatedAt: now };
+  } catch (error) {
+    if (isMissingTeamTableError(error)) throw new InputError(503, "Team workspace migration is still applying. Please try again shortly.");
+    throw error;
   }
-  const icon = typeof body.icon === "string" && body.icon.trim() ? body.icon.trim().slice(0, 8) : "📄";
-  const coverStyle = typeof body.coverStyle === "string" && (TEAM_COVER_STYLES as readonly string[]).includes(body.coverStyle)
-    ? (body.coverStyle as TeamCoverStyle)
-    : null;
-  const blocks = parseTeamBlocks(body.blocks);
-  const pinned = body.pinned ? 1 : 0;
-  const id = `PAG-${crypto.randomUUID()}`;
-  const now = new Date().toISOString();
-
-  await db.batch([
-    db.prepare(`INSERT INTO team_workspace_pages(id, parent_id, title, icon, cover_style, blocks_json, sort_order, pinned, archived, created_by, created_at, updated_by, updated_at)
-      VALUES(?, ?, ?, ?, ?, ?, 0, ?, 0, ?, ?, ?, ?)`).bind(id, parentId, title, icon, coverStyle, JSON.stringify(blocks), pinned, actor.accountId, now, actor.accountId, now),
-    audit(db, actor.accountId, "TEAM_PAGE_CREATED", "TEAM_PAGE", id, { title, parentId }, true),
-    db.prepare(BUMP_REVISION)
-  ]);
-
-  return { id, parentId, title, icon, coverStyle, blocks, sortOrder: 0, pinned: pinned === 1, createdBy: actor.accountId, createdAt: now, updatedBy: actor.accountId, updatedAt: now };
 }
 
 export async function updateTeamPage(db: D1Database, actor: Account, id: string, input: unknown) {
   if (!PAGE_ID.test(id)) throw new InputError(404, "Page not found.");
-  const current = await db.prepare("SELECT id, title FROM team_workspace_pages WHERE id = ? AND archived = 0").bind(id).first<{ id: string; title: string }>();
-  if (!current) throw new InputError(404, "Page not found.");
+  try {
+    const current = await db.prepare("SELECT id, title FROM team_workspace_pages WHERE id = ? AND archived = 0").bind(id).first<{ id: string; title: string }>();
+    if (!current) throw new InputError(404, "Page not found.");
 
-  const body = (input && typeof input === "object" ? input : {}) as Record<string, unknown>;
-  const sets: string[] = [];
-  const binds: Array<string | number | null> = [];
-  const now = new Date().toISOString();
+    const body = (input && typeof input === "object" ? input : {}) as Record<string, unknown>;
+    const sets: string[] = [];
+    const binds: Array<string | number | null> = [];
+    const now = new Date().toISOString();
 
-  if ("title" in body) {
-    const title = typeof body.title === "string" && body.title.trim() ? body.title.trim().slice(0, 120) : "Untitled page";
-    sets.push("title = ?"); binds.push(title);
-  }
-  if ("icon" in body) {
-    const icon = typeof body.icon === "string" && body.icon.trim() ? body.icon.trim().slice(0, 8) : null;
-    sets.push("icon = ?"); binds.push(icon);
-  }
-  if ("coverStyle" in body) {
-    const coverStyle = typeof body.coverStyle === "string" && (TEAM_COVER_STYLES as readonly string[]).includes(body.coverStyle) ? body.coverStyle : null;
-    sets.push("cover_style = ?"); binds.push(coverStyle);
-  }
-  if ("blocks" in body) {
-    sets.push("blocks_json = ?"); binds.push(JSON.stringify(parseTeamBlocks(body.blocks)));
-  }
-  if ("pinned" in body) {
-    sets.push("pinned = ?"); binds.push(body.pinned ? 1 : 0);
-  }
-  if ("sortOrder" in body && typeof body.sortOrder === "number" && Number.isFinite(body.sortOrder)) {
-    sets.push("sort_order = ?"); binds.push(Math.round(body.sortOrder));
-  }
-  if ("parentId" in body) {
-    const parentId = typeof body.parentId === "string" && PAGE_ID.test(body.parentId.trim()) ? body.parentId.trim() : null;
-    if (parentId === id) throw new InputError(400, "A page cannot be its own parent.");
-    sets.push("parent_id = ?"); binds.push(parentId);
-  }
+    if ("title" in body) {
+      const title = typeof body.title === "string" && body.title.trim() ? body.title.trim().slice(0, 120) : "Untitled page";
+      sets.push("title = ?"); binds.push(title);
+    }
+    if ("icon" in body) {
+      const icon = typeof body.icon === "string" && body.icon.trim() ? body.icon.trim().slice(0, 8) : null;
+      sets.push("icon = ?"); binds.push(icon);
+    }
+    if ("coverStyle" in body) {
+      const coverStyle = typeof body.coverStyle === "string" && (TEAM_COVER_STYLES as readonly string[]).includes(body.coverStyle) ? body.coverStyle : null;
+      sets.push("cover_style = ?"); binds.push(coverStyle);
+    }
+    if ("blocks" in body) {
+      sets.push("blocks_json = ?"); binds.push(JSON.stringify(parseTeamBlocks(body.blocks)));
+    }
+    if ("pinned" in body) {
+      sets.push("pinned = ?"); binds.push(body.pinned ? 1 : 0);
+    }
+    if ("sortOrder" in body && typeof body.sortOrder === "number" && Number.isFinite(body.sortOrder)) {
+      sets.push("sort_order = ?"); binds.push(Math.round(body.sortOrder));
+    }
+    if ("parentId" in body) {
+      const parentId = typeof body.parentId === "string" && PAGE_ID.test(body.parentId.trim()) ? body.parentId.trim() : null;
+      if (parentId === id) throw new InputError(400, "A page cannot be its own parent.");
+      sets.push("parent_id = ?"); binds.push(parentId);
+    }
 
-  if (!sets.length) return { ok: true };
-  sets.push("updated_by = ?", "updated_at = ?");
-  binds.push(actor.accountId, now, id);
+    if (!sets.length) return { ok: true };
+    sets.push("updated_by = ?", "updated_at = ?");
+    binds.push(actor.accountId, now, id);
 
-  await db.batch([
-    db.prepare(`UPDATE team_workspace_pages SET ${sets.join(", ")} WHERE id = ?`).bind(...binds),
-    audit(db, actor.accountId, "TEAM_PAGE_UPDATED", "TEAM_PAGE", id, { title: current.title }, true),
-    db.prepare(BUMP_REVISION)
-  ]);
-  return { ok: true, updatedAt: now };
+    await db.batch([
+      db.prepare(`UPDATE team_workspace_pages SET ${sets.join(", ")} WHERE id = ?`).bind(...binds),
+      audit(db, actor.accountId, "TEAM_PAGE_UPDATED", "TEAM_PAGE", id, { title: current.title }, true),
+      db.prepare(BUMP_REVISION)
+    ]);
+    return { ok: true, updatedAt: now };
+  } catch (error) {
+    if (isMissingTeamTableError(error)) throw new InputError(503, "Team workspace migration is still applying. Please try again shortly.");
+    throw error;
+  }
 }
 
 export async function deleteTeamPage(db: D1Database, actor: Account, id: string) {
   if (!PAGE_ID.test(id)) throw new InputError(404, "Page not found.");
-  const current = await db.prepare("SELECT title FROM team_workspace_pages WHERE id = ? AND archived = 0").bind(id).first<{ title: string }>();
-  if (!current) throw new InputError(404, "Page not found.");
-  const now = new Date().toISOString();
-  await db.batch([
-    db.prepare("UPDATE team_workspace_pages SET archived = 1, updated_by = ?, updated_at = ? WHERE id = ? OR parent_id = ?").bind(actor.accountId, now, id, id),
-    audit(db, actor.accountId, "TEAM_PAGE_ARCHIVED", "TEAM_PAGE", id, { title: current.title }, true),
-    db.prepare(BUMP_REVISION)
-  ]);
-  return { deleted: true };
+  try {
+    const current = await db.prepare("SELECT title FROM team_workspace_pages WHERE id = ? AND archived = 0").bind(id).first<{ title: string }>();
+    if (!current) throw new InputError(404, "Page not found.");
+    const now = new Date().toISOString();
+    await db.batch([
+      db.prepare("UPDATE team_workspace_pages SET archived = 1, updated_by = ?, updated_at = ? WHERE id = ? OR parent_id = ?").bind(actor.accountId, now, id, id),
+      audit(db, actor.accountId, "TEAM_PAGE_ARCHIVED", "TEAM_PAGE", id, { title: current.title }, true),
+      db.prepare(BUMP_REVISION)
+    ]);
+    return { deleted: true };
+  } catch (error) {
+    if (isMissingTeamTableError(error)) throw new InputError(503, "Team workspace migration is still applying. Please try again shortly.");
+    throw error;
+  }
 }

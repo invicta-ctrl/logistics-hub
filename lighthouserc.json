@@ -1,6 +1,7 @@
 {
   "ci": {
     "collect": {
+      "numberOfRuns": 1,
       "url": [
         "http://127.0.0.1:4173/",
         "http://127.0.0.1:4173/lending"
