@@ -2,7 +2,7 @@
 Status: active
 
 Accepted specification: docs/specs/LH-V22-WORKSPACE-OVERHAUL.md
-Idle reason: V2.2.2 (`7bdd3d2`) React Router 8 refactor, Homespace Personalize overhaul, Notion/AFFiNE Team Workspace, 3D ID viewer fix, and Worker/Edge + Lighthouse CI performance work ready for PR & merge to `main`.
+Idle reason: V2.2.2 (`a87caaf`) React Router 8 refactor, Homespace Personalize overhaul, Notion/AFFiNE Team Workspace, 3D ID viewer fix, and Worker/Edge + Lighthouse/Unlighthouse CI ready for PR & merge to `main`.
 Target root/repo, branch and baseline SHA: invicta-ctrl/logistics-hub; branch `feat/react-router-workspace-perf`; baseline `ebeb9bc` (`main`).
 Working tree / active writers / owned paths: Single writer (`invicta-ctrl/logistics-hub` workspace); owns `src/app/AppRouter.tsx`, `src/app/useLegacyView.ts`, `src/features/routes/*`, `src/features/home/HomespaceModular.tsx`, `src/features/team/*`, `src/homespace-policy.ts`, `src/team-workspace-policy.ts`, `src/team-workspace.ts`, `src/worker.ts`, `src/system-status.ts`, `src/staff-ids.ts`, `src/id-card.css`, `src/home.css`, `src/home-workspace.ts`, `src/ui.ts`, `src/main.ts`, `src/inventory.ts`, `src/components/ui/sheet.tsx`, `migrations/0039_team_workspace_pages_and_prefs.sql`, `wrangler.jsonc`, `public/_headers`, `lighthouserc.json`, `.github/workflows/lighthouse.yml`, `package.json`, and `tests/`.
 PLAN.md / accepted scope and grilling evidence: Owner request (2026-12-18): fix nested card buttons, overhaul Homespace Personalize (live preview, auto-save on, "Save your work?" exit guard, Layout/Density/Theme visual selectors, drag-and-drop widgets, copy fixes), add Notion/AFFiNE Team workspace customization + nested pages/block editor, fix 3D USC ID viewer bug, optimize Worker/Edge caching + add Lighthouse CI, and refactor all 25 routes to React Router 8.
@@ -16,9 +16,9 @@ Release status: V2.2.1 merged on `origin/main` (`ebeb9bc`); `feat/react-router-w
 
 - Reviewed unchanged: ARCHITECTURE.md — restores parallel D1 probes in `src/system-status.ts`, adds landing fast-paint + async React Router hydration, and adds `public/_headers` in `licenses/assets.json` without altering D1/R2 boundaries.
 - Reviewed unchanged: DESIGN.md — landing preload and async hydration preserve visual design tokens and pixel baselines.
-- Reviewed unchanged: QUALITY.md — refactors `.github/workflows/ci.yml` and `.github/workflows/quality.yml` to a lean, fail-fast pipeline while preserving all release gates.
-- Reviewed unchanged: TECHNICAL-OVERVIEW.md — landing preload, async React Router hydration, and lean CI preserve runtime stack and Cloudflare bindings.
-- Reviewed unchanged: README.md — landing fast-paint, `licenses/assets.json` update, and lean CI workflows do not alter setup or test commands.
+- Reviewed unchanged: QUALITY.md — refactors `.github/workflows/ci.yml` and `.github/workflows/quality.yml` to a lean pipeline and adds dedicated Lighthouse + Unlighthouse CI in `.github/workflows/lighthouse.yml`.
+- Reviewed unchanged: TECHNICAL-OVERVIEW.md — landing preload, async React Router hydration, and lean CI with Lighthouse + Unlighthouse preserve runtime stack and Cloudflare bindings.
+- Reviewed unchanged: README.md — landing fast-paint, `licenses/assets.json` update, `unlighthouse.config.mjs`, and lean CI workflows do not alter setup or test commands.
 - Reviewed unchanged: QUALITY.md — pre-0039 fallback and Lighthouse Node version alignment preserve all release gates.
 - Reviewed unchanged: README.md — pre-0039 fallback and Lighthouse CI `.node-version` alignment do not alter setup or test commands.
 - Reviewed unchanged: ARCHITECTURE.md — pre-0039 missing-table fallback in `src/team-workspace.ts` preserves D1 boundaries during migration rollout.
