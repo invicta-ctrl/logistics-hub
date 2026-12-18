@@ -12,6 +12,7 @@ A concise index of what changed in each product version/revision and accepted sp
 - Fixes 3D USC ID viewer back-face rendering and preloads self-access ID metadata and front scans.
 - Overhauls Homespace cards into single-button tiles and upgrades Personalize with live preview, auto-save, Theme/Layout/Density previews, and drag-and-drop widgets.
 - Adds Notion/AFFiNE-style Team workspace customization, nested wiki pages with a block editor, Worker edge asset/API caching, and Lighthouse + Unlighthouse CI.
+- Defers decorative WebGL water and React Router hydration on `/` and `/lending` past initial paint.
 
 ## V2.2.1 — Button Contrast, Performance, Account & Linear Admin Overhaul
 

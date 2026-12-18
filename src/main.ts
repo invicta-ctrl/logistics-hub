@@ -10,15 +10,48 @@ import { startTheme, syncTheme } from "./theme";
 import { navigate, toast } from "./ui";
 import { holdMove } from "./unsaved";
 
+const initialPath = window.location.pathname.replace(/\/+$/, "") || "/";
+let routerReady = false;
+let routerPromise: Promise<void> | null = null;
+
+function ensureRouter(paintedInitial?: string): Promise<void> {
+  if (routerPromise) return routerPromise;
+  routerPromise = Promise.all([
+    import("react"),
+    import("react-dom/client"),
+    import("./app/AppRouter")
+  ]).then(([React, { createRoot }, { AppRouter }]) => {
+    const routerHost = document.createElement("div");
+    routerHost.id = "router-host";
+    routerHost.hidden = true;
+    document.body.append(routerHost);
+    createRoot(routerHost).render(React.createElement(AppRouter, { initialPath: paintedInitial }));
+    routerReady = true;
+  });
+  return routerPromise;
+}
+
 // Delegated listener turns same-origin data-route links into React Router client-side navigation.
 document.addEventListener("click", (event) => {
   const link = (event.target as HTMLElement).closest<HTMLAnchorElement>("a[data-route]");
   if (!link || event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || link.target) return;
   event.preventDefault();
   if (link.pathname !== window.location.pathname || link.search !== window.location.search) {
-    navigate(link.pathname + link.search);
+    const dest = link.pathname + link.search;
+    if (routerReady) navigate(dest);
+    else void ensureRouter(initialPath).then(() => navigate(dest));
   }
 });
+
+// Warm React Router on first hover/focus of any route link when on fast-painted public pages.
+const warmRouter = (event: Event) => {
+  if (routerPromise) return;
+  if ((event.target as Element).closest?.("a[data-route], form.hero__find")) {
+    void ensureRouter(initialPath);
+  }
+};
+document.addEventListener("pointerover", warmRouter, { passive: true });
+document.addEventListener("focusin", warmRouter, { passive: true });
 
 // "/" jumps to the page's search field, as in most catalog and admin tools.
 document.addEventListener("keydown", (event) => {
@@ -39,34 +72,19 @@ window.addEventListener("unhandledrejection", (event) => {
 
 window.addEventListener("popstate", () => {
   if (holdMove()) return;
+  if (!routerReady) void ensureRouter(initialPath);
 });
 
 startTheme();
 startPwa();
-
-const initialPath = window.location.pathname.replace(/\/+$/, "") || "/";
 syncTheme(initialPath);
-
-const mountRouter = (paintedInitial?: string) => {
-  void Promise.all([
-    import("react"),
-    import("react-dom/client"),
-    import("./app/AppRouter")
-  ]).then(([React, { createRoot }, { AppRouter }]) => {
-    const routerHost = document.createElement("div");
-    routerHost.id = "router-host";
-    routerHost.hidden = true;
-    document.body.append(routerHost);
-    createRoot(routerHost).render(React.createElement(AppRouter, { initialPath: paintedInitial }));
-  });
-};
 
 if (initialPath === "/") {
   landing();
-  window.requestAnimationFrame(() => mountRouter("/"));
+  window.setTimeout(() => void ensureRouter("/"), 3500);
 } else if (initialPath === "/lending") {
   void lending();
-  window.requestAnimationFrame(() => mountRouter("/lending"));
+  window.setTimeout(() => void ensureRouter("/lending"), 3500);
 } else {
-  mountRouter();
+  void ensureRouter();
 }
