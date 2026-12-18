@@ -13,9 +13,9 @@ const PUBLIC_SHELL = ["/manifest.webmanifest", "/icons/icon-192.png", "/icons/ic
 const CATALOGUE_SHELL = ["/staff/catalogue", "/catalogue.webmanifest", "/icons/catalog-192.png", "/icons/catalog-512.png", "/icons/catalog-maskable-512.png", "/icons/catalog-touch-icon.png"];
 
 /** Lazy screens every installed device saves to open offline. The other staff tools always need a connection and are not saved. */
-const OFFLINE_SCREENS = new Set(["self-service-app"]);
+const OFFLINE_SCREENS = new Set(["SelfServiceRoute", "self-service-app", "AppRouter"]);
 /** The Catalogue's screens: saved only on a device where staff turned offline cataloguing on (sw.ts). */
-const CATALOGUE_SCREENS = new Set(["catalogue-workspace"]);
+const CATALOGUE_SCREENS = new Set(["CatalogueRoute", "catalogue-workspace"]);
 
 /** The scripts and styles of the chunks `wanted` picks, with everything they import. */
 function filesOf(bundle: Rollup.OutputBundle, wanted: (chunk: Rollup.OutputChunk) => boolean): Set<string> {

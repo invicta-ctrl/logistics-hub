@@ -5,7 +5,7 @@ export function setInitialPainted(path: string | undefined): void {
 }
 
 export function consumeInitialPainted(path: string): boolean {
-  if (initialPaintedPath !== path) return false;
+  const shouldSkip = initialPaintedPath === path;
   initialPaintedPath = null;
-  return true;
+  return shouldSkip;
 }

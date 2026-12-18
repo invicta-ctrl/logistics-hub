@@ -61,7 +61,7 @@ export function defaultTeamWorkspaceSettings(): TeamWorkspaceSettings {
       { id: "ql-items", label: "All items", href: "/staff/items" },
       { id: "ql-loans", label: "Loans", href: "/staff/loans" },
       { id: "ql-operations", label: "Print & Ops", href: "/staff/operations" },
-      { id: "ql-assist", label: "Assist & Cleanup", href: "/staff/assist" }
+      { id: "ql-assist", label: "Assist & cleanup", href: "/staff/assist" }
     ],
     visibleSections: ["members", "announcement", "quickLinks", "pages", "tasks", "calendar"]
   };

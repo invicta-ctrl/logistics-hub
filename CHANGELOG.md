@@ -11,7 +11,8 @@ A concise index of what changed in each product version/revision and accepted sp
 - Refactors all 25 routes onto React Router 8 with lazy code splitting and deferred landing hydration while preserving public bundle isolation.
 - Fixes 3D USC ID viewer back-face rendering and preloads self-access ID metadata and front scans.
 - Overhauls Homespace cards into single-button tiles and upgrades Personalize with live preview, auto-save, Theme/Layout/Density previews, and drag-and-drop widgets.
-- Adds Notion/AFFiNE-style Team workspace customization, nested wiki pages with a block editor, Worker edge asset/API caching, and Lighthouse + Unlighthouse CI.
+- Adds Notion/AFFiNE-style team workspace customization, nested wiki pages with a block editor, edge caching for Worker assets and responses, and Lighthouse + Unlighthouse CI.
+- Fixes back-navigation by consuming the deferred initial-paint marker once and keeping the React Router navigation callback stable across route changes.
 
 ## V2.2.1 — Button Contrast, Performance, Account & Linear Admin Overhaul
 

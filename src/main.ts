@@ -20,14 +20,19 @@ function ensureRouter(paintedInitial?: string): Promise<void> {
     import("react"),
     import("react-dom/client"),
     import("./app/AppRouter")
-  ]).then(([React, { createRoot }, { AppRouter }]) => {
+  ]).then(([React, { createRoot }, { AppRouter }]) => new Promise<void>((resolve) => {
     const routerHost = document.createElement("div");
     routerHost.id = "router-host";
     routerHost.hidden = true;
     document.body.append(routerHost);
-    createRoot(routerHost).render(React.createElement(AppRouter, { initialPath: paintedInitial }));
-    routerReady = true;
-  });
+    createRoot(routerHost).render(React.createElement(AppRouter, {
+      initialPath: paintedInitial,
+      onReady: () => {
+        routerReady = true;
+        resolve();
+      }
+    }));
+  }));
   return routerPromise;
 }
 
@@ -70,8 +75,8 @@ window.addEventListener("unhandledrejection", (event) => {
   toast("Something went wrong. Please try again.", "error");
 });
 
-window.addEventListener("popstate", () => {
-  if (holdMove()) return;
+window.addEventListener("popstate", (event) => {
+  if (holdMove(event)) return;
   if (!routerReady) void ensureRouter(initialPath);
 });
 

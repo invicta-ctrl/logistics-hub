@@ -112,18 +112,24 @@ class RouteErrorBoundary extends React.Component<{ children: React.ReactNode }, 
   }
 }
 
-function RouterController() {
+function RouterController({ onReady }: { onReady?: () => void }) {
   const location = useLocation();
   const rrNavigate = useNavigate();
   const loadedRef = React.useRef(false);
+  const navigateRef = React.useRef(rrNavigate);
+  const onReadyRef = React.useRef(onReady);
+  navigateRef.current = rrNavigate;
+  onReadyRef.current = onReady;
 
-  React.useEffect(() => {
-    setRouterNavigate((to, options) => rrNavigate(to, options));
+  React.useLayoutEffect(() => {
+    setRouterNavigate((to, options) => navigateRef.current(to, options));
+    onReadyRef.current?.();
     return () => setRouterNavigate(null);
-  }, [rrNavigate]);
+  }, []);
 
   const rawPath = location.pathname.replace(/\/+$/, "") || "/";
   const prevPathRef = React.useRef<string>(rawPath);
+  const [routeRevision, setRouteRevision] = React.useState(0);
 
   // Synchronous pre-render checks for theme, catalog page reload, and build reload.
   syncTheme(rawPath);
@@ -135,24 +141,19 @@ function RouterController() {
     const moveFocus = !first && window.self === window.top;
     const focusedBefore = document.activeElement;
 
-    if (prevPathRef.current === rawPath && location.pathname + location.search === shown.address) {
+    const address = location.pathname + location.search;
+    const samePath = prevPathRef.current === rawPath;
+    if (samePath && address === shown.address) {
       handOverQuery();
       return;
     }
-    if (prevPathRef.current === rawPath && handOverQuery()) {
-      shown.address = location.pathname + location.search;
+    if (samePath && handOverQuery()) {
+      shown.address = address;
       return;
     }
+    if (samePath && !first) setRouteRevision((revision) => revision + 1);
     prevPathRef.current = rawPath;
-    shown.address = location.pathname + location.search;
-
-    const check = catalogRoute(rawPath) && !isStandalone()
-      ? new URLSearchParams(location.search).get("audit")
-      : null;
-    if (check && /^LA-[A-Za-z0-9-]+$/.test(check)) {
-      rrNavigate(`/staff/locations?check=${check}`, { replace: true });
-      return;
-    }
+    shown.address = address;
 
     if (catalogRoute(rawPath) !== CATALOG_PAGE && navigator.onLine && sessionStorage.getItem("reloaded-for-page") !== rawPath) {
       sessionStorage.setItem("reloaded-for-page", rawPath);
@@ -177,9 +178,13 @@ function RouterController() {
 
     window.scrollTo(0, 0);
     if (moveFocus) scheduleFocusMove(focusedBefore);
-  }, [rawPath, location.pathname, location.search, rrNavigate]);
+  }, [rawPath, location.key, location.pathname, location.search, rrNavigate]);
 
   const staffOffline = !navigator.onLine && (rawPath === "/staff" || rawPath.startsWith("/staff/")) && !catalogRoute(rawPath);
+  const legacyAudit = catalogRoute(rawPath) && !isStandalone()
+    ? new URLSearchParams(location.search).get("audit")
+    : null;
+  const validLegacyAudit = legacyAudit && /^LA-[A-Za-z0-9-]+$/.test(legacyAudit) ? legacyAudit : null;
   if (staffOffline) {
     return (
       <React.Suspense fallback={null}>
@@ -189,7 +194,7 @@ function RouterController() {
   }
 
   return (
-    <RouteErrorBoundary key={rawPath}>
+    <RouteErrorBoundary key={`${rawPath}:${routeRevision}`}>
       <React.Suspense fallback={null}>
         <Routes>
           <Route path="/" element={<LandingRoute />} />
@@ -201,7 +206,7 @@ function RouterController() {
           <Route path="/staff/team" element={<TeamRoute />} />
           <Route path="/staff/items" element={<ItemsRoute />} />
           <Route path="/staff/inventory" element={<Navigate to="/staff/items" replace />} />
-          <Route path="/staff/catalogue" element={<CatalogueRoute />} />
+          <Route path="/staff/catalogue" element={validLegacyAudit ? <Navigate to={`/staff/locations?check=${validLegacyAudit}`} replace /> : <CatalogueRoute />} />
           <Route path="/staff/locations" element={<LocationsRoute />} />
           <Route path="/staff/kits" element={<KitsRoute />} />
           <Route path="/staff/stock" element={<StockRoute />} />
@@ -226,13 +231,13 @@ function RouterController() {
   );
 }
 
-export function AppRouter({ initialPath }: { initialPath?: string }) {
+export function AppRouter({ initialPath, onReady }: { initialPath?: string; onReady?: () => void }) {
   React.useMemo(() => {
     setInitialPainted(initialPath);
   }, [initialPath]);
   return (
     <BrowserRouter>
-      <RouterController />
+      <RouterController onReady={onReady} />
     </BrowserRouter>
   );
 }

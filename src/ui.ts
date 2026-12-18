@@ -533,7 +533,7 @@ export function sheet(dialog: HTMLDialogElement, options: { dirty?: () => boolea
       intended = false;
       leaving = false;
       cleanupPending = true;
-      opener = document.activeElement as HTMLElement | null;
+      opener = origin instanceof HTMLElement ? origin : document.activeElement as HTMLElement | null;
       dialog.showModal();
       // The sheet takes focus itself rather than its close button, so no ring sits on the X before anyone uses the keyboard; Tab reaches it next.
       if (document.activeElement instanceof HTMLElement && document.activeElement.matches("[data-close]")) { dialog.tabIndex = -1; dialog.focus({ preventScroll: true }); }

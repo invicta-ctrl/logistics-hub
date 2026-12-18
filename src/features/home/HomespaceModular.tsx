@@ -472,7 +472,7 @@ export function HomespaceModular({
               <span className="grid h-7 w-7 place-items-center rounded-lg bg-brand-tint text-brand">
                 <Sparkles className="h-4 w-4" />
               </span>
-              Assist &amp; Cleanup
+              Assist &amp; cleanup
             </span>
             <ChevronRight className="h-4 w-4 text-faint transition-transform group-hover:translate-x-0.5 group-hover:text-ink" />
           </div>

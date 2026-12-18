@@ -7,7 +7,7 @@ export const HOMESPACE_WIDGETS = [
   { id: "team_pages", label: "Pinned team pages", description: "Shared Team workspace notes pinned for quick access." },
   { id: "quick_actions", label: "Quick shortcuts", description: "One-tap jumps to your most-used workspaces." },
   { id: "my_id", label: "My USC ID", description: "Your linked USC profile and instant 3D ID card." },
-  { id: "assist", label: "Assist & Cleanup", description: "Consolidation suggestions across Catalog, Loans, and Printing." },
+  { id: "assist", label: "Assist & cleanup", description: "Consolidation suggestions across Catalog, Loans, and Printing." },
   { id: "resumable", label: "Continue work", description: "Open place checks you can resume." },
   { id: "insights", label: "Insights", description: "Patterns from the Hub's records." }
 ] as const;
