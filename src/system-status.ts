@@ -1,5 +1,6 @@
 // What Administration > System reports (V1.13): the running build, the database's migration level and whether the database, the
 // three R2 buckets and Self-Service answer right now. Every figure is read from the thing it describes: nothing is assumed healthy.
+import { selfServiceState } from "./settings";
 
 export type Probe = { ok: boolean; ms: number };
 export type ProductRelease = { version: string; sourceCommit: string; changes: string[] };
@@ -59,6 +60,15 @@ function readBuild(value: unknown): Build | null {
   return { version: record.version, commit, builtAt: record.builtAt, migrations: record.migrations as string[], product: commit ? readProduct(record.product) : null };
 }
 
+async function readMigrations(db: D1Database, expected: string[] | null): Promise<MigrationLevel> {
+  const { results } = await db.prepare("SELECT name, applied_at AS appliedAt FROM d1_migrations ORDER BY id").all<{ name: string; appliedAt: string | null }>();
+  const names = new Set(results.map((row) => row.name));
+  const latest = results.at(-1);
+  // wrangler records the time as "YYYY-MM-DD HH:MM:SS", in UTC.
+  const at = latest?.appliedAt && /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/.test(latest.appliedAt) ? `${latest.appliedAt.replace(" ", "T")}Z` : null;
+  return { applied: results.length, latest: latest?.name ?? null, latestAppliedAt: at, pending: expected ? expected.filter((name) => !names.has(name)) : null };
+}
+
 export const BUCKETS = [
   { id: "EVIDENCE", label: "Loan photos", holds: "Photos taken when something is lent. Staff only." },
   { id: "CATALOG_MEDIA", label: "Catalog pictures", holds: "Item and place pictures." },
@@ -69,41 +79,18 @@ export async function systemStatus(env: Bindings, origin: string): Promise<Syste
   const buildProbe = probe("build", async () => readBuild(await (await env.ASSETS.fetch(new Request(new URL("/build.json", origin)))).json().catch(() => null)));
   const build = await buildProbe;
   const known = build.ok ? build.value : null;
-  const [dbBatch, ...buckets] = await Promise.all([
-    probe("database", async () => {
-      const [pingRes, migRes, ssRes] = await env.DB.batch([
-        env.DB.prepare("SELECT 1 AS ok"),
-        env.DB.prepare("SELECT name, applied_at AS appliedAt FROM d1_migrations ORDER BY id"),
-        env.DB.prepare("SELECT value FROM system_settings WHERE key = 'self_service_open'")
-      ]);
-      const migRows = (migRes?.results ?? []) as Array<{ name: string; appliedAt: string | null }>;
-      const names = new Set(migRows.map((row) => row.name));
-      const latest = migRows.at(-1);
-      const at = latest?.appliedAt && /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/.test(latest.appliedAt)
-        ? `${latest.appliedAt.replace(" ", "T")}Z`
-        : null;
-      const migrations: MigrationLevel = {
-        applied: migRows.length,
-        latest: latest?.name ?? null,
-        latestAppliedAt: at,
-        pending: known?.migrations ? known.migrations.filter((name) => !names.has(name)) : null
-      };
-      const ssRow = (ssRes?.results?.[0] as { value?: string } | undefined)?.value;
-      const state: "open" | "paused" = ssRow === "0" || ssRow === "false" || ssRow === "paused" ? "paused" : "open";
-      return { ok: Boolean(pingRes?.results?.length), migrations, state };
-    }),
+  const [ping, migrations, state, ...buckets] = await Promise.all([
+    probe("database", () => env.DB.prepare("SELECT 1 AS ok").first()),
+    probe("migrations", () => readMigrations(env.DB, known?.migrations ?? null)),
+    probe("self-service", () => selfServiceState(env.DB)),
     // A key that never exists: the answer is "nothing there", which proves the bucket is reachable and costs no data.
     ...BUCKETS.map((bucket) => probe(bucket.id, () => env[bucket.id].get("health-check-never-stored")))
   ]);
   return {
     checkedAt: new Date().toISOString(),
     build: known,
-    database: {
-      ok: dbBatch.ok && dbBatch.value.ok,
-      ms: dbBatch.ms,
-      migrations: dbBatch.ok ? dbBatch.value.migrations : null
-    },
+    database: { ok: ping.ok, ms: ping.ms, migrations: migrations.ok ? migrations.value : null },
     storage: BUCKETS.map((bucket, index) => ({ ...bucket, ok: buckets[index]!.ok, ms: buckets[index]!.ms })),
-    selfService: dbBatch.ok ? dbBatch.value.state : null
+    selfService: state.ok ? state.value : null
   };
 }

@@ -14,7 +14,11 @@ Results / evidence / unrun checks: PASS `lint`, `typecheck`, `build` (14.89s; 25
 Next exact action and stop condition: Owner review of `feat/react-router-workspace-perf`; stop before push, merge, or production deploy.
 Release status: V2.2.1 merged on `origin/main` (`ebeb9bc`); `feat/react-router-workspace-perf` candidate ready for review.
 
-- Reviewed unchanged: README.md — V2.2.2 release metadata (`7bdd3d2`) alignment does not alter setup or test commands.
+- Reviewed unchanged: ARCHITECTURE.md — restores parallel D1 probes in `src/system-status.ts`, adds landing fast-paint + async React Router hydration, and adds `public/_headers` in `licenses/assets.json` without altering D1/R2 boundaries.
+- Reviewed unchanged: DESIGN.md — landing preload and async hydration preserve visual design tokens and pixel baselines.
+- Reviewed unchanged: QUALITY.md — refactors `.github/workflows/ci.yml` and `.github/workflows/quality.yml` to a lean, fail-fast pipeline while preserving all release gates.
+- Reviewed unchanged: TECHNICAL-OVERVIEW.md — landing preload, async React Router hydration, and lean CI preserve runtime stack and Cloudflare bindings.
+- Reviewed unchanged: README.md — landing fast-paint, `licenses/assets.json` update, and lean CI workflows do not alter setup or test commands.
 - Reviewed unchanged: QUALITY.md — pre-0039 fallback and Lighthouse Node version alignment preserve all release gates.
 - Reviewed unchanged: README.md — pre-0039 fallback and Lighthouse CI `.node-version` alignment do not alter setup or test commands.
 - Reviewed unchanged: ARCHITECTURE.md — pre-0039 missing-table fallback in `src/team-workspace.ts` preserves D1 boundaries during migration rollout.

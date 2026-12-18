@@ -3,6 +3,7 @@ import { BrowserRouter, Navigate, Route, Routes, useLocation, useNavigate } from
 import { prepareOfflineApp } from "../pwa";
 import { syncTheme } from "../theme";
 import { MARK, app, handOverQuery, html, leave, mount, newerBuild, setRouterNavigate, shown } from "../ui";
+import { setInitialPainted } from "./initialPainted";
 import { scheduleFocusMove } from "./useLegacyView";
 
 const LandingRoute = React.lazy(() => import("../features/routes/LandingRoute"));
@@ -225,7 +226,10 @@ function RouterController() {
   );
 }
 
-export function AppRouter() {
+export function AppRouter({ initialPath }: { initialPath?: string }) {
+  React.useMemo(() => {
+    setInitialPainted(initialPath);
+  }, [initialPath]);
   return (
     <BrowserRouter>
       <RouterController />

@@ -24,20 +24,24 @@ function flushFocusMove(): void {
  * Runs a page view initializer inside a React Router route component and
  * cleans up registered `onLeave` listeners when React Router unmounts the route.
  */
-export function useLegacyView(run: () => void | Promise<void>): void {
+export function useLegacyView(run: () => void | Promise<void>, skipInitial = false): void {
   const runRef = React.useRef(run);
   runRef.current = run;
+  const skipRef = React.useRef(skipInitial);
   React.useEffect(() => {
     let active = true;
-    leave();
-    Promise.resolve(runRef.current())
-      .then(() => {
-        if (active) flushFocusMove();
-      })
-      .catch((err) => {
-        if (!active) return;
-        console.error(err);
-      });
+    if (!skipRef.current) {
+      leave();
+      Promise.resolve(runRef.current())
+        .then(() => {
+          if (active) flushFocusMove();
+        })
+        .catch((err) => {
+          if (!active) return;
+          console.error(err);
+        });
+    }
+    skipRef.current = false;
     return () => {
       active = false;
       leave();

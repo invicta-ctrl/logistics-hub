@@ -4,11 +4,9 @@ import "@fontsource/ibm-plex-sans/latin-600.css";
 import "@fontsource/newsreader/latin-400.css";
 import "@fontsource/newsreader/latin-500.css";
 import "./styles.css";
-import * as React from "react";
-import { createRoot } from "react-dom/client";
-import { AppRouter } from "./app/AppRouter";
+import { landing, lending } from "./public";
 import { startPwa } from "./pwa";
-import { startTheme } from "./theme";
+import { startTheme, syncTheme } from "./theme";
 import { navigate, toast } from "./ui";
 import { holdMove } from "./unsaved";
 
@@ -46,8 +44,29 @@ window.addEventListener("popstate", () => {
 startTheme();
 startPwa();
 
-const routerHost = document.createElement("div");
-routerHost.id = "router-host";
-routerHost.hidden = true;
-document.body.append(routerHost);
-createRoot(routerHost).render(React.createElement(AppRouter));
+const initialPath = window.location.pathname.replace(/\/+$/, "") || "/";
+syncTheme(initialPath);
+
+const mountRouter = (paintedInitial?: string) => {
+  void Promise.all([
+    import("react"),
+    import("react-dom/client"),
+    import("./app/AppRouter")
+  ]).then(([React, { createRoot }, { AppRouter }]) => {
+    const routerHost = document.createElement("div");
+    routerHost.id = "router-host";
+    routerHost.hidden = true;
+    document.body.append(routerHost);
+    createRoot(routerHost).render(React.createElement(AppRouter, { initialPath: paintedInitial }));
+  });
+};
+
+if (initialPath === "/") {
+  landing();
+  window.requestAnimationFrame(() => mountRouter("/"));
+} else if (initialPath === "/lending") {
+  void lending();
+  window.requestAnimationFrame(() => mountRouter("/lending"));
+} else {
+  mountRouter();
+}
