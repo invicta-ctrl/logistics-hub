@@ -4,15 +4,14 @@ A concise index of what changed in each product version/revision and accepted sp
 
 ## V2.2.2 — React Router 8, Workspace Overhaul, 3D ID Fix & Performance
 
-[Release record](docs/road-to-v2/releases/v2.2.2.md) · V2.2.2 candidate (`a87caaf`) on `feat/react-router-workspace-perf`.
+[Release record](docs/road-to-v2/releases/v2.2.2.md) · V2.2.2 candidate (`6dafcb6`) on `feat/react-router-workspace-perf`.
 
 ### What's new
 
-- Refactors all 25 routes onto React Router 8 with lazy code splitting while preserving public bundle isolation.
+- Refactors all 25 routes onto React Router 8 with lazy code splitting and deferred landing hydration while preserving public bundle isolation.
 - Fixes 3D USC ID viewer back-face rendering and preloads self-access ID metadata and front scans.
 - Overhauls Homespace cards into single-button tiles and upgrades Personalize with live preview, auto-save, Theme/Layout/Density previews, and drag-and-drop widgets.
 - Adds Notion/AFFiNE-style Team workspace customization, nested wiki pages with a block editor, Worker edge asset/API caching, and Lighthouse + Unlighthouse CI.
-- Defers decorative WebGL water and React Router hydration on `/` and `/lending` past initial paint.
 
 ## V2.2.1 — Button Contrast, Performance, Account & Linear Admin Overhaul
 

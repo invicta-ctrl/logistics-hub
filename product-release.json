@@ -1,9 +1,9 @@
 {
   "version": "V2.2.2",
-  "sourceCommit": "a87caaf9af487c8902fd2dac00dbb3ddca5700f2",
+  "sourceCommit": "6dafcb63c348ec61d6e372bb953d7799e3e10761",
   "record": "docs/road-to-v2/releases/v2.2.2.md",
   "changes": [
-    "Refactors all 25 routes onto React Router 8 with lazy code splitting while preserving public bundle isolation.",
+    "Refactors all 25 routes onto React Router 8 with lazy code splitting and deferred landing hydration while preserving public bundle isolation.",
     "Fixes 3D USC ID viewer back-face rendering and preloads self-access ID metadata and front scans.",
     "Overhauls Homespace cards into single-button tiles and upgrades Personalize with live preview, auto-save, Theme/Layout/Density previews, and drag-and-drop widgets.",
     "Adds Notion/AFFiNE-style Team workspace customization, nested wiki pages with a block editor, Worker edge asset/API caching, and Lighthouse + Unlighthouse CI."
