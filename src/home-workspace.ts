@@ -393,6 +393,8 @@ async function homePage(): Promise<void> {
     customNoteEl.textContent = prefs.greetingNote;
     const vis = new Map(prefs.widgets.map((w) => [w.id, w.visible]));
     listAttn.hidden = currentView !== "list" || vis.get("attention") === false;
+    const continueEl = document.querySelector<HTMLElement>("#home-continue");
+    if (continueEl) continueEl.hidden = vis.get("resumable") === false || !latestChecks.length;
     document.querySelector<HTMLElement>("#home-insights-box")!.closest("section")!.hidden = vis.get("insights") === false;
   };
   void Promise.all([mountMod, homeMod]).then(

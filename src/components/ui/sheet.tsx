@@ -6,13 +6,14 @@ type SheetProps = {
   id?: string;
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  onRequestClose?: () => void;
   kicker?: string;
   title: string;
   children: React.ReactNode;
   className?: string;
 };
 
-export function Sheet({ id, open, onOpenChange, kicker, title, children, className }: SheetProps) {
+export function Sheet({ id, open, onOpenChange, onRequestClose, kicker, title, children, className }: SheetProps) {
   const ref = React.useRef<HTMLDialogElement>(null);
 
   React.useEffect(() => {
@@ -22,14 +23,25 @@ export function Sheet({ id, open, onOpenChange, kicker, title, children, classNa
     else if (!open && dialog.open) dialog.close();
   }, [open]);
 
+  const requestClose = () => {
+    if (onRequestClose) onRequestClose();
+    else onOpenChange(false);
+  };
+
   return (
     <dialog
       id={id}
       ref={ref}
       aria-labelledby="react-sheet-title"
+      onCancel={(e) => {
+        if (onRequestClose) {
+          e.preventDefault();
+          onRequestClose();
+        }
+      }}
       onClose={() => onOpenChange(false)}
       onClick={(e) => {
-        if (e.target === ref.current) onOpenChange(false);
+        if (e.target === ref.current) requestClose();
       }}
       className={cn(
         "sheet m-0 ml-auto h-full max-h-none w-full max-w-xl border-0 bg-surface p-0 text-ink shadow-2xl backdrop:bg-black/40",
@@ -47,7 +59,7 @@ export function Sheet({ id, open, onOpenChange, kicker, title, children, classNa
             </div>
             <button
               type="button"
-              onClick={() => onOpenChange(false)}
+              onClick={requestClose}
               aria-label="Close"
               className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-muted hover:bg-hover hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold"
             >

@@ -261,6 +261,31 @@ a.home-card__name:hover { color: var(--brand); }
   background: color-mix(in srgb, var(--ok-tint) 45%, var(--surface));
 }
 
+/* Smooth real-time transitions for Personalize previews (layout, density, theme, widgets). */
+@media (prefers-reduced-motion: no-preference) {
+  .home,
+  .home-hero,
+  .home-modular,
+  .home-group,
+  .home-kpi,
+  .home-tile {
+    transition:
+      background-color 220ms var(--ease-settle),
+      border-color 220ms var(--ease-settle),
+      padding 200ms var(--ease-settle),
+      gap 200ms var(--ease-settle),
+      transform 180ms var(--ease-settle),
+      box-shadow 180ms var(--ease-settle);
+  }
+  .home-widget-enter {
+    animation: home-widget-in 220ms var(--ease-settle);
+  }
+  @keyframes home-widget-in {
+    from { opacity: 0; transform: translateY(6px) scale(0.985); }
+    to { opacity: 1; transform: translateY(0) scale(1); }
+  }
+}
+
 .home-widget {
   display: grid;
   align-content: start;

@@ -1,14 +1,41 @@
 import * as React from "react";
-import { Check, ChevronLeft, ChevronRight, Plus, X } from "lucide-react";
+import {
+  Calendar as CalendarIcon,
+  Check,
+  ChevronLeft,
+  ChevronRight,
+  Columns3,
+  List as ListIcon,
+  Megaphone,
+  Plus,
+  SlidersHorizontal,
+  Table2,
+  X
+} from "lucide-react";
 import { Badge } from "../../components/ui/badge";
 import { Button } from "../../components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "../../components/ui/card";
 import { Input, Select, Textarea } from "../../components/ui/input";
 import { Sheet } from "../../components/ui/sheet";
 import { Skeleton } from "../../components/ui/skeleton";
+import { Switch } from "../../components/ui/switch";
 import { TabsList, TabsTrigger } from "../../components/ui/tabs";
 import { initials, type Session } from "../../staff-shell";
+import {
+  TEAM_COVER_STYLES,
+  TEAM_ICONS,
+  TEAM_SECTIONS,
+  TEAM_TASK_VIEWS,
+  type TeamBlock,
+  type TeamCoverStyle,
+  type TeamSectionId,
+  type TeamTaskView,
+  type TeamWorkspaceSettings,
+  defaultTeamWorkspaceSettings
+} from "../../team-workspace-policy";
 import { api, expired, failure, formatDate, live, navigate, toast } from "../../ui";
+import { BlockEditor } from "./BlockEditor";
+import { PageTree, type TeamPageSummary } from "./PageTree";
 
 type TeamMember = {
   id: string;
@@ -52,11 +79,20 @@ type LinkedLoan = {
   returnBy: string;
 };
 
+type TeamWikiPage = TeamPageSummary & {
+  coverStyle: string | null;
+  blocks: TeamBlock[];
+  createdAt: string;
+  updatedAt: string;
+};
+
 type TeamAnswer = {
   members: TeamMember[];
   tasks: TeamTask[];
   events: TeamEvent[];
   linkedLoans: LinkedLoan[];
+  settings?: TeamWorkspaceSettings;
+  pages?: TeamWikiPage[];
 };
 
 type TaskFilter = "ALL" | "MINE" | "OPEN" | "DONE";
@@ -66,14 +102,47 @@ const MONTH_FMT = new Intl.DateTimeFormat("en-PH", { month: "long", year: "numer
 const NEXT_STATUS: Record<TeamTask["status"], TeamTask["status"]> = { OPEN: "IN_PROGRESS", IN_PROGRESS: "DONE", DONE: "OPEN" };
 const STATUS_LABEL: Record<TeamTask["status"], string> = { OPEN: "Open", IN_PROGRESS: "In progress", DONE: "Done" };
 
+const COVER_CLASSES: Record<TeamCoverStyle, string> = {
+  maroon: "bg-gradient-to-r from-[#5a1419] via-[#7a1d24] to-[#9a3412] text-white",
+  "warm-paper": "bg-gradient-to-r from-[#ede6dc] via-[#f5f0e8] to-[#e6ddd0] text-ink border border-border",
+  forest: "bg-gradient-to-r from-[#18452c] via-[#1f5c3a] to-[#2e734c] text-white",
+  slate: "bg-gradient-to-r from-[#1e293b] via-[#334155] to-[#475569] text-white",
+  minimal: "bg-surface border border-border text-ink"
+};
+
+const SECTION_LABELS: Record<TeamSectionId, string> = {
+  members: "Team members strip",
+  announcement: "Pinned announcement",
+  quickLinks: "Quick links bar",
+  pages: "Pinned pages",
+  tasks: "Team tasks",
+  calendar: "Shared calendar"
+};
+
 export function TeamPage({ session }: { session: Session }) {
   const today = React.useMemo(() => ISO_TODAY(), []);
   const [data, setData] = React.useState<TeamAnswer | null>(null);
   const statusRef = React.useRef<HTMLParagraphElement | null>(null);
   const [filter, setFilter] = React.useState<TaskFilter>("ALL");
+  const [taskView, setTaskView] = React.useState<TeamTaskView>("list");
   const [currentMonth, setCurrentMonth] = React.useState(today.slice(0, 7));
   const [selectedDay, setSelectedDay] = React.useState(today);
 
+  const [settings, setSettings] = React.useState<TeamWorkspaceSettings>(() => defaultTeamWorkspaceSettings());
+  const [customizeOpen, setCustomizeOpen] = React.useState(false);
+  const [settingsSaveState, setSettingsSaveState] = React.useState<"idle" | "saving" | "saved" | "error">("idle");
+  const settingsTimerRef = React.useRef<number | null>(null);
+  const settingsInitializedRef = React.useRef(false);
+
+  const [activePageId, setActivePageId] = React.useState<string | null>(() => {
+    const p = new URLSearchParams(window.location.search).get("page");
+    return p || null;
+  });
+  const [pageDraft, setPageDraft] = React.useState<{ title: string; icon: string | null; blocks: TeamBlock[] } | null>(null);
+  const [pageSaveState, setPageSaveState] = React.useState<"idle" | "saving" | "saved" | "error">("idle");
+  const pageTimerRef = React.useRef<number | null>(null);
+
+  const [dragTaskId, setDragTaskId] = React.useState<string | null>(null);
   const [taskTitle, setTaskTitle] = React.useState("");
   const [taskAssignee, setTaskAssignee] = React.useState("");
   const [taskDue, setTaskDue] = React.useState("");
@@ -94,14 +163,121 @@ export function TeamPage({ session }: { session: Session }) {
     const poll = live<TeamAnswer>("/api/staff/team", {
       interval: 20_000,
       status: () => statusRef.current,
-      onData: (next) => setData(next),
+      onData: (next) => {
+        setData(next);
+        if (next.settings && !settingsInitializedRef.current) {
+          settingsInitializedRef.current = true;
+          setSettings(next.settings);
+          setTaskView(next.settings.defaultTaskView);
+        }
+      },
       onError: (err) => {
         if (err.status === 401) expired();
       }
     });
     pollRef.current = poll;
-    return () => poll.stop();
+    return () => {
+      if (settingsTimerRef.current !== null) window.clearTimeout(settingsTimerRef.current);
+      if (pageTimerRef.current !== null) window.clearTimeout(pageTimerRef.current);
+      poll.stop();
+    };
   }, []);
+
+  const pages = data?.pages ?? [];
+  const activePage = React.useMemo(
+    () => (activePageId ? pages.find((p) => p.id === activePageId) ?? null : null),
+    [pages, activePageId]
+  );
+
+  React.useEffect(() => {
+    if (activePage) {
+      setPageDraft({ title: activePage.title, icon: activePage.icon, blocks: activePage.blocks });
+      setPageSaveState("idle");
+    } else {
+      setPageDraft(null);
+    }
+  }, [activePageId]);
+
+  const updateSettingsLive = (next: TeamWorkspaceSettings) => {
+    setSettings(next);
+    setSettingsSaveState("saving");
+    if (settingsTimerRef.current !== null) window.clearTimeout(settingsTimerRef.current);
+    settingsTimerRef.current = window.setTimeout(() => {
+      settingsTimerRef.current = null;
+      void api("/api/staff/team/settings", {
+        method: "PUT",
+        body: JSON.stringify(next)
+      })
+        .then(() => setSettingsSaveState("saved"))
+        .catch((err) => {
+          setSettingsSaveState("error");
+          toast(failure(err), "error");
+        });
+    }, 350);
+  };
+
+  const schedulePageSave = (pageId: string, draft: { title: string; icon: string | null; blocks: TeamBlock[] }) => {
+    setPageDraft(draft);
+    setPageSaveState("saving");
+    if (pageTimerRef.current !== null) window.clearTimeout(pageTimerRef.current);
+    pageTimerRef.current = window.setTimeout(() => {
+      pageTimerRef.current = null;
+      void api(`/api/staff/team/pages/${encodeURIComponent(pageId)}`, {
+        method: "PATCH",
+        body: JSON.stringify(draft)
+      })
+        .then(() => {
+          setPageSaveState("saved");
+          void pollRef.current?.refresh();
+        })
+        .catch((err) => {
+          setPageSaveState("error");
+          toast(failure(err), "error");
+        });
+    }, 400);
+  };
+
+  async function createPage(parentId: string | null) {
+    try {
+      const created = await api<{ id: string }>("/api/staff/team/pages", {
+        method: "POST",
+        body: JSON.stringify({
+          title: "Untitled page",
+          parentId,
+          icon: "📄",
+          blocks: [{ id: `blk-${crypto.randomUUID().slice(0, 8)}`, type: "paragraph", text: "" }]
+        })
+      });
+      await pollRef.current?.refresh();
+      setActivePageId(created.id);
+      toast("Page created.");
+    } catch (err) {
+      toast(failure(err), "error");
+    }
+  }
+
+  async function togglePinPage(page: TeamPageSummary) {
+    try {
+      await api(`/api/staff/team/pages/${encodeURIComponent(page.id)}`, {
+        method: "PATCH",
+        body: JSON.stringify({ pinned: !page.pinned })
+      });
+      await pollRef.current?.refresh();
+    } catch (err) {
+      toast(failure(err), "error");
+    }
+  }
+
+  async function archivePage(page: TeamPageSummary) {
+    try {
+      await api(`/api/staff/team/pages/${encodeURIComponent(page.id)}`, { method: "DELETE" });
+      if (activePageId === page.id) setActivePageId(null);
+      await pollRef.current?.refresh();
+      toast("Page archived.");
+    } catch (err) {
+      toast(failure(err), "error");
+    }
+  }
 
   async function addTask(e: React.FormEvent) {
     e.preventDefault();
@@ -124,11 +300,12 @@ export function TeamPage({ session }: { session: Session }) {
     }
   }
 
-  async function cycleTask(task: TeamTask) {
+  async function setTaskStatus(task: TeamTask, status: TeamTask["status"]) {
+    if (task.status === status) return;
     try {
       await api(`/api/staff/team/tasks/${encodeURIComponent(task.id)}`, {
         method: "PATCH",
-        body: JSON.stringify({ status: NEXT_STATUS[task.status] })
+        body: JSON.stringify({ status })
       });
       await pollRef.current?.refresh();
     } catch (err) {
@@ -208,263 +385,547 @@ export function TeamPage({ session }: { session: Session }) {
     setCurrentMonth(next.toISOString().slice(0, 7));
   };
 
+  const hasSection = (id: TeamSectionId) => settings.visibleSections.includes(id);
+
   return (
     <div className="space-y-5">
-      <header className="flex flex-wrap items-center justify-between gap-4 border-b border-border pb-4">
-        <div>
-          <h1 className="font-serif text-3xl font-medium tracking-tight text-ink">DoL Team</h1>
-          <p className="mt-1 text-sm text-muted">
-            {data
-              ? `${data.members.length} DoL members · ${openCount} open ${openCount === 1 ? "task" : "tasks"} · ${data.events.length} scheduled ${data.events.length === 1 ? "event" : "events"}.`
-              : "Shared tasks and calendar across all Department of Logistics accounts."}
-          </p>
-        </div>
-        <div className="flex items-center gap-3">
-          <p ref={statusRef} className="live-status text-xs font-medium text-faint" aria-live="polite">Connecting…</p>
-          <Button
-            variant="primary"
-            onClick={() => {
-              setEvDate(selectedDay);
-              setEventSheetOpen(true);
-            }}
-          >
-            <Plus className="h-4 w-4" />
-            Add event
-          </Button>
+      <header className={`rounded-2xl p-5 transition-colors ${COVER_CLASSES[settings.coverStyle]}`}>
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div className="flex items-start gap-3">
+            <span className="grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-black/15 text-2xl" aria-hidden="true">
+              {settings.icon}
+            </span>
+            <div>
+              <h1 className="font-serif text-3xl font-medium tracking-tight">{settings.title}</h1>
+              <p className="mt-1 text-sm opacity-85">{settings.tagline}</p>
+              <p className="mt-1 text-xs opacity-75">
+                {data
+                  ? `${data.members.length} DoL members · ${openCount} open ${openCount === 1 ? "task" : "tasks"} · ${data.events.length} scheduled ${data.events.length === 1 ? "event" : "events"} · ${pages.length} shared ${pages.length === 1 ? "page" : "pages"}`
+                  : "Shared tasks, calendar, and living docs across all Department of Logistics accounts."}
+              </p>
+            </div>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <p ref={statusRef} className="live-status text-xs font-medium opacity-80" aria-live="polite">
+              Connecting…
+            </p>
+            <Button type="button" variant="secondary" size="sm" onClick={() => setCustomizeOpen(true)}>
+              <SlidersHorizontal className="h-3.5 w-3.5" />
+              Customize workspace
+            </Button>
+            <Button
+              variant="primary"
+              size="sm"
+              onClick={() => {
+                setEvDate(selectedDay);
+                setEventSheetOpen(true);
+              }}
+            >
+              <Plus className="h-3.5 w-3.5" />
+              Add event
+            </Button>
+          </div>
         </div>
       </header>
 
-      {data ? (
-        <div className="flex flex-wrap items-center gap-2" aria-label="Department of Logistics team">
-          {data.members.map((m) => (
-            <span key={m.id} className="inline-flex items-center gap-2 rounded-full border border-border bg-surface py-1 pr-3 pl-1 text-xs font-medium text-ink">
-              <span className="grid h-6 w-6 place-items-center rounded-full bg-brand-tint text-[11px] font-semibold text-brand">
-                {initials(m.displayName)}
-              </span>
-              {m.displayName}
-            </span>
+      {hasSection("announcement") && settings.pinnedAnnouncement ? (
+        <div className="flex items-center gap-2.5 rounded-xl border border-brand/30 bg-brand-tint/50 px-4 py-2.5 text-sm text-ink">
+          <Megaphone className="h-4 w-4 shrink-0 text-brand" />
+          <p className="font-medium">{settings.pinnedAnnouncement}</p>
+        </div>
+      ) : null}
+
+      {hasSection("quickLinks") && settings.quickLinks.length ? (
+        <div className="flex flex-wrap items-center gap-2" aria-label="Workspace quick links">
+          {settings.quickLinks.map((ql) => (
+            <Button key={ql.id} type="button" variant="secondary" size="sm" onClick={() => navigate(ql.href)}>
+              {ql.label}
+            </Button>
           ))}
         </div>
-      ) : (
-        <div className="flex flex-wrap items-center gap-2" aria-hidden="true">
-          <Skeleton className="h-8 w-36 rounded-full" />
-          <Skeleton className="h-8 w-32 rounded-full" />
-          <Skeleton className="h-8 w-40 rounded-full" />
-          <Skeleton className="h-8 w-28 rounded-full" />
-        </div>
-      )}
+      ) : null}
 
-      <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[1.15fr_1fr]">
-        <Card>
-          <CardHeader>
-            <CardTitle>Tasks</CardTitle>
-            <TabsList aria-label="Filter tasks">
-              {(
-                [
-                  ["ALL", "All"],
-                  ["MINE", "Mine"],
-                  ["OPEN", "Open"],
-                  ["DONE", "Done"]
-                ] as const
-              ).map(([key, label]) => (
-                <TabsTrigger key={key} active={filter === key} onClick={() => setFilter(key)}>
-                  {label}
-                </TabsTrigger>
-              ))}
-            </TabsList>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <form onSubmit={(e) => void addTask(e)} className="grid grid-cols-1 gap-2 sm:grid-cols-[1fr_auto_auto_auto]">
-              <Input
-                type="text"
-                value={taskTitle}
-                onChange={(e) => setTaskTitle(e.target.value)}
-                placeholder="Add a team task…"
-                maxLength={140}
-                required
-              />
-              <Select aria-label="Assign to" value={taskAssignee} onChange={(e) => setTaskAssignee(e.target.value)}>
-                <option value="">Unassigned</option>
-                {(data?.members ?? []).map((m) => (
-                  <option key={m.id} value={m.id}>
-                    {m.displayName}
-                  </option>
-                ))}
-              </Select>
-              <Input type="date" aria-label="Due date" value={taskDue} onChange={(e) => setTaskDue(e.target.value)} />
-              <Button type="submit" variant="primary" size="sm" disabled={addingTask}>
-                <Plus className="h-3.5 w-3.5" />
-                Add
-              </Button>
-            </form>
+      <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[240px_minmax(0,1fr)]">
+        <PageTree
+          pages={pages}
+          activePageId={activePageId}
+          onSelectOverview={() => setActivePageId(null)}
+          onSelectPage={(id) => setActivePageId(id)}
+          onCreatePage={(parentId) => void createPage(parentId)}
+          onTogglePin={(page) => void togglePinPage(page)}
+          onDeletePage={(page) => void archivePage(page)}
+        />
 
-            {!data ? (
-              <div className="space-y-2" aria-hidden="true">
-                {[1, 2, 3].map((n) => (
-                  <div key={n} className="grid grid-cols-[auto_1fr_auto] items-center gap-3 rounded-lg border border-border bg-paper px-3 py-2.5">
-                    <Skeleton className="h-6 w-6 rounded-md" />
-                    <div className="space-y-1.5">
-                      <Skeleton className="h-4 w-3/5" />
-                      <Skeleton className="h-3 w-2/5" />
-                    </div>
-                    <Skeleton className="h-7 w-7 rounded-md" />
-                  </div>
-                ))}
-              </div>
-            ) : !visibleTasks.length ? (
-              <div className="rounded-lg border border-dashed border-border py-8 text-center">
-                <p className="text-sm font-medium text-ink">No tasks here</p>
-                <p className="mt-1 text-xs text-muted">Add a task above to coordinate with the team.</p>
-              </div>
-            ) : (
-              <ul className="grid gap-2">
-                {visibleTasks.map((task) => (
-                  <li
-                    key={task.id}
-                    className={`grid grid-cols-[auto_1fr_auto] items-start gap-3 rounded-lg border border-border bg-paper px-3 py-2.5 transition-colors hover:border-border-strong hover:bg-surface ${task.status === "DONE" ? "opacity-65" : ""}`}
-                  >
-                    <button
-                      type="button"
-                      onClick={() => void cycleTask(task)}
-                      aria-label={`Change status for ${task.title} (${STATUS_LABEL[task.status]})`}
-                      className={`mt-0.5 grid h-6 w-6 place-items-center rounded-md border transition-transform active:scale-90 cursor-pointer ${
-                        task.status === "DONE"
-                          ? "border-ok bg-ok text-white"
-                          : task.status === "IN_PROGRESS"
-                          ? "border-warn bg-warn-tint text-warn"
-                          : "border-border-strong bg-surface text-ink"
-                      }`}
+        {activePage && pageDraft ? (
+          <BlockEditor
+            pageId={activePage.id}
+            title={pageDraft.title}
+            icon={pageDraft.icon}
+            blocks={pageDraft.blocks}
+            saveStatus={pageSaveState}
+            onChangeTitle={(title) => schedulePageSave(activePage.id, { ...pageDraft, title })}
+            onChangeIcon={(icon) => schedulePageSave(activePage.id, { ...pageDraft, icon })}
+            onChangeBlocks={(blocks) => schedulePageSave(activePage.id, { ...pageDraft, blocks })}
+          />
+        ) : (
+          <div className="space-y-5 min-w-0">
+            {hasSection("members") ? (
+              data ? (
+                <div className="flex flex-wrap items-center gap-2" aria-label="Department of Logistics team">
+                  {data.members.map((m) => (
+                    <span
+                      key={m.id}
+                      className="inline-flex items-center gap-2 rounded-full border border-border bg-surface py-1 pr-3 pl-1 text-xs font-medium text-ink"
                     >
-                      {task.status === "DONE" ? <Check className="h-3.5 w-3.5" /> : task.status === "IN_PROGRESS" ? <span className="text-xs font-bold">•</span> : null}
-                    </button>
-                    <div className="min-w-0">
-                      <p className={`text-sm font-medium text-ink ${task.status === "DONE" ? "line-through" : ""}`}>{task.title}</p>
-                      <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-muted">
-                        {task.priority === "URGENT" ? <Badge variant="bad">Urgent</Badge> : null}
-                        <span>{task.assigneeName ?? "Unassigned"}</span>
-                        {task.dueDate ? <span>Due {formatDate(task.dueDate)}</span> : null}
-                      </div>
-                    </div>
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      onClick={() => void removeTask(task.id)}
-                      aria-label={`Delete ${task.title}`}
-                    >
-                      <X className="h-4 w-4" />
-                    </Button>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader>
-            <CardTitle>Shared calendar</CardTitle>
-            <div className="flex items-center gap-1">
-              <Button variant="ghost" size="icon" onClick={() => shiftMonth(-1)} aria-label="Previous month">
-                <ChevronLeft className="h-4 w-4" />
-              </Button>
-              <span className="min-w-32 text-center text-xs font-semibold text-ink">{MONTH_FMT.format(firstDay)}</span>
-              <Button variant="ghost" size="icon" onClick={() => shiftMonth(1)} aria-label="Next month">
-                <ChevronRight className="h-4 w-4" />
-              </Button>
-            </div>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <div className="grid grid-cols-7 gap-1">
-              {["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((d) => (
-                <div key={d} className="pb-1 text-center text-[11px] font-semibold text-faint">
-                  {d}
-                </div>
-              ))}
-              {Array.from({ length: 42 }, (_, i) => {
-                const d = new Date(startGrid.getTime() + i * 86_400_000);
-                const iso = d.toISOString().slice(0, 10);
-                const outside = iso.slice(0, 7) !== currentMonth;
-                const selected = iso === selectedDay;
-                return (
-                  <button
-                    key={iso}
-                    type="button"
-                    onClick={() => setSelectedDay(iso)}
-                    className={`grid min-h-11 content-between rounded-lg border p-1 text-left text-xs tabular-nums transition-colors cursor-pointer ${
-                      selected
-                        ? "border-brand bg-brand-tint text-brand font-semibold"
-                        : "border-border bg-paper text-ink hover:border-border-strong hover:bg-surface"
-                    } ${outside ? "opacity-45" : ""}`}
-                  >
-                    <span>{d.getUTCDate()}</span>
-                    <span className="flex flex-wrap gap-0.5">
-                      {eventDays.has(iso) ? <span className="h-1.5 w-1.5 rounded-full bg-brand" title="Team event" /> : null}
-                      {taskDays.has(iso) ? <span className="h-1.5 w-1.5 rounded-full bg-gold" title="Task due" /> : null}
-                      {loanDays.has(iso) ? <span className="h-1.5 w-1.5 rounded-full bg-ok" title="Loan return" /> : null}
+                      <span className="grid h-6 w-6 place-items-center rounded-full bg-brand-tint text-[11px] font-semibold text-brand">
+                        {initials(m.displayName)}
+                      </span>
+                      {m.displayName}
                     </span>
-                  </button>
+                  ))}
+                </div>
+              ) : (
+                <div className="flex flex-wrap items-center gap-2" aria-hidden="true">
+                  <Skeleton className="h-8 w-36 rounded-full" />
+                  <Skeleton className="h-8 w-32 rounded-full" />
+                  <Skeleton className="h-8 w-40 rounded-full" />
+                </div>
+              )
+            ) : null}
+
+            <div className="grid grid-cols-1 items-start gap-5 xl:grid-cols-[1.2fr_1fr]">
+              {hasSection("tasks") ? (
+                <Card>
+                  <CardHeader className="flex-wrap gap-2">
+                    <CardTitle>Tasks</CardTitle>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <TabsList aria-label="Task view">
+                        <TabsTrigger active={taskView === "list"} onClick={() => setTaskView("list")}>
+                          <ListIcon className="h-3.5 w-3.5" />
+                          List
+                        </TabsTrigger>
+                        <TabsTrigger active={taskView === "board"} onClick={() => setTaskView("board")}>
+                          <Columns3 className="h-3.5 w-3.5" />
+                          Board
+                        </TabsTrigger>
+                        <TabsTrigger active={taskView === "table"} onClick={() => setTaskView("table")}>
+                          <Table2 className="h-3.5 w-3.5" />
+                          Table
+                        </TabsTrigger>
+                        <TabsTrigger active={taskView === "calendar"} onClick={() => setTaskView("calendar")}>
+                          <CalendarIcon className="h-3.5 w-3.5" />
+                          Due
+                        </TabsTrigger>
+                      </TabsList>
+                      <TabsList aria-label="Filter tasks">
+                        {(
+                          [
+                            ["ALL", "All"],
+                            ["MINE", "Mine"],
+                            ["OPEN", "Open"],
+                            ["DONE", "Done"]
+                          ] as const
+                        ).map(([key, label]) => (
+                          <TabsTrigger key={key} active={filter === key} onClick={() => setFilter(key)}>
+                            {label}
+                          </TabsTrigger>
+                        ))}
+                      </TabsList>
+                    </div>
+                  </CardHeader>
+                  <CardContent className="space-y-4">
+                    <form onSubmit={(e) => void addTask(e)} className="grid grid-cols-1 gap-2 sm:grid-cols-[1fr_auto_auto_auto]">
+                      <Input
+                        type="text"
+                        value={taskTitle}
+                        onChange={(e) => setTaskTitle(e.target.value)}
+                        placeholder="Add a team task…"
+                        maxLength={140}
+                        required
+                      />
+                      <Select aria-label="Assign to" value={taskAssignee} onChange={(e) => setTaskAssignee(e.target.value)}>
+                        <option value="">Unassigned</option>
+                        {(data?.members ?? []).map((m) => (
+                          <option key={m.id} value={m.id}>
+                            {m.displayName}
+                          </option>
+                        ))}
+                      </Select>
+                      <Input type="date" aria-label="Due date" value={taskDue} onChange={(e) => setTaskDue(e.target.value)} />
+                      <Button type="submit" variant="primary" size="sm" disabled={addingTask}>
+                        <Plus className="h-3.5 w-3.5" />
+                        Add
+                      </Button>
+                    </form>
+
+                    {!data ? (
+                      <div className="space-y-2" aria-hidden="true">
+                        {[1, 2, 3].map((n) => (
+                          <div key={n} className="grid grid-cols-[auto_1fr_auto] items-center gap-3 rounded-lg border border-border bg-paper px-3 py-2.5">
+                            <Skeleton className="h-6 w-6 rounded-md" />
+                            <div className="space-y-1.5">
+                              <Skeleton className="h-4 w-3/5" />
+                              <Skeleton className="h-3 w-2/5" />
+                            </div>
+                            <Skeleton className="h-7 w-7 rounded-md" />
+                          </div>
+                        ))}
+                      </div>
+                    ) : !visibleTasks.length ? (
+                      <div className="rounded-lg border border-dashed border-border py-8 text-center">
+                        <p className="text-sm font-medium text-ink">No tasks here</p>
+                        <p className="mt-1 text-xs text-muted">Add a task above to coordinate with the team.</p>
+                      </div>
+                    ) : taskView === "board" ? (
+                      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                        {(["OPEN", "IN_PROGRESS", "DONE"] as const).map((col) => {
+                          const colTasks = visibleTasks.filter((t) => t.status === col);
+                          return (
+                            <div
+                              key={col}
+                              onDragOver={(e) => e.preventDefault()}
+                              onDrop={(e) => {
+                                e.preventDefault();
+                                const t = visibleTasks.find((item) => item.id === dragTaskId);
+                                setDragTaskId(null);
+                                if (t) void setTaskStatus(t, col);
+                              }}
+                              className="space-y-2 rounded-xl border border-border bg-paper p-2.5"
+                            >
+                              <div className="flex items-center justify-between px-1">
+                                <span className="text-xs font-semibold text-ink">{STATUS_LABEL[col]}</span>
+                                <Badge>{colTasks.length}</Badge>
+                              </div>
+                              <div className="grid gap-2">
+                                {colTasks.map((task) => (
+                                  <div
+                                    key={task.id}
+                                    draggable
+                                    onDragStart={() => setDragTaskId(task.id)}
+                                    onDragEnd={() => setDragTaskId(null)}
+                                    className="cursor-grab rounded-lg border border-border bg-surface p-2.5 text-xs shadow-xs active:cursor-grabbing"
+                                  >
+                                    <p className="font-medium text-ink">{task.title}</p>
+                                    <p className="mt-1 text-[11px] text-muted">
+                                      {task.assigneeName ?? "Unassigned"}
+                                      {task.dueDate ? ` · ${formatDate(task.dueDate)}` : ""}
+                                    </p>
+                                  </div>
+                                ))}
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    ) : taskView === "table" ? (
+                      <div className="overflow-x-auto rounded-lg border border-border">
+                        <table className="w-full text-left text-xs">
+                          <thead className="border-b border-border bg-paper text-muted">
+                            <tr>
+                              <th className="px-3 py-2 font-semibold">Task</th>
+                              <th className="px-3 py-2 font-semibold">Status</th>
+                              <th className="px-3 py-2 font-semibold">Assignee</th>
+                              <th className="px-3 py-2 font-semibold">Due</th>
+                              <th className="px-3 py-2 font-semibold text-right">Action</th>
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y divide-border">
+                            {visibleTasks.map((task) => (
+                              <tr key={task.id} className="hover:bg-paper">
+                                <td className="px-3 py-2 font-medium text-ink">{task.title}</td>
+                                <td className="px-3 py-2">
+                                  <button
+                                    type="button"
+                                    onClick={() => void setTaskStatus(task, NEXT_STATUS[task.status])}
+                                    className="rounded-full border border-border bg-surface px-2 py-0.5 text-[11px] font-medium hover:border-brand cursor-pointer"
+                                  >
+                                    {STATUS_LABEL[task.status]}
+                                  </button>
+                                </td>
+                                <td className="px-3 py-2 text-muted">{task.assigneeName ?? "Unassigned"}</td>
+                                <td className="px-3 py-2 text-muted">{task.dueDate ? formatDate(task.dueDate) : "—"}</td>
+                                <td className="px-3 py-2 text-right">
+                                  <Button variant="ghost" size="icon" onClick={() => void removeTask(task.id)} aria-label={`Delete ${task.title}`}>
+                                    <X className="h-3.5 w-3.5" />
+                                  </Button>
+                                </td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    ) : (
+                      <ul className="grid gap-2">
+                        {(taskView === "calendar" ? visibleTasks.filter((t) => Boolean(t.dueDate)) : visibleTasks).map((task) => (
+                          <li
+                            key={task.id}
+                            className={`grid grid-cols-[auto_1fr_auto] items-start gap-3 rounded-lg border border-border bg-paper px-3 py-2.5 transition-colors hover:border-border-strong hover:bg-surface ${task.status === "DONE" ? "opacity-65" : ""}`}
+                          >
+                            <button
+                              type="button"
+                              onClick={() => void setTaskStatus(task, NEXT_STATUS[task.status])}
+                              aria-label={`Change status for ${task.title} (${STATUS_LABEL[task.status]})`}
+                              className={`mt-0.5 grid h-6 w-6 place-items-center rounded-md border transition-transform active:scale-90 cursor-pointer ${
+                                task.status === "DONE"
+                                  ? "border-ok bg-ok text-white"
+                                  : task.status === "IN_PROGRESS"
+                                  ? "border-warn bg-warn-tint text-warn"
+                                  : "border-border-strong bg-surface text-ink"
+                              }`}
+                            >
+                              {task.status === "DONE" ? <Check className="h-3.5 w-3.5" /> : task.status === "IN_PROGRESS" ? <span className="text-xs font-bold">•</span> : null}
+                            </button>
+                            <div className="min-w-0">
+                              <p className={`text-sm font-medium text-ink ${task.status === "DONE" ? "line-through" : ""}`}>{task.title}</p>
+                              <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-muted">
+                                {task.priority === "URGENT" ? <Badge variant="bad">Urgent</Badge> : null}
+                                <span>{task.assigneeName ?? "Unassigned"}</span>
+                                {task.dueDate ? <span>Due {formatDate(task.dueDate)}</span> : null}
+                              </div>
+                            </div>
+                            <Button variant="ghost" size="icon" onClick={() => void removeTask(task.id)} aria-label={`Delete ${task.title}`}>
+                              <X className="h-4 w-4" />
+                            </Button>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </CardContent>
+                </Card>
+              ) : null}
+
+              {hasSection("calendar") ? (
+                <Card>
+                  <CardHeader>
+                    <CardTitle>Shared calendar</CardTitle>
+                    <div className="flex items-center gap-1">
+                      <Button variant="ghost" size="icon" onClick={() => shiftMonth(-1)} aria-label="Previous month">
+                        <ChevronLeft className="h-4 w-4" />
+                      </Button>
+                      <span className="min-w-32 text-center text-xs font-semibold text-ink">{MONTH_FMT.format(firstDay)}</span>
+                      <Button variant="ghost" size="icon" onClick={() => shiftMonth(1)} aria-label="Next month">
+                        <ChevronRight className="h-4 w-4" />
+                      </Button>
+                    </div>
+                  </CardHeader>
+                  <CardContent className="space-y-4">
+                    <div className="grid grid-cols-7 gap-1">
+                      {["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((d) => (
+                        <div key={d} className="pb-1 text-center text-[11px] font-semibold text-faint">
+                          {d}
+                        </div>
+                      ))}
+                      {Array.from({ length: 42 }, (_, i) => {
+                        const d = new Date(startGrid.getTime() + i * 86_400_000);
+                        const iso = d.toISOString().slice(0, 10);
+                        const outside = iso.slice(0, 7) !== currentMonth;
+                        const selected = iso === selectedDay;
+                        return (
+                          <button
+                            key={iso}
+                            type="button"
+                            onClick={() => setSelectedDay(iso)}
+                            className={`grid min-h-11 content-between rounded-lg border p-1 text-left text-xs tabular-nums transition-colors cursor-pointer ${
+                              selected
+                                ? "border-brand bg-brand-tint text-brand font-semibold"
+                                : "border-border bg-paper text-ink hover:border-border-strong hover:bg-surface"
+                            } ${outside ? "opacity-45" : ""}`}
+                          >
+                            <span>{d.getUTCDate()}</span>
+                            <span className="flex flex-wrap gap-0.5">
+                              {eventDays.has(iso) ? <span className="h-1.5 w-1.5 rounded-full bg-brand" title="Team event" /> : null}
+                              {taskDays.has(iso) ? <span className="h-1.5 w-1.5 rounded-full bg-gold" title="Task due" /> : null}
+                              {loanDays.has(iso) ? <span className="h-1.5 w-1.5 rounded-full bg-ok" title="Loan return" /> : null}
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    <div className="space-y-2 border-t border-border pt-3">
+                      <div className="flex items-center justify-between gap-2">
+                        <strong className="text-xs font-semibold text-ink">{formatDate(selectedDay)}</strong>
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => {
+                            setEvDate(selectedDay);
+                            setEventSheetOpen(true);
+                          }}
+                        >
+                          <Plus className="h-3.5 w-3.5" />
+                          Event on this day
+                        </Button>
+                      </div>
+                      {!dayEvents.length && !dayTasks.length && !dayLoans.length ? (
+                        <p className="text-xs text-muted">Nothing scheduled for this day.</p>
+                      ) : (
+                        <div className="grid gap-1.5">
+                          {dayEvents.map((ev) => (
+                            <div key={ev.id} className="flex items-center justify-between gap-2 rounded-lg bg-subtle px-2.5 py-1.5 text-xs">
+                              <span>
+                                <strong className="text-ink">{ev.title}</strong>
+                                {ev.startTime ? ` · ${ev.startTime}` : ""} <Badge>{ev.category}</Badge>
+                              </span>
+                              <Button variant="ghost" size="icon" onClick={() => void removeEvent(ev.id)} aria-label={`Delete ${ev.title}`}>
+                                <X className="h-3.5 w-3.5" />
+                              </Button>
+                            </div>
+                          ))}
+                          {dayTasks.map((t) => (
+                            <div key={t.id} className="flex items-center justify-between gap-2 rounded-lg bg-subtle px-2.5 py-1.5 text-xs">
+                              <span>
+                                Task due: <strong className="text-ink">{t.title}</strong>
+                              </span>
+                              <Badge variant="warn">{t.assigneeName ?? "Team"}</Badge>
+                            </div>
+                          ))}
+                          {dayLoans.map((l) => (
+                            <div key={l.id} className="flex items-center justify-between gap-2 rounded-lg bg-subtle px-2.5 py-1.5 text-xs">
+                              <span>
+                                Return due: <strong className="text-ink">{l.itemName}</strong> ({l.borrowerName})
+                              </span>
+                              <button
+                                type="button"
+                                onClick={() => navigate("/staff/loans")}
+                                className="text-xs font-medium text-brand hover:underline cursor-pointer"
+                              >
+                                Loans
+                              </button>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  </CardContent>
+                </Card>
+              ) : null}
+            </div>
+          </div>
+        )}
+      </div>
+
+      <Sheet open={customizeOpen} onOpenChange={setCustomizeOpen} kicker="Shared Workspace" title="Customize Team workspace">
+        <div className="grid gap-5">
+          <div className="flex items-center justify-between rounded-lg border border-border bg-paper px-3 py-2 text-xs">
+            <span className="text-muted">Auto-save is on for all DoL members.</span>
+            <span className="font-semibold text-ok">
+              {settingsSaveState === "saving" ? "Saving…" : settingsSaveState === "error" ? "Save failed" : settingsSaveState === "saved" ? "Saved" : "Ready"}
+            </span>
+          </div>
+
+          <div className="grid gap-1.5">
+            <label htmlFor="tw-title" className="text-xs font-medium text-ink">Workspace title</label>
+            <Input
+              id="tw-title"
+              maxLength={80}
+              value={settings.title}
+              onChange={(e) => updateSettingsLive({ ...settings, title: e.target.value })}
+            />
+          </div>
+
+          <div className="grid gap-1.5">
+            <label htmlFor="tw-tagline" className="text-xs font-medium text-ink">Tagline</label>
+            <Input
+              id="tw-tagline"
+              maxLength={180}
+              value={settings.tagline}
+              onChange={(e) => updateSettingsLive({ ...settings, tagline: e.target.value })}
+            />
+          </div>
+
+          <div className="grid gap-1.5">
+            <label htmlFor="tw-announce" className="text-xs font-medium text-ink">Pinned announcement</label>
+            <Input
+              id="tw-announce"
+              maxLength={240}
+              placeholder="e.g., Inventory count this Friday at 2:00 PM"
+              value={settings.pinnedAnnouncement}
+              onChange={(e) => updateSettingsLive({ ...settings, pinnedAnnouncement: e.target.value })}
+            />
+          </div>
+
+          <div className="space-y-2">
+            <p className="text-xs font-semibold text-ink">Workspace icon</p>
+            <div className="flex flex-wrap gap-1.5">
+              {TEAM_ICONS.map((emoji) => (
+                <button
+                  key={emoji}
+                  type="button"
+                  onClick={() => updateSettingsLive({ ...settings, icon: emoji })}
+                  className={`grid h-9 w-9 place-items-center rounded-lg border text-lg cursor-pointer ${
+                    settings.icon === emoji ? "border-brand bg-brand-tint" : "border-border bg-surface hover:bg-hover"
+                  }`}
+                >
+                  {emoji}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="space-y-2">
+            <p className="text-xs font-semibold text-ink">Cover banner</p>
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+              {TEAM_COVER_STYLES.map((style) => (
+                <button
+                  key={style}
+                  type="button"
+                  onClick={() => updateSettingsLive({ ...settings, coverStyle: style })}
+                  className={`rounded-xl border p-2 text-left text-xs font-medium capitalize cursor-pointer ${
+                    settings.coverStyle === style ? "border-brand ring-1 ring-brand" : "border-border"
+                  }`}
+                >
+                  <div className={`mb-1.5 h-6 w-full rounded-md ${COVER_CLASSES[style]}`} />
+                  {style.replace("-", " ")}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="grid gap-1.5">
+            <label htmlFor="tw-view" className="text-xs font-medium text-ink">Default task view</label>
+            <Select
+              id="tw-view"
+              value={settings.defaultTaskView}
+              onChange={(e) => {
+                const nextView = e.target.value as TeamTaskView;
+                setTaskView(nextView);
+                updateSettingsLive({ ...settings, defaultTaskView: nextView });
+              }}
+            >
+              {TEAM_TASK_VIEWS.map((v) => (
+                <option key={v} value={v}>
+                  {v[0]!.toUpperCase() + v.slice(1)}
+                </option>
+              ))}
+            </Select>
+          </div>
+
+          <div className="space-y-2">
+            <p className="text-xs font-semibold text-ink">Visible sections</p>
+            <div className="divide-y divide-border rounded-xl border border-border bg-paper px-3">
+              {TEAM_SECTIONS.map((sec) => {
+                const visible = settings.visibleSections.includes(sec);
+                return (
+                  <div key={sec} className="flex items-center justify-between py-2">
+                    <span className="text-xs font-medium text-ink">{SECTION_LABELS[sec]}</span>
+                    <Switch
+                      checked={visible}
+                      aria-label={`Toggle ${SECTION_LABELS[sec]}`}
+                      onCheckedChange={(checked) => {
+                        const next = checked
+                          ? [...settings.visibleSections, sec]
+                          : settings.visibleSections.filter((s) => s !== sec);
+                        updateSettingsLive({ ...settings, visibleSections: next });
+                      }}
+                    />
+                  </div>
                 );
               })}
             </div>
-
-            <div className="space-y-2 border-t border-border pt-3">
-              <div className="flex items-center justify-between gap-2">
-                <strong className="text-xs font-semibold text-ink">{formatDate(selectedDay)}</strong>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => {
-                    setEvDate(selectedDay);
-                    setEventSheetOpen(true);
-                  }}
-                >
-                  <Plus className="h-3.5 w-3.5" />
-                  Event on this day
-                </Button>
-              </div>
-              {!dayEvents.length && !dayTasks.length && !dayLoans.length ? (
-                <p className="text-xs text-muted">Nothing scheduled for this day.</p>
-              ) : (
-                <div className="grid gap-1.5">
-                  {dayEvents.map((ev) => (
-                    <div key={ev.id} className="flex items-center justify-between gap-2 rounded-lg bg-subtle px-2.5 py-1.5 text-xs">
-                      <span>
-                        <strong className="text-ink">{ev.title}</strong>
-                        {ev.startTime ? ` · ${ev.startTime}` : ""} <Badge>{ev.category}</Badge>
-                      </span>
-                      <Button variant="ghost" size="icon" onClick={() => void removeEvent(ev.id)} aria-label={`Delete ${ev.title}`}>
-                        <X className="h-3.5 w-3.5" />
-                      </Button>
-                    </div>
-                  ))}
-                  {dayTasks.map((t) => (
-                    <div key={t.id} className="flex items-center justify-between gap-2 rounded-lg bg-subtle px-2.5 py-1.5 text-xs">
-                      <span>
-                        Task due: <strong className="text-ink">{t.title}</strong>
-                      </span>
-                      <Badge variant="warn">{t.assigneeName ?? "Team"}</Badge>
-                    </div>
-                  ))}
-                  {dayLoans.map((l) => (
-                    <div key={l.id} className="flex items-center justify-between gap-2 rounded-lg bg-subtle px-2.5 py-1.5 text-xs">
-                      <span>
-                        Return due: <strong className="text-ink">{l.itemName}</strong> ({l.borrowerName})
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => navigate("/staff/loans")}
-                        className="text-xs font-medium text-brand hover:underline cursor-pointer"
-                      >
-                        Loans
-                      </button>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-          </CardContent>
-        </Card>
-      </div>
+          </div>
+        </div>
+      </Sheet>
 
       <Sheet open={eventSheetOpen} onOpenChange={setEventSheetOpen} kicker="DoL Team" title="New calendar event">
         <form onSubmit={(e) => void saveEvent(e)} className="grid gap-4">

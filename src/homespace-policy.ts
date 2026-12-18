@@ -4,9 +4,10 @@ export const HOMESPACE_WIDGETS = [
   { id: "attention", label: "Needs attention", description: "Live queue of items, loans, and checks waiting on staff." },
   { id: "team_tasks", label: "Team tasks", description: "Shared DoL tasks assigned to you and the team." },
   { id: "team_calendar", label: "Team schedule", description: "Upcoming team events, task due dates, and loan returns." },
+  { id: "team_pages", label: "Pinned team pages", description: "Shared Team workspace notes pinned for quick access." },
   { id: "quick_actions", label: "Quick shortcuts", description: "One-tap jumps to your most-used workspaces." },
   { id: "my_id", label: "My USC ID", description: "Your linked USC profile and instant 3D ID card." },
-  { id: "assist", label: "Assist & cleanup", description: "Consolidation suggestions across Catalog, Loans, and Printing." },
+  { id: "assist", label: "Assist & Cleanup", description: "Consolidation suggestions across Catalog, Loans, and Printing." },
   { id: "resumable", label: "Continue work", description: "Open place checks you can resume." },
   { id: "insights", label: "Insights", description: "Patterns from the Hub's records." }
 ] as const;
@@ -18,6 +19,22 @@ export const HOMESPACE_DENSITIES = ["comfortable", "compact"] as const;
 export type HomespaceDensity = typeof HOMESPACE_DENSITIES[number];
 export const HOMESPACE_MOODS = ["classic", "paper", "minimal", "forest"] as const;
 export type HomespaceMood = typeof HOMESPACE_MOODS[number];
+
+export const HOMESPACE_LAYOUT_META: Record<HomespaceLayout, { label: string; hint: string }> = {
+  balanced: { label: "Balanced", hint: "Multi-column grid" },
+  focus: { label: "Focus", hint: "Single column" },
+  dense: { label: "Dense", hint: "Compact 5-up grid" }
+};
+export const HOMESPACE_DENSITY_META: Record<HomespaceDensity, { label: string; hint: string }> = {
+  comfortable: { label: "Comfortable", hint: "Airy spacing" },
+  compact: { label: "Compact", hint: "Tighter rows" }
+};
+export const HOMESPACE_THEME_META: Record<HomespaceMood, { label: string; hint: string }> = {
+  classic: { label: "Classic", hint: "Warm paper & maroon" },
+  paper: { label: "Paper", hint: "Soft tinted header" },
+  minimal: { label: "Minimal", hint: "Borderless clean" },
+  forest: { label: "Forest", hint: "Calm sage tint" }
+};
 
 export const QUICK_SHORTCUTS = [
   { id: "items", label: "All items", href: "/staff/items" },
@@ -53,6 +70,7 @@ export function defaultHomespacePrefs(): HomespacePrefs {
       { id: "attention", visible: true },
       { id: "team_tasks", visible: true },
       { id: "team_calendar", visible: true },
+      { id: "team_pages", visible: true },
       { id: "my_id", visible: true },
       { id: "assist", visible: true },
       { id: "resumable", visible: true },
