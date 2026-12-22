@@ -1,12 +1,11 @@
 {
-  "version": "V2.2.3",
-  "sourceCommit": "6ab6fd9af05330622a315f1e0620c4b12b9b083b",
-  "record": "docs/road-to-v2/releases/v2.2.3.md",
+  "version": "V2.2.4",
+  "sourceCommit": "c98ed70839938ae3bc668131385b47b8d9e24690",
+  "record": "docs/road-to-v2/releases/v2.2.4.md",
   "changes": [
-    "Adds page-count correction on self-printing and staff printing sheets so one-page uploads printed multiple times update totals safely.",
-    "Fixes the pedestal cutout box using edge haze removal, defringing, and light-mode blend framing while keeping the detail derivative contract.",
-    "Adds multi-day event spans, color swatches, tags, and full event editing to the shared team calendar with safe migration fallback.",
-    "Sets the Department of Logistics logo as the default team workspace icon and improves dark banner text contrast.",
-    "Organizes Homespace Personalize into Appearance, Widgets, and Shortcuts tabs with presets and a lighter live-preview backdrop."
+    "Makes Homespace Layout, Density, and Theme choices apply visibly across the hero, cards, metrics, rows, and quick bar in real time.",
+    "Restores the previous smooth 3D card flip and hover spring timing from before the speed-up change.",
+    "Preloads your card details and front scan on hover or focus and reduces the opening wait cap from 600 ms to 120 ms.",
+    "Fetches build metadata in parallel with database and storage health probes to reduce diagnostics wall-clock time."
   ]
 }
