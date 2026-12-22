@@ -20,6 +20,7 @@ Release status: V2.2.1 merged on `origin/main` (`ebeb9bc`); V2.2.2 PR #130 is in
 - Reviewed unchanged: ARCHITECTURE.md — removing the premature mount `onPrefsAppliedRef` call in `HomespaceModular.tsx` preserves Worker, D1, and R2 boundaries.
 - Reviewed unchanged: DESIGN.md — keeps `Insights` visible until server preferences arrive while preserving live Personalize preview styles.
 - Reviewed unchanged: README.md — removing premature mount `onPrefsAppliedRef` call does not alter setup, scripts, or test commands.
+- Reviewed unchanged: README.md — V2.2.5 release metadata (`060103e`) alignment does not alter setup, scripts, or test commands.
 - Reviewed unchanged: QUALITY.md — V2.2.5 keeps all release gates, license checks (with updated `public/_headers` sha256), privacy scans, and security boundaries intact.
 - Reviewed unchanged: README.md — V2.2.4 release metadata (`ea3ee51`) alignment does not alter setup, scripts, or test commands.
 - Reviewed unchanged: README.md — V2.2.4 release metadata (`c98ed70`) alignment does not alter setup, scripts, or test commands.

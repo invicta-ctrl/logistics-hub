@@ -1,11 +1,11 @@
 {
-  "version": "V2.2.4",
-  "sourceCommit": "ea3ee51cf3a8727c80f24459ee991c87068be286",
-  "record": "docs/road-to-v2/releases/v2.2.4.md",
+  "version": "V2.2.5",
+  "sourceCommit": "060103ec6a04abf05b0402d25309ea2492217dbd",
+  "record": "docs/road-to-v2/releases/v2.2.5.md",
   "changes": [
-    "Makes Homespace Layout, Density, and Theme choices apply visibly across the hero, cards, metrics, rows, and quick bar in real time without hiding Insights before preferences load.",
-    "Restores the previous smooth 3D card flip and hover spring timing from before the speed-up change.",
-    "Preloads your card details and front scan on hover or focus and reduces the opening wait cap from 600 ms to 120 ms.",
-    "Fetches build metadata in parallel with database and storage health probes to reduce diagnostics wall-clock time."
+    "Upgrades Smart Assist to classify items fully, detect gradual use versus whole-unit use, and let staff edit and apply overrides with audit logging.",
+    "Adds seventeen additive database composite indexes and expands safe edge and static asset caching without caching private data.",
+    "Removes six verified unused exports across core source modules while preserving all active routes, scripts, and governance contracts.",
+    "Updates core technical guides and documentation maps to match the current architecture, testing gates, and caching boundaries."
   ]
 }
