@@ -506,7 +506,7 @@ export function TeamPage({ session }: { session: Session }) {
             <Button
               variant="primary"
               size="sm"
-              className={darkCover ? "bg-white/15 text-white border border-white/30 hover:bg-white/25" : undefined}
+              className={darkCover ? "border border-white/35 shadow-sm" : undefined}
               onClick={() => openNewEvent(selectedDay)}
             >
               <Plus className="h-3.5 w-3.5" />
