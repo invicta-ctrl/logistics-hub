@@ -4,7 +4,7 @@ A concise index of what changed in each product version/revision and accepted sp
 
 ## V2.2.4 — Homespace Live Styling, 3D Card Speed & Parallel Diagnostics
 
-[Release record](docs/road-to-v2/releases/v2.2.4.md) · V2.2.4 candidate (`c98ed70`) on `feat/v224-personalize-live-styles-3did-speed`.
+[Release record](docs/road-to-v2/releases/v2.2.4.md) · V2.2.4 candidate (`ea3ee51`) on `feat/v224-personalize-live-styles-3did-speed`.
 
 ### What's new
 

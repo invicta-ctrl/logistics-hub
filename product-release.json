@@ -1,9 +1,9 @@
 {
   "version": "V2.2.4",
-  "sourceCommit": "c98ed70839938ae3bc668131385b47b8d9e24690",
+  "sourceCommit": "ea3ee51cf3a8727c80f24459ee991c87068be286",
   "record": "docs/road-to-v2/releases/v2.2.4.md",
   "changes": [
-    "Makes Homespace Layout, Density, and Theme choices apply visibly across the hero, cards, metrics, rows, and quick bar in real time.",
+    "Makes Homespace Layout, Density, and Theme choices apply visibly across the hero, cards, metrics, rows, and quick bar in real time without hiding Insights before preferences load.",
     "Restores the previous smooth 3D card flip and hover spring timing from before the speed-up change.",
     "Preloads your card details and front scan on hover or focus and reduces the opening wait cap from 600 ms to 120 ms.",
     "Fetches build metadata in parallel with database and storage health probes to reduce diagnostics wall-clock time."
