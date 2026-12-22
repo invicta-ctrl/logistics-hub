@@ -14,6 +14,9 @@ Results / evidence / unrun checks: PASS lint, typecheck, build (25 code-split Re
 Next exact action and stop condition: Finish full browser/Worker and unit reruns, release/doc checks; review the complete diff; commit and push only verified PR changes; verify hosted required checks; merge PR #130 using its exact current head SHA. Stop before production deployment.
 Release status: V2.2.1 merged on `origin/main` (`ebeb9bc`); V2.2.2 PR #130 is in active remediation and not yet merged.
 
+- Reviewed unchanged: ARCHITECTURE.md — removing the full `idx_self_service_events_occurred` index and passing `no-store` client cache-control on `/api/self-service/catalog` (while keeping revision-keyed `caches.default` edge caching) preserves Worker, D1, and R2 boundaries.
+- Reviewed unchanged: DESIGN.md — no visual, token, or UI changes in this PR #134 CI fix.
+- Reviewed unchanged: README.md — removing one migration index and keeping `no-store` on `/api/self-service/catalog` does not alter setup, scripts, or test commands.
 - Reviewed unchanged: ARCHITECTURE.md — restoring the pedestal detail derivative `src` and CSS blend mode preserves Worker, D1, and R2 media boundaries.
 - Reviewed unchanged: README.md — pedestal blend-mode and dark-cover button border fixes do not change setup, scripts, or test commands.
 - Reviewed unchanged: DESIGN.md — pedestal uses `mix-blend-mode: darken` in light mode to hide the `#e8e3dd` box while keeping the V1.16.4 §4.4 detail derivative `src` contract, and dark-cover `+ Add event` keeps primary button colors with a crisp white border.

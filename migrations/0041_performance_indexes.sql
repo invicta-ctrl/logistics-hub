@@ -38,10 +38,7 @@ CREATE INDEX IF NOT EXISTS idx_printing_jobs_temp_expiry
 CREATE INDEX IF NOT EXISTS idx_printing_payments_job_amount
   ON printing_payments(job_id, amount_centavos);
 
--- self_service_events: recent operations ordering and assist review queue
-CREATE INDEX IF NOT EXISTS idx_self_service_events_occurred
-  ON self_service_events(occurred_at DESC);
-
+-- self_service_events: assist review queue (keep open/review partial indexes; do not add full occurred_at index that alters history scan plans)
 CREATE INDEX IF NOT EXISTS idx_self_service_events_review_occurred
   ON self_service_events(review, occurred_at DESC)
   WHERE review IS NOT NULL;

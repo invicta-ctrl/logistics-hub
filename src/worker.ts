@@ -826,7 +826,7 @@ async function route(request: Request, env: Env, url: URL, ctx?: ExecutionContex
     if (request.headers.get("x-self-service-test") === "1") {
       return revisioned(request, env.DB, () => selfServiceCatalog(env.DB), "", "private, no-store");
     }
-    return revisionedEdgeCache(request, env.DB, ctx, 15, () => selfServiceCatalog(env.DB), true);
+    return revisionedEdgeCache(request, env.DB, ctx, 15, () => selfServiceCatalog(env.DB), true, "no-store");
   }
   if (path === "/api/self-service/sync") return selfServiceSync(request, env, url);
   if (path === "/api/self-service/location-report") return selfServiceLocationReport(request, env, url);
@@ -958,11 +958,13 @@ async function revisionedEdgeCache(
   ctx: ExecutionContext | undefined,
   ttlSeconds: number,
   load: () => Promise<object>,
-  includeRevision: boolean
+  includeRevision: boolean,
+  clientCacheControl?: string
 ): Promise<Response> {
   const revision = await catalogRevision(db);
   const etag = `"r${revision}"`;
-  const cacheControl = `public, max-age=0, s-maxage=${ttlSeconds}, stale-while-revalidate=${ttlSeconds * 2}`;
+  const edgeCacheControl = `public, max-age=${ttlSeconds}`;
+  const cacheControl = clientCacheControl ?? `public, max-age=0, s-maxage=${ttlSeconds}, stale-while-revalidate=${ttlSeconds * 2}`;
   if (request.headers.get("If-None-Match")?.replace(/^W\//, "") === etag) {
     return new Response(null, { status: 304, headers: { etag, "cache-control": cacheControl } });
   }
@@ -971,7 +973,11 @@ async function revisionedEdgeCache(
   const cacheKey = storage ? new Request(`${reqUrl.origin}${reqUrl.pathname}?__rev=${revision}`, { method: "GET" }) : null;
   if (storage && cacheKey) {
     const hit = await storage.match(cacheKey).catch(() => undefined);
-    if (hit) return hit;
+    if (hit) {
+      const headers = new Headers(hit.headers);
+      headers.set("cache-control", cacheControl);
+      return new Response(hit.body, { status: hit.status, statusText: hit.statusText, headers });
+    }
   }
   const payload = includeRevision ? { revision, ...await load() } : await load();
   const response = json(payload, 200, {
@@ -979,7 +985,10 @@ async function revisionedEdgeCache(
     "cache-control": cacheControl
   });
   if (storage && cacheKey && response.status === 200) {
-    const put = storage.put(cacheKey, response.clone()).catch(() => undefined);
+    const edgeHeaders = new Headers(response.headers);
+    edgeHeaders.set("cache-control", edgeCacheControl);
+    const edgeResponse = new Response(response.clone().body, { status: response.status, statusText: response.statusText, headers: edgeHeaders });
+    const put = storage.put(cacheKey, edgeResponse).catch(() => undefined);
     if (ctx) ctx.waitUntil(put);
     else await put;
   }
