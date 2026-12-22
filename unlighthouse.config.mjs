@@ -1,5 +1,6 @@
 export default {
   site: "http://127.0.0.1:4173",
+  outputPath: "./unlighthouse-report",
   scanner: {
     include: ["/", "/lending", "/print"],
     exclude: ["/staff/*", "/api/*"],

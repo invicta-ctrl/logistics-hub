@@ -4,6 +4,8 @@ dist/
 .dev.vars*
 .env*
 coverage/
+.lighthouseci/
+unlighthouse-report/
 playwright-report/
 test-results/
 .playwright-cli/
