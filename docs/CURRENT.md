@@ -17,6 +17,7 @@ Release status: V2.2.1 merged on `origin/main` (`ebeb9bc`); V2.2.2 PR #130 is in
 - Reviewed unchanged: ARCHITECTURE.md — restoring the pedestal detail derivative `src` and CSS blend mode preserves Worker, D1, and R2 media boundaries.
 - Reviewed unchanged: README.md — pedestal blend-mode and dark-cover button border fixes do not change setup, scripts, or test commands.
 - Reviewed unchanged: DESIGN.md — pedestal uses `mix-blend-mode: darken` in light mode to hide the `#e8e3dd` box while keeping the V1.16.4 §4.4 detail derivative `src` contract, and dark-cover `+ Add event` keeps primary button colors with a crisp white border.
+- Reviewed unchanged: README.md — V2.2.3 release metadata (`6ab6fd9`) alignment does not alter setup, scripts, or test commands.
 - Reviewed unchanged: README.md — V2.2.3 release metadata (`a56332d`) alignment does not alter setup, scripts, or test commands.
 - Reviewed unchanged: README.md — printing page correction, cutout pedestal fix, multi-day team events, DoL logo, and Personalize tabs do not change installation, setup, or scripts.
 - Reviewed unchanged: ARCHITECTURE.md — additive migration `0040` with pre-0040 fallbacks, printing page correction routes, and transparent cutout serving preserve Worker, D1, and R2 boundaries.
