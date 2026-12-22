@@ -13,7 +13,7 @@ const PUBLIC_SHELL = ["/manifest.webmanifest", "/icons/icon-192.png", "/icons/ic
 const CATALOGUE_SHELL = ["/staff/catalogue", "/catalogue.webmanifest", "/icons/catalog-192.png", "/icons/catalog-512.png", "/icons/catalog-maskable-512.png", "/icons/catalog-touch-icon.png"];
 
 /** Lazy screens every installed device saves to open offline. The other staff tools always need a connection and are not saved. */
-const OFFLINE_SCREENS = new Set(["SelfServiceRoute", "self-service-app", "AppRouter"]);
+const OFFLINE_SCREENS = new Set(["SelfServiceRoute", "self-service-app", "AppRouter", "OfflineRoute"]);
 /** The Catalogue's screens: saved only on a device where staff turned offline cataloguing on (sw.ts). */
 const CATALOGUE_SCREENS = new Set(["CatalogueRoute", "catalogue-workspace"]);
 

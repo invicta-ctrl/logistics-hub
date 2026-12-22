@@ -14,6 +14,10 @@ Results / evidence / unrun checks: PASS lint, typecheck, build (25 code-split Re
 Next exact action and stop condition: Finish full browser/Worker and unit reruns, release/doc checks; review the complete diff; commit and push only verified PR changes; verify hosted required checks; merge PR #130 using its exact current head SHA. Stop before production deployment.
 Release status: V2.2.1 merged on `origin/main` (`ebeb9bc`); V2.2.2 PR #130 is in active remediation and not yet merged.
 
+- Reviewed unchanged: README.md — offline `OfflineRoute` precache, test synchronization, and release note wording update do not alter setup or scripts.
+- Reviewed unchanged: ARCHITECTURE.md — precaching `OfflineRoute` in `sw.js` and scoping the hero water trigger listener preserve Worker, D1, and R2 boundaries.
+- Reviewed unchanged: DESIGN.md — interaction-deferred hero water keeps the still image and motion/forced-colors behavior intact.
+- Reviewed unchanged: TECHNICAL-OVERVIEW.md — precache list and landing event wiring preserve runtime stack and Cloudflare bindings.
 - Reviewed unchanged: README.md — V2.2.2 release metadata (`07cf092`) alignment does not alter setup, scripts, or test commands.
 - Reviewed unchanged: README.md — PR #130 hardening, bundle budget script, and Lighthouse CI gates do not alter setup, scripts, or user-facing feature instructions.
 - Reviewed unchanged: ARCHITECTURE.md — revision-keyed `caches.default` public API caching, Team page cycle checks, and recursive CTE archiving preserve Worker, D1, and R2 boundaries.

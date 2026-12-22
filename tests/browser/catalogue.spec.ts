@@ -1040,10 +1040,10 @@ test.describe("offline cataloguing on this device (V1.6)", () => {
     await page.getByRole("button", { name: /^Account:/ }).click();
     await page.getByRole("link", { name: "Open the staff workspace" }).click();
     await expect(page).toHaveURL(/\/staff\/home$/);
-    await expect.poll(shown).toEqual({ app: null, manifest: "/manifest.webmanifest" });
+    await expect.poll(() => shown().catch(() => null)).toEqual({ app: null, manifest: "/manifest.webmanifest" });
     await page.goBack();
     await expect(page).toHaveURL(/\/staff\/catalogue$/);
-    await expect.poll(shown).toEqual({ app: "catalog", manifest: "/catalogue.webmanifest" });
+    await expect.poll(() => shown().catch(() => null)).toEqual({ app: "catalog", manifest: "/catalogue.webmanifest" });
     await expect(page.getByRole("heading", { level: 1, name: "Add items" })).toBeVisible();
   });
 

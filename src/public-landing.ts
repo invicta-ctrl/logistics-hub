@@ -49,17 +49,25 @@ export function landing(): void {
   </main>`, "home");
 
   // The water is decoration: the still image shows immediately at 0ms TBT, and the shader starts on the first user interaction.
+  // Listen on `hero` for pointer movement (and `window` for scroll/keys) so no idle `pointermove` listener sits on `window` when
+  // reduced motion, forced colors, or unavailable WebGL keep the water stopped.
   const canvas = app.querySelector<HTMLCanvasElement>(".water-layer canvas");
   const hero = app.querySelector<HTMLElement>(".hero");
+  const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+  const forcedColors = window.matchMedia("(forced-colors: active)");
   let left = false;
   let started = false;
   let stopWater: (() => void) | undefined;
-  const triggerEvents = ["pointermove", "pointerdown", "touchstart", "keydown", "scroll"] as const;
   const cleanupTriggers = () => {
-    for (const evt of triggerEvents) window.removeEventListener(evt, start);
+    hero?.removeEventListener("pointermove", start);
+    hero?.removeEventListener("pointerdown", start);
+    hero?.removeEventListener("touchstart", start);
+    window.removeEventListener("keydown", start);
+    window.removeEventListener("scroll", start);
   };
   const start = () => {
     if (left || started || !canvas || !hero) return;
+    if (reducedMotion.matches || forcedColors.matches) return;
     started = true;
     cleanupTriggers();
     void import("./water").then(
@@ -67,13 +75,24 @@ export function landing(): void {
       () => { /* offline or blocked: the still image stays */ }
     );
   };
+  const onMediaChange = () => {
+    if (!started && !reducedMotion.matches && !forcedColors.matches) start();
+  };
   onLeave(() => {
     left = true;
     cleanupTriggers();
+    reducedMotion.removeEventListener("change", onMediaChange);
+    forcedColors.removeEventListener("change", onMediaChange);
     stopWater?.();
   });
   if (canvas && hero) {
-    for (const evt of triggerEvents) window.addEventListener(evt, start, { passive: true, once: true });
+    hero.addEventListener("pointermove", start, { passive: true, once: true });
+    hero.addEventListener("pointerdown", start, { passive: true, once: true });
+    hero.addEventListener("touchstart", start, { passive: true, once: true });
+    window.addEventListener("keydown", start, { passive: true, once: true });
+    window.addEventListener("scroll", start, { passive: true, once: true });
+    reducedMotion.addEventListener("change", onMediaChange);
+    forcedColors.addEventListener("change", onMediaChange);
   }
 
   const find = app.querySelector<HTMLFormElement>(".hero__find")!;
