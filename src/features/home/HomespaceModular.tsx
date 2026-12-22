@@ -150,7 +150,6 @@ export function HomespaceModular({
   const teamPollRef = React.useRef<{ refresh: () => Promise<void> } | null>(null);
 
   React.useEffect(() => {
-    onPrefsAppliedRef.current(prefsRef.current);
     const prefsPoll = live<{ prefs: HomespacePrefs }>("/api/staff/home/preferences", {
       interval: 120_000,
       onData: (res) => {

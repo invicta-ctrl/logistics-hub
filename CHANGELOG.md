@@ -8,7 +8,7 @@ A concise index of what changed in each product version/revision and accepted sp
 
 ### What's new
 
-- Makes Homespace Layout, Density, and Theme choices apply visibly across the hero, cards, metrics, rows, and quick bar in real time.
+- Makes Homespace Layout, Density, and Theme choices apply visibly across the hero, cards, metrics, rows, and quick bar in real time without hiding Insights before preferences load.
 - Restores the previous smooth 3D card flip and hover spring timing from before the speed-up change.
 - Preloads your card details and front scan on hover or focus and reduces the opening wait cap from 600 ms to 120 ms.
 - Fetches build metadata in parallel with database and storage health probes to reduce diagnostics wall-clock time.

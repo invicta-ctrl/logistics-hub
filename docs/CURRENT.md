@@ -17,6 +17,9 @@ Release status: V2.2.1 merged on `origin/main` (`ebeb9bc`); V2.2.2 PR #130 is in
 - Reviewed unchanged: ARCHITECTURE.md — restoring the pedestal detail derivative `src` and CSS blend mode preserves Worker, D1, and R2 media boundaries.
 - Reviewed unchanged: README.md — pedestal blend-mode and dark-cover button border fixes do not change setup, scripts, or test commands.
 - Reviewed unchanged: DESIGN.md — pedestal uses `mix-blend-mode: darken` in light mode to hide the `#e8e3dd` box while keeping the V1.16.4 §4.4 detail derivative `src` contract, and dark-cover `+ Add event` keeps primary button colors with a crisp white border.
+- Reviewed unchanged: ARCHITECTURE.md — removing the premature mount `onPrefsAppliedRef` call in `HomespaceModular.tsx` preserves Worker, D1, and R2 boundaries.
+- Reviewed unchanged: DESIGN.md — keeps `Insights` visible until server preferences arrive while preserving live Personalize preview styles.
+- Reviewed unchanged: README.md — removing premature mount `onPrefsAppliedRef` call does not alter setup, scripts, or test commands.
 - Reviewed unchanged: README.md — V2.2.4 release metadata (`c98ed70`) alignment does not alter setup, scripts, or test commands.
 - Reviewed unchanged: README.md — V2.2.4 Homespace live styling, 3D card spring speed/preload, and parallel build probe do not alter setup, scripts, or test commands.
 - Reviewed unchanged: ARCHITECTURE.md — parallelizing `/build.json` inside `systemStatus()` and preloading `preloadMyCard()` preserve Worker, D1, R2, and authorization boundaries.
