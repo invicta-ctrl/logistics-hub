@@ -2,7 +2,7 @@
 Status: active
 
 Accepted specification: docs/specs/LH-V22-WORKSPACE-OVERHAUL.md
-Idle reason: V2.2.2 (`6dafcb6`) React Router 8 refactor, Homespace Personalize overhaul, Notion/AFFiNE Team Workspace, 3D ID viewer fix, and Worker/Edge + Lighthouse/Unlighthouse CI ready for PR & merge to `main`.
+Idle reason: V2.2.2 (`07cf092`) React Router 8 refactor, Homespace Personalize overhaul, Notion/AFFiNE Team Workspace, 3D ID viewer fix, hardening, and strict perf CI ready for PR #130 green check verification.
 Target root/repo, branch and baseline SHA: invicta-ctrl/logistics-hub; branch `feat/react-router-workspace-perf`; baseline `ebeb9bc` (`main`).
 Working tree / active writers / owned paths: Single writer (`invicta-ctrl/logistics-hub` workspace); owns `src/app/AppRouter.tsx`, `src/app/useLegacyView.ts`, `src/features/routes/*`, `src/features/home/HomespaceModular.tsx`, `src/features/team/*`, `src/homespace-policy.ts`, `src/team-workspace-policy.ts`, `src/team-workspace.ts`, `src/worker.ts`, `src/system-status.ts`, `src/staff-ids.ts`, `src/id-card.css`, `src/home.css`, `src/home-workspace.ts`, `src/ui.ts`, `src/main.ts`, `src/inventory.ts`, `src/components/ui/sheet.tsx`, `migrations/0039_team_workspace_pages_and_prefs.sql`, `wrangler.jsonc`, `public/_headers`, `lighthouserc.json`, `.github/workflows/lighthouse.yml`, `package.json`, and `tests/`.
 PLAN.md / accepted scope and grilling evidence: Owner request (2026-12-18): fix nested card buttons, overhaul Homespace Personalize (live preview, auto-save on, "Save your work?" exit guard, Layout/Density/Theme visual selectors, drag-and-drop widgets, copy fixes), add Notion/AFFiNE Team workspace customization + nested pages/block editor, fix 3D USC ID viewer bug, optimize Worker/Edge caching + add Lighthouse CI, and refactor all 25 routes to React Router 8.
@@ -14,6 +14,7 @@ Results / evidence / unrun checks: PASS lint, typecheck, build (25 code-split Re
 Next exact action and stop condition: Finish full browser/Worker and unit reruns, release/doc checks; review the complete diff; commit and push only verified PR changes; verify hosted required checks; merge PR #130 using its exact current head SHA. Stop before production deployment.
 Release status: V2.2.1 merged on `origin/main` (`ebeb9bc`); V2.2.2 PR #130 is in active remediation and not yet merged.
 
+- Reviewed unchanged: README.md — V2.2.2 release metadata (`07cf092`) alignment does not alter setup, scripts, or test commands.
 - Reviewed unchanged: README.md — PR #130 hardening, bundle budget script, and Lighthouse CI gates do not alter setup, scripts, or user-facing feature instructions.
 - Reviewed unchanged: ARCHITECTURE.md — revision-keyed `caches.default` public API caching, Team page cycle checks, and recursive CTE archiving preserve Worker, D1, and R2 boundaries.
 - Reviewed unchanged: DESIGN.md — keyboard block reorder buttons and interaction-deferred WebGL water preserve institutional tokens, motion rules, and WCAG AA contrast.
