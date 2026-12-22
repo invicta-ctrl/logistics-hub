@@ -2,9 +2,9 @@
 Status: active
 
 Accepted specification: docs/specs/LH-V22-WORKSPACE-OVERHAUL.md
-Idle reason: V2.2.2 (`1c0c2c9`) React Router 8 refactor, Homespace Personalize overhaul, Notion/AFFiNE Team Workspace, 3D ID viewer fix, hardening, and strict perf CI ready for PR #130 green check verification.
-Target root/repo, branch and baseline SHA: invicta-ctrl/logistics-hub; branch `feat/react-router-workspace-perf`; baseline `ebeb9bc` (`main`).
-Working tree / active writers / owned paths: Single writer (`invicta-ctrl/logistics-hub` workspace); owns `src/app/AppRouter.tsx`, `src/app/useLegacyView.ts`, `src/features/routes/*`, `src/features/home/HomespaceModular.tsx`, `src/features/team/*`, `src/homespace-policy.ts`, `src/team-workspace-policy.ts`, `src/team-workspace.ts`, `src/worker.ts`, `src/system-status.ts`, `src/staff-ids.ts`, `src/id-card.css`, `src/home.css`, `src/home-workspace.ts`, `src/ui.ts`, `src/main.ts`, `src/inventory.ts`, `src/components/ui/sheet.tsx`, `migrations/0039_team_workspace_pages_and_prefs.sql`, `wrangler.jsonc`, `public/_headers`, `lighthouserc.json`, `.github/workflows/lighthouse.yml`, `package.json`, and `tests/`.
+Idle reason: V2.2.3 candidate on `feat/v223-printing-events-cutout-personalize` ready for PR checks and review.
+Target root/repo, branch and baseline SHA: invicta-ctrl/logistics-hub; branch `feat/v223-printing-events-cutout-personalize`; baseline `3cb9efc` (`main`).
+Working tree / active writers / owned paths: Single writer (`invicta-ctrl/logistics-hub` workspace); owns printing page-count correction (`src/printing.ts`, `src/print-app.ts`, `src/operations-workspace.ts`, `src/worker.ts`), cutout pedestal/defringe (`src/cutout-share.ts`, `src/item-photo.ts`), Team events/logo/contrast (`migrations/0040_team_events_multiday_color_tags.sql`, `src/team-workspace-policy.ts`, `src/team-workspace.ts`, `src/features/team/TeamPage.tsx`), Homespace Personalize tabs (`src/components/ui/sheet.tsx`, `src/features/home/HomespaceModular.tsx`), Self-Service test fix (`src/self-service-app.ts`, `tests/browser/self-service-v19.spec.ts`), and Lighthouse CI fixes (`1496c28`).
 PLAN.md / accepted scope and grilling evidence: Owner request (2026-12-18): fix nested card buttons, overhaul Homespace Personalize (live preview, auto-save on, "Save your work?" exit guard, Layout/Density/Theme visual selectors, drag-and-drop widgets, copy fixes), add Notion/AFFiNE Team workspace customization + nested pages/block editor, fix 3D USC ID viewer bug, optimize Worker/Edge caching + add Lighthouse CI, and refactor all 25 routes to React Router 8.
 Local preview command, URL, owned process and verified state (or reason unavailable/inapplicable): `npx wrangler dev --local --port 8791` at `http://127.0.0.1:8791` (isolated local D1/R2).
 Current objective and exclusions: Complete PR #130 on `feat/react-router-workspace-perf`: repair all remaining CI failures, verify the complete candidate, push the fixes, and merge to `main` under the owner's explicit 2026-12-18 authorization. Production Cloudflare D1/R2 writes and deployment remain excluded.
@@ -14,6 +14,17 @@ Results / evidence / unrun checks: PASS lint, typecheck, build (25 code-split Re
 Next exact action and stop condition: Finish full browser/Worker and unit reruns, release/doc checks; review the complete diff; commit and push only verified PR changes; verify hosted required checks; merge PR #130 using its exact current head SHA. Stop before production deployment.
 Release status: V2.2.1 merged on `origin/main` (`ebeb9bc`); V2.2.2 PR #130 is in active remediation and not yet merged.
 
+- Reviewed unchanged: ARCHITECTURE.md — restoring the pedestal detail derivative `src` and CSS blend mode preserves Worker, D1, and R2 media boundaries.
+- Reviewed unchanged: README.md — pedestal blend-mode and dark-cover button border fixes do not change setup, scripts, or test commands.
+- Reviewed unchanged: DESIGN.md — pedestal uses `mix-blend-mode: darken` in light mode to hide the `#e8e3dd` box while keeping the V1.16.4 §4.4 detail derivative `src` contract, and dark-cover `+ Add event` keeps primary button colors with a crisp white border.
+- Reviewed unchanged: README.md — V2.2.3 release metadata (`6ab6fd9`) alignment does not alter setup, scripts, or test commands.
+- Reviewed unchanged: README.md — V2.2.3 release metadata (`a56332d`) alignment does not alter setup, scripts, or test commands.
+- Reviewed unchanged: README.md — printing page correction, cutout pedestal fix, multi-day team events, DoL logo, and Personalize tabs do not change installation, setup, or scripts.
+- Reviewed unchanged: ARCHITECTURE.md — additive migration `0040` with pre-0040 fallbacks, printing page correction routes, and transparent cutout serving preserve Worker, D1, and R2 boundaries.
+- Reviewed unchanged: DESIGN.md — tabbed Homespace Personalize drawer, lighter backdrop, DoL logo icon, dark cover contrast fixes, and calendar color swatches preserve institutional tokens and WCAG AA contrast.
+- Reviewed unchanged: README.md — Lighthouse CI report upload path, pinned `@unlighthouse/cli@0.20.0` invocation, and server readiness pattern do not alter setup or scripts.
+- Reviewed unchanged: QUALITY.md — Unlighthouse artifact upload is now enforced (`if-no-files-found: error`); all release gates remain required.
+- Reviewed unchanged: TECHNICAL-OVERVIEW.md — CI workflow adjustments do not change runtime stack, bindings, or architecture.
 - Reviewed unchanged: README.md — trims V2.2.2 release note bullet under 180 chars without altering setup or scripts.
 - Reviewed unchanged: README.md — V2.2.2 release metadata (`1c0c2c9`) alignment and sentence-case wording fix do not alter setup or scripts.
 - Reviewed unchanged: README.md — offline `OfflineRoute` precache, test synchronization, and release note wording update do not alter setup or scripts.

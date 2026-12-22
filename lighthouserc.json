@@ -7,7 +7,9 @@
         "http://127.0.0.1:4173/lending",
         "http://127.0.0.1:4173/print"
       ],
-      "startServerCommand": "npm run preview"
+      "startServerCommand": "npm run preview",
+      "startServerReadyPattern": "Local:",
+      "startServerReadyTimeout": 30000
     },
     "assert": {
       "assertions": {

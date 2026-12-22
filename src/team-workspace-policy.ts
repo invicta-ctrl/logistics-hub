@@ -47,13 +47,45 @@ export type TeamWorkspaceSettings = {
   visibleSections: TeamSectionId[];
 };
 
-export const TEAM_ICONS = ["🏛️", "📦", "📋", "🧭", "⚡", "🗂️", "🛠️", "📅"] as const;
+export const TEAM_EVENT_COLORS = ["maroon", "gold", "forest", "cobalt", "plum", "slate"] as const;
+export type TeamEventColor = typeof TEAM_EVENT_COLORS[number];
+
+export const TEAM_EVENT_COLOR_META: Record<TeamEventColor, { label: string; dot: string; chip: string; bar: string }> = {
+  maroon: { label: "Maroon", dot: "bg-[#7a1d24]", chip: "bg-[#7a1d24]/12 text-[#5a1419] border-[#7a1d24]/25", bar: "bg-[#7a1d24]" },
+  gold: { label: "Gold", dot: "bg-[#b45309]", chip: "bg-[#b45309]/12 text-[#92400e] border-[#b45309]/25", bar: "bg-[#b45309]" },
+  forest: { label: "Forest", dot: "bg-[#1f5c3a]", chip: "bg-[#1f5c3a]/12 text-[#164229] border-[#1f5c3a]/25", bar: "bg-[#1f5c3a]" },
+  cobalt: { label: "Cobalt", dot: "bg-[#1d4ed8]", chip: "bg-[#1d4ed8]/12 text-[#1e3a8a] border-[#1d4ed8]/25", bar: "bg-[#1d4ed8]" },
+  plum: { label: "Plum", dot: "bg-[#6d28d9]", chip: "bg-[#6d28d9]/12 text-[#4c1d95] border-[#6d28d9]/25", bar: "bg-[#6d28d9]" },
+  slate: { label: "Slate", dot: "bg-[#475569]", chip: "bg-[#475569]/12 text-[#1e293b] border-[#475569]/25", bar: "bg-[#475569]" }
+};
+
+export function parseEventTags(raw: unknown): string[] {
+  const source: string[] = Array.isArray(raw)
+    ? raw.filter((item): item is string => typeof item === "string")
+    : typeof raw === "string"
+      ? raw.split(",")
+      : [];
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const item of source) {
+    const clean = item.trim().replace(/\s+/g, " ").slice(0, 24);
+    if (!clean) continue;
+    const key = clean.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(clean);
+    if (out.length >= 6) break;
+  }
+  return out;
+}
+
+export const TEAM_ICONS = ["dol-logo", "🏛️", "📦", "📋", "🧭", "⚡", "🗂️", "🛠️", "📅"] as const;
 
 export function defaultTeamWorkspaceSettings(): TeamWorkspaceSettings {
   return {
     title: "Department of Logistics",
     tagline: "Shared tasks, calendar, and living operational notes across all DoL staff.",
-    icon: "🏛️",
+    icon: "dol-logo",
     coverStyle: "maroon",
     pinnedAnnouncement: "",
     defaultTaskView: "list",

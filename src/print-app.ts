@@ -86,6 +86,10 @@ export function printingPage(): void {
   let claimBusy = false;
   let claimError = "";
   let claimDone: { status: "CLAIMED" | "NOT_CLAIMED"; note: string | null } | null = null;
+  let receiptPagesRaw = "";
+  let receiptPagesBusy = false;
+  let receiptPagesError = "";
+  let receiptPagesMsg = "";
   function selectedFiles(): File[] {
     return selectedEntries.map((e) => e.file);
   }
@@ -229,6 +233,9 @@ export function printingPage(): void {
     claimBusy = false;
     claimError = "";
     claimDone = null;
+    receiptPagesRaw = "";
+    receiptPagesError = "";
+    receiptPagesMsg = "";
     clearDraftKey();
     idempotencyKey = newSubmissionKey();
     saveDraftKey(idempotencyKey);
@@ -409,6 +416,49 @@ export function printingPage(): void {
     render();
   }
 
+  async function handleReceiptPagesUpdate(reference: string): Promise<void> {
+    if (receiptPagesBusy || state.kind !== "sent") return;
+    const nextPages = Number(receiptPagesRaw);
+    if (!Number.isInteger(nextPages) || nextPages < 1 || nextPages > MAX_PRINT_PAGES) {
+      receiptPagesError = `Enter a whole number from 1 to ${MAX_PRINT_PAGES}.`;
+      receiptPagesMsg = "";
+      render();
+      return;
+    }
+    receiptPagesBusy = true;
+    receiptPagesError = "";
+    receiptPagesMsg = "";
+    render();
+    try {
+      const res = await fetch("/api/public/printing/pages", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Origin: window.location.origin },
+        body: JSON.stringify({ reference, idempotencyKey, pages: nextPages })
+      });
+      const payload = await res.json().catch(() => null) as { ok?: boolean; pages?: number; totalCentavos?: number; error?: string } | null;
+      if (left) return;
+      if (res.ok && payload?.ok && typeof payload.pages === "number" && state.kind === "sent") {
+        state = {
+          kind: "sent",
+          receipt: {
+            ...state.receipt,
+            pages: payload.pages,
+            totalCentavos: typeof payload.totalCentavos === "number" ? payload.totalCentavos : state.receipt.totalCentavos
+          }
+        };
+        receiptPagesRaw = String(payload.pages);
+        receiptPagesMsg = `Updated to ${payload.pages} ${payload.pages === 1 ? "page" : "pages"}.`;
+      } else {
+        receiptPagesError = payload?.error || "Could not update pages printed. Please try again.";
+      }
+    } catch {
+      if (left) return;
+      receiptPagesError = "Network error while updating pages. Check your connection and try again.";
+    }
+    receiptPagesBusy = false;
+    render();
+  }
+
   async function handleClaimSubmit(reference: string): Promise<void> {
     if (claimBusy) return;
     claimError = "";
@@ -475,6 +525,25 @@ export function printingPage(): void {
           <div class="print-summary__item"><dt>Payment</dt><dd>${r.usageType === "USC" ? "Recorded only — no payment required" : "Cash only"}</dd></div>
           <div class="print-summary__item"><dt>Attached file</dt><dd>${r.fileName}</dd></div>
         </dl>
+
+        ${!claimDone ? html`
+          <div class="print-pages-adjust" style="margin-top:1rem;padding:0.85rem;border:1px solid var(--border);border-radius:0.75rem;background:var(--surface)">
+            <p class="field__label" style="margin:0 0 0.25rem">Printed more than ${r.pages} ${r.pages === 1 ? "page" : "pages"}?</p>
+            <p class="muted" style="margin:0 0 0.65rem;font-size:0.8125rem">If you uploaded a 1-page file and printed multiple copies, correct the actual total pages below before confirming your claim.</p>
+            <div style="display:flex;flex-wrap:wrap;gap:0.5rem;align-items:center">
+              <label for="print-receipt-pages" class="visually-hidden">Correct pages printed</label>
+              <input id="print-receipt-pages" type="number" inputmode="numeric" min="1" max="${MAX_PRINT_PAGES}" step="1" value="${receiptPagesRaw || String(r.pages)}" style="width:6.5rem" />
+              <button type="button" class="button button--secondary" id="print-receipt-pages-save" data-ref="${r.reference}" ${receiptPagesBusy ? "disabled" : ""}>
+                ${receiptPagesBusy ? "Updating…" : "Update pages"}
+              </button>
+              <span class="muted" id="print-receipt-pages-preview" style="font-size:0.8125rem">
+                ${r.usageType === "USC" ? "₱0 (USC — no charge)" : `Total: ${formatPesos(calculatePrintTotal(r.category, Number(receiptPagesRaw || r.pages) || r.pages).totalCentavos)}`}
+              </span>
+            </div>
+            ${receiptPagesError ? html`<p class="print-error" style="margin:0.4rem 0 0">${receiptPagesError}</p>` : ""}
+            ${receiptPagesMsg ? html`<p style="margin:0.4rem 0 0;font-size:0.8125rem;color:var(--ok)">${receiptPagesMsg}</p>` : ""}
+          </div>
+        ` : ""}
 
         <div class="print-claim">
           ${claimDone ? html`
@@ -673,6 +742,7 @@ export function printingPage(): void {
                     <label for="print-pages">Number of pages</label>
                     <input id="print-pages" name="pages" type="number" inputmode="numeric" min="1" max="${MAX_PRINT_PAGES}" step="1" required value="${pagesRaw}" />
                     ${autoDetectedNote ? html`<p class="print-pages-hint" id="print-pages-hint">${autoDetectedNote}</p>` : ""}
+                    <p class="print-pages-hint">Total pages to print (e.g., a 1-page file printed 5 times = 5 pages).</p>
                     <p class="print-error" id="err-pages" ${problems.pages ? "" : "hidden"}>${problems.pages ?? ""}</p>
                   </div>
                   <div class="print-estimate" aria-live="polite">
@@ -744,6 +814,25 @@ export function printingPage(): void {
     `);
 
     document.querySelector<HTMLButtonElement>("#print-another")?.addEventListener("click", resetForAnother);
+    const receiptPagesInput = document.querySelector<HTMLInputElement>("#print-receipt-pages");
+    receiptPagesInput?.addEventListener("input", () => {
+      receiptPagesRaw = receiptPagesInput.value;
+      receiptPagesError = "";
+      receiptPagesMsg = "";
+      const preview = document.querySelector<HTMLElement>("#print-receipt-pages-preview");
+      if (preview && state.kind === "sent") {
+        const n = Number(receiptPagesRaw);
+        preview.textContent = state.receipt.usageType === "USC"
+          ? "₱0 (USC — no charge)"
+          : Number.isInteger(n) && n >= 1 && n <= MAX_PRINT_PAGES
+            ? `Total: ${formatPesos(calculatePrintTotal(state.receipt.category, n).totalCentavos)}`
+            : "Enter 1–500 pages";
+      }
+    });
+    document.querySelector<HTMLButtonElement>("#print-receipt-pages-save")?.addEventListener("click", (event) => {
+      const ref = (event.currentTarget as HTMLButtonElement).dataset.ref ?? "";
+      if (ref) void handleReceiptPagesUpdate(ref);
+    });
     document.querySelectorAll<HTMLButtonElement>("[data-claim-choice]").forEach((btn) => {
       btn.addEventListener("click", () => {
         const next = btn.dataset.claimChoice as "CLAIMED" | "NOT_CLAIMED";

@@ -1046,6 +1046,147 @@ function detectClaimImageSignature(bytes: Uint8Array): { mime: string; ext: stri
   return null;
 }
 
+export async function updatePrintPages(
+  db: D1Database,
+  actor: Actor,
+  jobId: string,
+  body: unknown
+): Promise<{
+  id: string;
+  reference: string;
+  pages: number;
+  totalCentavos: number;
+  paidCentavos: number;
+  balanceCentavos: number;
+  paymentStatus: PrintPaymentStatus;
+}> {
+  if (!PRINT_JOB_ID.test(jobId)) throw new InputError(404, "Printing job not found.");
+  const data = body && typeof body === "object" ? body as Record<string, unknown> : {};
+  const pages = typeof data.pages === "number" ? data.pages : Number(data.pages);
+  if (!Number.isInteger(pages) || pages < 1 || pages > MAX_PRINT_PAGES) {
+    throw new InputError(400, `Number of pages must be a whole number from 1 to ${MAX_PRINT_PAGES}.`);
+  }
+  const note = cleanText(data.note, "Reason", 300, false);
+
+  const current = await db.prepare(`SELECT j.id, j.reference, j.usage_type AS usageType, j.pages, j.rate_centavos AS rateCentavos,
+      j.total_centavos AS totalCentavos, COALESCE(SUM(p.amount_centavos), 0) AS paidCentavos
+    FROM printing_jobs j LEFT JOIN printing_payments p ON p.job_id = j.id
+    WHERE j.id = ? GROUP BY j.id`)
+    .bind(jobId)
+    .first<{
+      id: string;
+      reference: string;
+      usageType: PrintUsageType;
+      pages: number;
+      rateCentavos: number;
+      totalCentavos: number;
+      paidCentavos: number;
+    }>();
+  if (!current) throw new InputError(404, "Printing job not found.");
+
+  const nextTotal = current.usageType === "USC" ? 0 : pages * current.rateCentavos;
+  if (current.usageType !== "USC" && current.paidCentavos > nextTotal) {
+    throw new InputError(409, "Cannot reduce pages below the amount already paid. Post a financial correction first.");
+  }
+
+  const now = new Date().toISOString();
+  await db.batch([
+    db.prepare(`UPDATE printing_jobs SET pages = ?, total_centavos = ?, updated_at = ? WHERE id = ?`)
+      .bind(pages, nextTotal, now, jobId),
+    audit(db, actor.accountId, "PRINT_PAGES_CORRECTED", "PRINTING", jobId, {
+      reference: current.reference,
+      previousPages: current.pages,
+      pages,
+      previousTotalCentavos: current.totalCentavos,
+      totalCentavos: nextTotal,
+      ...(note ? { note } : {})
+    }, true),
+    db.prepare(BUMP_REVISION)
+  ]);
+
+  const balanceCentavos = current.usageType === "USC" ? 0 : Math.max(0, nextTotal - current.paidCentavos);
+  const paymentStatus: PrintPaymentStatus = current.usageType === "USC"
+    ? "UNPAID"
+    : derivePaymentStatus(nextTotal, current.paidCentavos);
+  return {
+    id: jobId,
+    reference: current.reference,
+    pages,
+    totalCentavos: nextTotal,
+    paidCentavos: current.paidCentavos,
+    balanceCentavos,
+    paymentStatus
+  };
+}
+
+export async function updatePublicPrintPages(
+  db: D1Database,
+  body: unknown
+): Promise<{ status: number; body: Record<string, unknown> }> {
+  const data = body && typeof body === "object" ? body as Record<string, unknown> : {};
+  const reference = typeof data.reference === "string" ? data.reference.trim().toUpperCase() : "";
+  const idempotencyKey = typeof data.idempotencyKey === "string" ? data.idempotencyKey.trim() : "";
+  if (!PRINT_REFERENCE_PATTERN.test(reference) || !IDEMPOTENCY_KEY.test(idempotencyKey)) {
+    throw new InputError(400, "Invalid printing reference.");
+  }
+  const pages = typeof data.pages === "number" ? data.pages : Number(data.pages);
+  if (!Number.isInteger(pages) || pages < 1 || pages > MAX_PRINT_PAGES) {
+    throw new InputError(400, `Number of pages must be a whole number from 1 to ${MAX_PRINT_PAGES}.`);
+  }
+  const note = cleanText(data.note, "Reason", 300, false);
+
+  const current = await db.prepare(`SELECT j.id, j.reference, j.usage_type AS usageType, j.pages, j.rate_centavos AS rateCentavos,
+      j.total_centavos AS totalCentavos, j.claim_status AS claimStatus, COALESCE(SUM(p.amount_centavos), 0) AS paidCentavos
+    FROM printing_jobs j LEFT JOIN printing_payments p ON p.job_id = j.id
+    WHERE j.reference = ? AND j.idempotency_key = ? GROUP BY j.id`)
+    .bind(reference, idempotencyKey)
+    .first<{
+      id: string;
+      reference: string;
+      usageType: PrintUsageType;
+      pages: number;
+      rateCentavos: number;
+      totalCentavos: number;
+      claimStatus: string | null;
+      paidCentavos: number;
+    }>();
+  if (!current) throw new InputError(404, "Printing submission not found.");
+  if (current.claimStatus) {
+    throw new InputError(409, "Pages can only be changed before the print is marked claimed or not claimed.");
+  }
+
+  const nextTotal = current.usageType === "USC" ? 0 : pages * current.rateCentavos;
+  if (current.usageType !== "USC" && current.paidCentavos > nextTotal) {
+    throw new InputError(409, "Cannot reduce pages below the amount already paid. Ask staff for help.");
+  }
+
+  const now = new Date().toISOString();
+  await db.batch([
+    db.prepare(`UPDATE printing_jobs SET pages = ?, total_centavos = ?, updated_at = ? WHERE id = ?`)
+      .bind(pages, nextTotal, now, current.id),
+    audit(db, null, "PRINT_PAGES_CORRECTED", "PRINTING", current.id, {
+      reference: current.reference,
+      previousPages: current.pages,
+      pages,
+      previousTotalCentavos: current.totalCentavos,
+      totalCentavos: nextTotal,
+      ...(note ? { note } : {})
+    }),
+    db.prepare(BUMP_REVISION)
+  ]);
+
+  return {
+    status: 200,
+    body: {
+      ok: true,
+      reference: current.reference,
+      pages,
+      totalCentavos: nextTotal,
+      paymentStatus: current.usageType === "USC" ? "UNPAID" : derivePaymentStatus(nextTotal, current.paidCentavos)
+    }
+  };
+}
+
 export async function recordPublicPrintClaim(
   db: D1Database,
   bucket: R2Bucket,

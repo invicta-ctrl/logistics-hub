@@ -35,7 +35,7 @@ import { linkedPerson, linkedPersonMeta, ownIdDetail, ownIdMedia, putOwnAvatar, 
 import { openReorder, stockOverview, updateReorder } from "./stock";
 import { heldPhoto, networkOf, readBatch, resolveReview, reviewDecisions, selfServiceCatalog, selfServiceRecords, selfServiceReview, syncEvents } from "./self-service";
 import { operationsOverview, printingJobDetail } from "./operations";
-import { listPrintPaperItems, printClaimPhoto, recordPrintCorrection, recordPrintPayment, recordPublicPrintClaim, retryPublicPrintEmail, retryStaffPrintEmail, submitPrintJob, updatePrintFulfillment } from "./printing";
+import { listPrintPaperItems, printClaimPhoto, recordPrintCorrection, recordPrintPayment, recordPublicPrintClaim, retryPublicPrintEmail, retryStaffPrintEmail, submitPrintJob, updatePrintFulfillment, updatePrintPages, updatePublicPrintPages } from "./printing";
 
 export type Env = {
   DB: D1Database;
@@ -124,7 +124,7 @@ const MAX_SYNC_BYTES = 12 * 1024 * 1024;
 /** Printing uploads cap at 10 MB for the file plus multipart framing. */
 const MAX_PRINT_BODY = 11 * 1024 * 1024;
 const PRINT_OP_DETAIL_PATH = /^\/api\/staff\/operations\/printing\/(PRN-[0-9a-f-]{36})$/;
-const PRINT_ACTION_PATH = /^\/api\/staff\/printing\/(PRN-[0-9a-f-]{36})\/(fulfillment|payments|corrections|retry-email|claim-photo)$/;
+const PRINT_ACTION_PATH = /^\/api\/staff\/printing\/(PRN-[0-9a-f-]{36})\/(fulfillment|pages|payments|corrections|retry-email|claim-photo)$/;
 const TEAM_TASK_PATH = /^\/api\/staff\/team\/tasks\/(TSK-[0-9a-f-]{36})$/;
 const TEAM_EVENT_PATH = /^\/api\/staff\/team\/events\/(EVT-[0-9a-f-]{36})$/;
 const TEAM_PAGE_PATH = /^\/api\/staff\/team\/pages\/(PAG-[0-9a-f-]{36})$/;
@@ -577,6 +577,9 @@ async function staffApi(request: Request, env: Env, url: URL, ctx?: ExecutionCon
   if (printAction?.[2] === "fulfillment" && method === "PATCH") {
     return json(await updatePrintFulfillment(env.DB, account, printAction[1]!, await body()));
   }
+  if (printAction?.[2] === "pages" && method === "PATCH") {
+    return json(await updatePrintPages(env.DB, account, printAction[1]!, await body()));
+  }
   if (printAction?.[2] === "payments" && method === "POST") {
     return json(await recordPrintPayment(env.DB, account, printAction[1]!, await body()), 201);
   }
@@ -849,6 +852,15 @@ async function route(request: Request, env: Env, url: URL, ctx?: ExecutionContex
       return json({ error: "Too many retry attempts. Please wait a few minutes." }, 429, { "retry-after": "600" });
     }
     const result = await retryPublicPrintEmail(env.DB, env.EVIDENCE, env, await request.json().catch(() => null));
+    return json(result.body, result.status);
+  }
+  if (path === "/api/public/printing/pages") {
+    if (request.method !== "POST") return json({ error: "Method not allowed." }, 405, { allow: "POST" });
+    if (!sameOrigin(request, url)) return json({ error: "Invalid request origin." }, 403);
+    if (await throttled(env.DB, clientKey(request, "print-pages"), 30, 10 * 60_000)) {
+      return json({ error: "Too many page updates from this network. Please wait a few minutes." }, 429, { "retry-after": "600" });
+    }
+    const result = await updatePublicPrintPages(env.DB, await request.json().catch(() => null));
     return json(result.body, result.status);
   }
   if (path === "/api/public/printing/claim") {

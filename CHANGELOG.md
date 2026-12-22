@@ -2,9 +2,21 @@
 
 A concise index of what changed in each product version/revision and accepted specification amendment. It complements, but does not replace, the authoritative accepted specifications, `docs/PRODUCT_VERSION_GOVERNANCE.md`, and detailed per-version release records. Entries here never independently prove a release was deployed.
 
+## V2.2.3 — Printing Page Correction, Cutout Fix, Multi-Day Events & Personalize
+
+[Release record](docs/road-to-v2/releases/v2.2.3.md) · V2.2.3 candidate (`6ab6fd9`) on `feat/v223-printing-events-cutout-personalize`.
+
+### What's new
+
+- Adds page-count correction on self-printing and staff printing sheets so one-page uploads printed multiple times update totals safely.
+- Fixes the pedestal cutout box using edge haze removal, defringing, and light-mode blend framing while keeping the detail derivative contract.
+- Adds multi-day event spans, color swatches, tags, and full event editing to the shared team calendar with safe migration fallback.
+- Sets the Department of Logistics logo as the default team workspace icon and improves dark banner text contrast.
+- Organizes Homespace Personalize into Appearance, Widgets, and Shortcuts tabs with presets and a lighter live-preview backdrop.
+
 ## V2.2.2 — React Router 8, Workspace Overhaul, 3D ID Fix & Performance
 
-[Release record](docs/road-to-v2/releases/v2.2.2.md) · V2.2.2 candidate (`1c0c2c9`) on `feat/react-router-workspace-perf`.
+[Release record](docs/road-to-v2/releases/v2.2.2.md) · V2.2.2 candidate (`1c0c2c9`) on `feat/react-router-workspace-perf` (CI: non-hidden Unlighthouse report artifact, pinned `@unlighthouse/cli@0.20.0`, Vite ready pattern).
 
 ### What's new
 

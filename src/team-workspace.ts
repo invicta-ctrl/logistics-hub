@@ -2,8 +2,11 @@ import { type Account, accessOf, hubAccess } from "./accounts";
 import { BUMP_REVISION, InputError, audit } from "./inventory";
 import {
   TEAM_COVER_STYLES,
+  TEAM_EVENT_COLORS,
   type TeamCoverStyle,
+  type TeamEventColor,
   defaultTeamWorkspaceSettings,
+  parseEventTags,
   parseTeamBlocks,
   parseTeamWorkspaceSettings
 } from "./team-workspace-policy";
@@ -109,14 +112,67 @@ function mapPageRow(row: TeamPageRow) {
 }
 
 const TEAM_WORKSPACE_MISSING_TABLE = /no such table:\s*team_workspace_(settings|pages)/i;
+const TEAM_EVENT_MISSING_COL = /no such column:\s*(e\.)?(end_date|color|tags_json)/i;
 
 function isMissingTeamTableError(error: unknown): boolean {
   const message = error instanceof Error ? error.message : String(error ?? "");
   return TEAM_WORKSPACE_MISSING_TABLE.test(message);
 }
 
+function isMissingEventColError(error: unknown): boolean {
+  const message = error instanceof Error ? error.message : String(error ?? "");
+  return TEAM_EVENT_MISSING_COL.test(message);
+}
+
+type RawEventRow = {
+  id: string;
+  title: string;
+  notes: string | null;
+  eventDate: string;
+  endDate?: string | null;
+  startTime: string | null;
+  endTime: string | null;
+  category: string;
+  color?: string | null;
+  tagsJson?: string | null;
+  ownerId: string | null;
+  ownerName: string | null;
+  createdAt: string;
+  updatedAt: string;
+};
+
+function mapEventRow(row: RawEventRow) {
+  let tags: string[] = [];
+  if (row.tagsJson) {
+    try {
+      tags = parseEventTags(JSON.parse(row.tagsJson));
+    } catch {
+      tags = [];
+    }
+  }
+  const color = row.color && (TEAM_EVENT_COLORS as readonly string[]).includes(row.color)
+    ? (row.color as TeamEventColor)
+    : null;
+  return {
+    id: row.id,
+    title: row.title,
+    notes: row.notes,
+    eventDate: row.eventDate,
+    endDate: row.endDate && ISO_DAY.test(row.endDate) ? row.endDate : null,
+    startTime: row.startTime,
+    endTime: row.endTime,
+    category: row.category,
+    color,
+    tags,
+    ownerId: row.ownerId,
+    ownerName: row.ownerName,
+    createdAt: row.createdAt,
+    updatedAt: row.updatedAt
+  };
+}
+
 export async function teamOverview(db: D1Database) {
-  const coreBatch = () => [
+  const coreBatch = (withEventCols: boolean) => [
     db.prepare(DOL_MEMBERS_SQL),
     db.prepare(`SELECT t.id, t.title, t.notes, t.status, t.priority, t.due_date AS dueDate,
         t.assignee_id AS assigneeId, a.display_name AS assigneeName, t.linked_href AS linkedHref,
@@ -129,12 +185,19 @@ export async function teamOverview(db: D1Database) {
         COALESCE(t.due_date, '9999-99-99') ASC,
         t.created_at DESC
       LIMIT 200`),
-    db.prepare(`SELECT e.id, e.title, e.notes, e.event_date AS eventDate, e.start_time AS startTime, e.end_time AS endTime,
-        e.category, e.owner_id AS ownerId, a.display_name AS ownerName, e.created_at AS createdAt, e.updated_at AS updatedAt
-      FROM team_events e
-      LEFT JOIN staff_accounts a ON a.id = e.owner_id
-      ORDER BY e.event_date ASC, COALESCE(e.start_time, '99:99') ASC
-      LIMIT 200`),
+    db.prepare(withEventCols
+      ? `SELECT e.id, e.title, e.notes, e.event_date AS eventDate, e.end_date AS endDate, e.start_time AS startTime, e.end_time AS endTime,
+          e.category, e.color, e.tags_json AS tagsJson, e.owner_id AS ownerId, a.display_name AS ownerName, e.created_at AS createdAt, e.updated_at AS updatedAt
+        FROM team_events e
+        LEFT JOIN staff_accounts a ON a.id = e.owner_id
+        ORDER BY e.event_date ASC, COALESCE(e.start_time, '99:99') ASC
+        LIMIT 200`
+      : `SELECT e.id, e.title, e.notes, e.event_date AS eventDate, e.start_time AS startTime, e.end_time AS endTime,
+          e.category, e.owner_id AS ownerId, a.display_name AS ownerName, e.created_at AS createdAt, e.updated_at AS updatedAt
+        FROM team_events e
+        LEFT JOIN staff_accounts a ON a.id = e.owner_id
+        ORDER BY e.event_date ASC, COALESCE(e.start_time, '99:99') ASC
+        LIMIT 200`),
     db.prepare(`SELECT l.id, i.name AS itemName, l.borrower_name AS borrowerName, l.return_by AS returnBy
       FROM loans l JOIN items i ON i.id = l.item_id
       WHERE l.status = 'OUT' AND l.return_by IS NOT NULL
@@ -153,20 +216,42 @@ export async function teamOverview(db: D1Database) {
   let settingsRes: D1Result<unknown> | undefined;
   let pagesRes: D1Result<unknown> | undefined;
 
+  const extraQueries = () => [
+    db.prepare("SELECT value_json AS valueJson, updated_at AS updatedAt FROM team_workspace_settings WHERE key = ?").bind(SETTINGS_KEY),
+    db.prepare(`SELECT id, parent_id AS parentId, title, icon, cover_style AS coverStyle, blocks_json AS blocksJson,
+        sort_order AS sortOrder, pinned, created_by AS createdBy, created_at AS createdAt, updated_by AS updatedBy, updated_at AS updatedAt
+      FROM team_workspace_pages
+      WHERE archived = 0
+      ORDER BY pinned DESC, sort_order ASC, created_at ASC
+      LIMIT 200`)
+  ];
+
   try {
     [membersRes, tasksRes, eventsRes, loansRes, checksRes, settingsRes, pagesRes] = await db.batch([
-      ...coreBatch(),
-      db.prepare("SELECT value_json AS valueJson, updated_at AS updatedAt FROM team_workspace_settings WHERE key = ?").bind(SETTINGS_KEY),
-      db.prepare(`SELECT id, parent_id AS parentId, title, icon, cover_style AS coverStyle, blocks_json AS blocksJson,
-          sort_order AS sortOrder, pinned, created_by AS createdBy, created_at AS createdAt, updated_by AS updatedBy, updated_at AS updatedAt
-        FROM team_workspace_pages
-        WHERE archived = 0
-        ORDER BY pinned DESC, sort_order ASC, created_at ASC
-        LIMIT 200`)
+      ...coreBatch(true),
+      ...extraQueries()
     ]);
   } catch (error) {
-    if (!isMissingTeamTableError(error)) throw error;
-    [membersRes, tasksRes, eventsRes, loansRes, checksRes] = await db.batch(coreBatch());
+    if (isMissingEventColError(error)) {
+      try {
+        [membersRes, tasksRes, eventsRes, loansRes, checksRes, settingsRes, pagesRes] = await db.batch([
+          ...coreBatch(false),
+          ...extraQueries()
+        ]);
+      } catch (innerErr) {
+        if (!isMissingTeamTableError(innerErr)) throw innerErr;
+        [membersRes, tasksRes, eventsRes, loansRes, checksRes] = await db.batch(coreBatch(false));
+      }
+    } else if (isMissingTeamTableError(error)) {
+      try {
+        [membersRes, tasksRes, eventsRes, loansRes, checksRes] = await db.batch(coreBatch(true));
+      } catch (innerErr) {
+        if (!isMissingEventColError(innerErr)) throw innerErr;
+        [membersRes, tasksRes, eventsRes, loansRes, checksRes] = await db.batch(coreBatch(false));
+      }
+    } else {
+      throw error;
+    }
   }
 
   const rawSettings = (settingsRes?.results?.[0] as { valueJson?: string } | undefined)?.valueJson;
@@ -182,7 +267,7 @@ export async function teamOverview(db: D1Database) {
   return {
     members: mapDolMembers((membersRes?.results ?? []) as MemberRow[]),
     tasks: tasksRes?.results ?? [],
-    events: eventsRes?.results ?? [],
+    events: ((eventsRes?.results ?? []) as RawEventRow[]).map(mapEventRow),
     linkedLoans: loansRes?.results ?? [],
     openChecks: checksRes?.results ?? [],
     settings,
@@ -280,71 +365,125 @@ export async function createTeamEvent(db: D1Database, actor: Account, input: unk
   if (!title || title.length > 140) throw new InputError(400, "Event title must be 1 to 140 characters.");
   const eventDate = typeof body.eventDate === "string" ? body.eventDate.trim() : "";
   if (!ISO_DAY.test(eventDate)) throw new InputError(400, "Event date must be YYYY-MM-DD.");
+  const rawEndDate = typeof body.endDate === "string" && body.endDate.trim() ? body.endDate.trim() : null;
+  if (rawEndDate && !ISO_DAY.test(rawEndDate)) throw new InputError(400, "End date must be YYYY-MM-DD.");
+  if (rawEndDate && rawEndDate < eventDate) throw new InputError(400, "End date must be on or after start date.");
+  const endDate = rawEndDate && rawEndDate > eventDate ? rawEndDate : null;
   const startTime = typeof body.startTime === "string" && body.startTime.trim() ? body.startTime.trim() : null;
   const endTime = typeof body.endTime === "string" && body.endTime.trim() ? body.endTime.trim() : null;
   if ((startTime && !HHMM.test(startTime)) || (endTime && !HHMM.test(endTime))) throw new InputError(400, "Time must be HH:MM.");
   const category = typeof body.category === "string" && (CATEGORIES as readonly string[]).includes(body.category) ? body.category : "GENERAL";
+  const color = typeof body.color === "string" && (TEAM_EVENT_COLORS as readonly string[]).includes(body.color) ? body.color : null;
+  const tags = parseEventTags(body.tags);
   const notes = typeof body.notes === "string" && body.notes.trim() ? body.notes.trim().slice(0, 1000) : null;
   const ownerId = typeof body.ownerId === "string" && body.ownerId.trim() ? body.ownerId.trim() : actor.accountId;
   await assertHubMember(db, ownerId);
 
   const id = `EVT-${crypto.randomUUID()}`;
   const now = new Date().toISOString();
-  await db.batch([
-    db.prepare(`INSERT INTO team_events(id, title, notes, event_date, start_time, end_time, category, owner_id, created_by, created_at, updated_at)
-      VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).bind(id, title, notes, eventDate, startTime, endTime, category, ownerId, actor.accountId, now, now),
-    audit(db, actor.accountId, "TEAM_EVENT_CREATED", "TEAM_EVENT", id, { title, eventDate, category }, true),
-    db.prepare(BUMP_REVISION)
-  ]);
+  try {
+    await db.batch([
+      db.prepare(`INSERT INTO team_events(id, title, notes, event_date, end_date, start_time, end_time, category, color, tags_json, owner_id, created_by, created_at, updated_at)
+        VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).bind(id, title, notes, eventDate, endDate, startTime, endTime, category, color, JSON.stringify(tags), ownerId, actor.accountId, now, now),
+      audit(db, actor.accountId, "TEAM_EVENT_CREATED", "TEAM_EVENT", id, { title, eventDate, endDate, category, color, tags }, true),
+      db.prepare(BUMP_REVISION)
+    ]);
+  } catch (error) {
+    if (!isMissingEventColError(error)) throw error;
+    await db.batch([
+      db.prepare(`INSERT INTO team_events(id, title, notes, event_date, start_time, end_time, category, owner_id, created_by, created_at, updated_at)
+        VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).bind(id, title, notes, eventDate, startTime, endTime, category, ownerId, actor.accountId, now, now),
+      audit(db, actor.accountId, "TEAM_EVENT_CREATED", "TEAM_EVENT", id, { title, eventDate, category }, true),
+      db.prepare(BUMP_REVISION)
+    ]);
+  }
   return { id };
 }
 
 export async function updateTeamEvent(db: D1Database, actor: Account, id: string, input: unknown) {
   if (!EVENT_ID.test(id)) throw new InputError(404, "Event not found.");
-  const current = await db.prepare("SELECT title FROM team_events WHERE id = ?").bind(id).first<{ title: string }>();
+  const current = await db.prepare("SELECT title, event_date AS eventDate FROM team_events WHERE id = ?").bind(id).first<{ title: string; eventDate: string }>();
   if (!current) throw new InputError(404, "Event not found.");
   const body = (input && typeof input === "object" ? input : {}) as Record<string, unknown>;
   const sets: string[] = [];
   const binds: Array<string | null> = [];
+  const fallbackSets: string[] = [];
+  const fallbackBinds: Array<string | null> = [];
   const now = new Date().toISOString();
 
+  let effectiveStart = current.eventDate;
   if ("title" in body) {
     const title = typeof body.title === "string" ? body.title.trim().replace(/\s+/g, " ") : "";
     if (!title || title.length > 140) throw new InputError(400, "Event title must be 1 to 140 characters.");
     sets.push("title = ?"); binds.push(title);
+    fallbackSets.push("title = ?"); fallbackBinds.push(title);
   }
   if ("eventDate" in body) {
     const eventDate = typeof body.eventDate === "string" ? body.eventDate.trim() : "";
     if (!ISO_DAY.test(eventDate)) throw new InputError(400, "Event date must be YYYY-MM-DD.");
+    effectiveStart = eventDate;
     sets.push("event_date = ?"); binds.push(eventDate);
+    fallbackSets.push("event_date = ?"); fallbackBinds.push(eventDate);
+  }
+  if ("endDate" in body) {
+    const rawEnd = typeof body.endDate === "string" && body.endDate.trim() ? body.endDate.trim() : null;
+    if (rawEnd && !ISO_DAY.test(rawEnd)) throw new InputError(400, "End date must be YYYY-MM-DD.");
+    if (rawEnd && rawEnd < effectiveStart) throw new InputError(400, "End date must be on or after start date.");
+    const endDate = rawEnd && rawEnd > effectiveStart ? rawEnd : null;
+    sets.push("end_date = ?"); binds.push(endDate);
   }
   if ("startTime" in body) {
     const startTime = typeof body.startTime === "string" && body.startTime.trim() ? body.startTime.trim() : null;
     if (startTime && !HHMM.test(startTime)) throw new InputError(400, "Time must be HH:MM.");
     sets.push("start_time = ?"); binds.push(startTime);
+    fallbackSets.push("start_time = ?"); fallbackBinds.push(startTime);
   }
   if ("endTime" in body) {
     const endTime = typeof body.endTime === "string" && body.endTime.trim() ? body.endTime.trim() : null;
     if (endTime && !HHMM.test(endTime)) throw new InputError(400, "Time must be HH:MM.");
     sets.push("end_time = ?"); binds.push(endTime);
+    fallbackSets.push("end_time = ?"); fallbackBinds.push(endTime);
   }
   if ("category" in body) {
     if (typeof body.category !== "string" || !(CATEGORIES as readonly string[]).includes(body.category)) throw new InputError(400, "Invalid category.");
     sets.push("category = ?"); binds.push(body.category);
+    fallbackSets.push("category = ?"); fallbackBinds.push(body.category);
+  }
+  if ("color" in body) {
+    if (body.color !== null && body.color !== "" && (typeof body.color !== "string" || !(TEAM_EVENT_COLORS as readonly string[]).includes(body.color))) {
+      throw new InputError(400, "Invalid event color.");
+    }
+    sets.push("color = ?"); binds.push(body.color ? String(body.color) : null);
+  }
+  if ("tags" in body) {
+    sets.push("tags_json = ?"); binds.push(JSON.stringify(parseEventTags(body.tags)));
   }
   if ("notes" in body) {
     const notes = typeof body.notes === "string" && body.notes.trim() ? body.notes.trim().slice(0, 1000) : null;
     sets.push("notes = ?"); binds.push(notes);
+    fallbackSets.push("notes = ?"); fallbackBinds.push(notes);
   }
   if (!sets.length) return { ok: true };
 
   sets.push("updated_at = ?");
   binds.push(now, id);
-  await db.batch([
-    db.prepare(`UPDATE team_events SET ${sets.join(", ")} WHERE id = ?`).bind(...binds),
-    audit(db, actor.accountId, "TEAM_EVENT_UPDATED", "TEAM_EVENT", id, { title: current.title }, true),
-    db.prepare(BUMP_REVISION)
-  ]);
+  try {
+    await db.batch([
+      db.prepare(`UPDATE team_events SET ${sets.join(", ")} WHERE id = ?`).bind(...binds),
+      audit(db, actor.accountId, "TEAM_EVENT_UPDATED", "TEAM_EVENT", id, { title: current.title }, true),
+      db.prepare(BUMP_REVISION)
+    ]);
+  } catch (error) {
+    if (!isMissingEventColError(error)) throw error;
+    if (!fallbackSets.length) throw new InputError(503, "Calendar color, tags, and multi-day migration is still applying. Please try again shortly.");
+    fallbackSets.push("updated_at = ?");
+    fallbackBinds.push(now, id);
+    await db.batch([
+      db.prepare(`UPDATE team_events SET ${fallbackSets.join(", ")} WHERE id = ?`).bind(...fallbackBinds),
+      audit(db, actor.accountId, "TEAM_EVENT_UPDATED", "TEAM_EVENT", id, { title: current.title }, true),
+      db.prepare(BUMP_REVISION)
+    ]);
+  }
   return { ok: true };
 }
 

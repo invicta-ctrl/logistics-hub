@@ -1,4 +1,4 @@
-import { cutoutProblem, cutoutShares, subjectCrop } from "./cutout-share";
+import { cleanCutoutRgba, cutoutProblem, cutoutShares, subjectCrop } from "./cutout-share";
 import type { PhotoCleanup, PhotoCrop } from "./catalog-draft";
 export type { PhotoCleanup } from "./catalog-draft";
 import type { VisualItem } from "./item-icons";
@@ -340,13 +340,25 @@ async function cutoutFault(id: string, pending = true, signal?: AbortSignal): Pr
       const canvas = Object.assign(document.createElement("canvas"), { width: Math.max(1, Math.round(bitmap.width * scale)), height: Math.max(1, Math.round(bitmap.height * scale)) });
       const context = canvas.getContext("2d", { willReadFrequently: true })!;
       context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-      const fault = cutoutProblem(cutoutShares(context.getImageData(0, 0, canvas.width, canvas.height).data));
+      const imageData = context.getImageData(0, 0, canvas.width, canvas.height);
+      const fault = cutoutProblem(cutoutShares(imageData.data));
       if (fault) return { fault, source };
+      cleanCutoutRgba(imageData.data, canvas.width, canvas.height);
       const crop = response.headers.get("x-photo-crop");
       const rect = crop ? JSON.parse(crop) as PhotoCrop : FULL_CROP;
       // Unknown legacy crop bounds cannot authorize a larger public derivative.
-      const subject = subjectCrop(context.getImageData(0, 0, canvas.width, canvas.height).data, canvas.width, canvas.height, rect) ?? rect;
-      return { fault: null, thumb: await thumbnailOf(bitmap, subject), ...(crop ? { detail: await thumbnailOf(bitmap, subject, EDGES.detail) } : {}), source };
+      const subject = subjectCrop(imageData.data, canvas.width, canvas.height, rect) ?? rect;
+      // Also defringe full-resolution cutout before flattening onto the stage stone for derivatives.
+      const fullCanvas = Object.assign(document.createElement("canvas"), { width: bitmap.width, height: bitmap.height });
+      const fullCtx = fullCanvas.getContext("2d", { willReadFrequently: true })!;
+      fullCtx.drawImage(bitmap, 0, 0);
+      const fullData = fullCtx.getImageData(0, 0, fullCanvas.width, fullCanvas.height);
+      cleanCutoutRgba(fullData.data, fullCanvas.width, fullCanvas.height);
+      fullCtx.putImageData(fullData, 0, 0);
+      const cleanedBitmap = await createImageBitmap(fullCanvas);
+      try {
+        return { fault: null, thumb: await thumbnailOf(cleanedBitmap, subject), ...(crop ? { detail: await thumbnailOf(cleanedBitmap, subject, EDGES.detail) } : {}), source };
+      } finally { cleanedBitmap.close(); }
     } finally { bitmap.close(); }
   } catch { return { fault: "The cleaned picture could not be checked.", source }; }
 }
@@ -535,7 +547,7 @@ export function photoPanel(host: HTMLElement, options: PhotoSubject & { id: stri
     show(options.visual && options.visual().visualType === "SYSTEM_ICON"
       ? html`<button type="button" class="photo-tile" ${opens ? menuTrigger(`Photo of ${name}: view, change, crop or remove it`) : html`data-view aria-label="View saved ${noun} of ${name}"`}>${itemVisual({ ...options.visual(), photoId: null }, options.thumbUrl, "profile-visual")}</button>`
       : photo.cutout && options.cleanup
-      // A cleaned picture stands on a pedestal (LH-IP02-S03): the transparent cut-out, cropped to the item, on a plinth (photo-frame.ts).
+      // A cleaned picture stands on a pedestal (LH-IP02-S03): the cut-out's detail derivative on a plinth, blended onto --stage (item-visual.css).
       ? html`<button type="button" class="photo-tile photo-tile--pedestal" ${opens ? menuTrigger(`Photo of ${name}, background removed: view, change, crop or restore it`) : html`data-view aria-label="View ${noun} of ${name}, background removed"`}><span class="pedestal" aria-hidden="true"><i class="pedestal__plinth"></i><span class="pedestal__item"><img src="${tileUrl(photo.id)}" alt="" data-pedestal data-fallback="${photoUrl(photo.id, "thumb")}" decoding="async" /></span></span></button>`
       // The whole photo stands in the stage, and the same picture, blurred, fills the stage around it (V1.16.7): nothing of the item is cropped.
       : html`<button type="button" class="photo-tile" ${opens ? menuTrigger(`Photo of ${name}: view, change, crop${options.cleanup ? " or remove its background" : " or remove it"}`) : html`data-view aria-label="View ${noun} of ${name}"`}><img class="photo-tile__ambient" src="${tileUrl(photo.id)}" alt="" aria-hidden="true" decoding="async" />${options.visual ? itemVisual({ ...options.visual(), photoId: photo.id }, tileUrl, "profile-visual", true) : html`<img src="${options.detailUrl ? options.detailUrl(photo.id) : tileUrl(photo.id)}" alt="" width="160" height="160" />`}</button>`,

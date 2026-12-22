@@ -11,9 +11,10 @@ type SheetProps = {
   title: string;
   children: React.ReactNode;
   className?: string;
+  backdropClassName?: string;
 };
 
-export function Sheet({ id, open, onOpenChange, onRequestClose, kicker, title, children, className }: SheetProps) {
+export function Sheet({ id, open, onOpenChange, onRequestClose, kicker, title, children, className, backdropClassName }: SheetProps) {
   const ref = React.useRef<HTMLDialogElement>(null);
 
   React.useEffect(() => {
@@ -44,7 +45,8 @@ export function Sheet({ id, open, onOpenChange, onRequestClose, kicker, title, c
         if (e.target === ref.current) requestClose();
       }}
       className={cn(
-        "sheet m-0 ml-auto h-full max-h-none w-full max-w-xl border-0 bg-surface p-0 text-ink shadow-2xl backdrop:bg-black/40",
+        "sheet m-0 ml-auto h-full max-h-none w-full max-w-xl border-0 bg-surface p-0 text-ink shadow-2xl",
+        backdropClassName ?? "backdrop:bg-black/40",
         className
       )}
     >
