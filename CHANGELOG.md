@@ -4,7 +4,7 @@ A concise index of what changed in each product version/revision and accepted sp
 
 ## V2.2.2 — React Router 8, Workspace Overhaul, 3D ID Fix & Performance
 
-[Release record](docs/road-to-v2/releases/v2.2.2.md) · V2.2.2 candidate (`07cf092`) on `feat/react-router-workspace-perf`.
+[Release record](docs/road-to-v2/releases/v2.2.2.md) · V2.2.2 candidate (`1c0c2c9`) on `feat/react-router-workspace-perf`.
 
 ### What's new
 
