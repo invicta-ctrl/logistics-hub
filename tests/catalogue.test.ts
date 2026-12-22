@@ -580,7 +580,7 @@ describe("review-only AI offers and correction evidence", () => {
     const raw = sqlite.prepare("SELECT value FROM system_settings WHERE key = 'ai_review_offer:ACC-1'").get()!.value as string;
     const privateOffer = JSON.parse(raw);
     expect(privateOffer.modelVersion).toBe("@cf/ibm-granite/granite-4.0-h-micro");
-    expect(privateOffer.knowledgeVersion).toBe(2);
+    expect(privateOffer.knowledgeVersion).toBe(3);
     sqlite.prepare("UPDATE system_settings SET value = ? WHERE key = 'ai_review_offer:ACC-1'").run(JSON.stringify({ ...privateOffer, knowledgeVersion: 1 }));
     expect(await ask(session)).toMatchObject({ proposal: null, reason: "STALE_POLICY" });
     expect(calls).toHaveLength(1);
@@ -717,7 +717,7 @@ describe("review-only AI offers and correction evidence", () => {
     // Older/unknown policy or model records cannot inflate the current-role rollup.
     const insert = sqlite.prepare("INSERT INTO audit_log(id, action, entity_type, entity_id, details_json, created_at) VALUES(?, 'AI_REVIEW_RESOLVED', 'CATALOGUE', 'legacy', ?, ?)");
     for (const patch of [{ version: "unknown-model" }, { knowledgeVersion: 1 }, { outcome: "NOT_AN_OUTCOME" }]) {
-      insert.run(crypto.randomUUID(), JSON.stringify({ role: "TEXT_NORMALIZE", version: "@cf/ibm-granite/granite-4.0-h-micro", knowledgeVersion: 2, outcome: "ANSWER", ms: 1, neurons: 999, ...patch }), new Date().toISOString());
+      insert.run(crypto.randomUUID(), JSON.stringify({ role: "TEXT_NORMALIZE", version: "@cf/ibm-granite/granite-4.0-h-micro", knowledgeVersion: 3, outcome: "ANSWER", ms: 1, neurons: 999, ...patch }), new Date().toISOString());
     }
     const { reviewProposals } = await import("../src/ai-review");
     expect((await reviewProposals(env.DB)).metrics.find((entry) => entry.role === "TEXT_NORMALIZE")).toMatchObject({ answered: 3, corrected: 3, neurons: 6 });
