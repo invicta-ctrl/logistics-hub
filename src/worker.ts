@@ -799,10 +799,10 @@ async function route(request: Request, env: Env, url: URL, ctx?: ExecutionContex
   if (path === "/api/public/catalog") {
     // It says whether Self-Service is open (V1.16.8), so an item's sheet on the Lending Hub can offer to record it there.
     // The catalog and the setting are read together, not one after the other (V1.16.9): each D1 call is a round trip.
-    return request.method === "GET" ? edgeCache(request, ctx, 15, () => revisioned(request, env.DB, async () => {
+    return request.method === "GET" ? revisionedEdgeCache(request, env.DB, ctx, 15, async () => {
       const [catalog, selfService] = await Promise.all([publicCatalog(env.DB), selfServiceState(env.DB)]);
       return { ...catalog, selfService };
-    })) : json({ error: "Method not allowed." }, 405, { allow: "GET" });
+    }, true) : json({ error: "Method not allowed." }, 405, { allow: "GET" });
   }
   const thumb = PUBLIC_THUMB_PATH.exec(path);
   if (thumb) {
@@ -828,7 +828,7 @@ async function route(request: Request, env: Env, url: URL, ctx?: ExecutionContex
   }
   if (path === "/api/public/printing/papers") {
     return request.method === "GET"
-      ? edgeCache(request, ctx, 30, async () => json({ papers: await listPrintPaperItems(env.DB) }))
+      ? revisionedEdgeCache(request, env.DB, ctx, 30, async () => ({ papers: await listPrintPaperItems(env.DB) }), false)
       : json({ error: "Method not allowed." }, 405, { allow: "GET" });
   }
   if (path === "/api/public/printing/submit") {
@@ -926,27 +926,36 @@ function assetCaching(response: Response, path: string): Response {
   return new Response(response.body, { status: response.status, headers });
 }
 
-async function edgeCache(
+async function revisionedEdgeCache(
   request: Request,
+  db: D1Database,
   ctx: ExecutionContext | undefined,
   ttlSeconds: number,
-  compute: () => Promise<Response>
+  load: () => Promise<object>,
+  includeRevision: boolean
 ): Promise<Response> {
+  const revision = await catalogRevision(db);
+  const etag = `"r${revision}"`;
+  const cacheControl = `public, max-age=0, s-maxage=${ttlSeconds}, stale-while-revalidate=${ttlSeconds * 2}`;
+  if (includeRevision && request.headers.get("If-None-Match")?.replace(/^W\//, "") === etag) {
+    return new Response(null, { status: 304, headers: { etag, "cache-control": cacheControl } });
+  }
   const storage = (globalThis as { caches?: { default?: Cache } }).caches?.default;
-  if (!storage || request.method !== "GET" || request.headers.has("If-None-Match")) return compute();
-  const hit = await storage.match(request).catch(() => undefined);
-  if (hit) return hit;
-  const response = await compute();
-  if (response.status === 200) {
-    const headers = new Headers(response.headers);
-    if (!headers.has("cache-control")) {
-      headers.set("cache-control", `public, max-age=${ttlSeconds}, stale-while-revalidate=${ttlSeconds * 2}`);
-    }
-    const cached = new Response(response.clone().body, { status: response.status, headers });
-    const put = storage.put(request, cached.clone()).catch(() => undefined);
+  const reqUrl = new URL(request.url);
+  const cacheKey = storage ? new Request(`${reqUrl.origin}${reqUrl.pathname}?__rev=${revision}`, { method: "GET" }) : null;
+  if (storage && cacheKey) {
+    const hit = await storage.match(cacheKey).catch(() => undefined);
+    if (hit) return hit;
+  }
+  const payload = includeRevision ? { revision, ...await load() } : await load();
+  const response = json(payload, 200, {
+    ...(includeRevision ? { etag } : {}),
+    "cache-control": cacheControl
+  });
+  if (storage && cacheKey && response.status === 200) {
+    const put = storage.put(cacheKey, response.clone()).catch(() => undefined);
     if (ctx) ctx.waitUntil(put);
     else await put;
-    return cached;
   }
   return response;
 }

@@ -67,6 +67,9 @@ export function defaultTeamWorkspaceSettings(): TeamWorkspaceSettings {
   };
 }
 
+const SAFE_INTERNAL_PATH = /^\/(?!\/)/;
+const SAFE_STAFF_PATH = /^\/staff(\/|$|\?)/;
+
 export function parseTeamWorkspaceSettings(raw: unknown): TeamWorkspaceSettings {
   const defaults = defaultTeamWorkspaceSettings();
   if (!raw || typeof raw !== "object") return defaults;
@@ -89,7 +92,7 @@ export function parseTeamWorkspaceSettings(raw: unknown): TeamWorkspaceSettings 
       if (!item || typeof item !== "object") continue;
       const rec = item as Record<string, unknown>;
       const label = typeof rec.label === "string" ? rec.label.trim().slice(0, 48) : "";
-      const href = typeof rec.href === "string" && rec.href.startsWith("/staff") ? rec.href.trim().slice(0, 160) : "";
+      const href = typeof rec.href === "string" && SAFE_STAFF_PATH.test(rec.href.trim()) ? rec.href.trim().slice(0, 160) : "";
       if (label && href) {
         const id = typeof rec.id === "string" && rec.id.trim() ? rec.id.trim().slice(0, 32) : `ql-${quickLinks.length + 1}`;
         quickLinks.push({ id, label, href });
@@ -132,8 +135,8 @@ export function parseTeamBlocks(raw: unknown): TeamBlock[] {
     const text = typeof rec.text === "string" ? rec.text.slice(0, 2000) : "";
     const block: TeamBlock = { id, type, text };
     if (type === "todo") block.checked = Boolean(rec.checked);
-    if (type === "link" && typeof rec.href === "string" && rec.href.startsWith("/")) {
-      block.href = rec.href.slice(0, 200);
+    if (type === "link" && typeof rec.href === "string" && SAFE_INTERNAL_PATH.test(rec.href.trim())) {
+      block.href = rec.href.trim().slice(0, 200);
     }
     blocks.push(block);
     if (blocks.length >= 200) break;

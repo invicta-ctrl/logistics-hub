@@ -44,7 +44,10 @@ export function PageTree({
 
   const pinnedPages = React.useMemo(() => pages.filter((p) => p.pinned), [pages]);
 
-  const renderNode = (page: TeamPageSummary, depth: number) => {
+  const renderNode = (page: TeamPageSummary, depth: number, visited: Set<string>): React.ReactNode => {
+    if (depth >= 12 || visited.has(page.id)) return null;
+    const nextVisited = new Set(visited);
+    nextVisited.add(page.id);
     const children = byParent.get(page.id) ?? [];
     const hasChildren = children.length > 0;
     const isExpanded = expanded[page.id] ?? true;
@@ -113,7 +116,7 @@ export function PageTree({
           </div>
         </div>
         {hasChildren && isExpanded ? (
-          <ul className="grid gap-0.5">{children.map((child) => renderNode(child, depth + 1))}</ul>
+          <ul className="grid gap-0.5">{children.map((child) => renderNode(child, depth + 1, nextVisited))}</ul>
         ) : null}
       </li>
     );
@@ -165,7 +168,7 @@ export function PageTree({
           </Button>
         </div>
         {rootPages.length ? (
-          <ul className="grid gap-0.5">{rootPages.map((p) => renderNode(p, 0))}</ul>
+          <ul className="grid gap-0.5">{rootPages.map((p) => renderNode(p, 0, new Set()))}</ul>
         ) : (
           <p className="px-2 py-2 text-xs text-muted">No shared pages yet. Create one to write notes, SOPs, or checklists.</p>
         )}

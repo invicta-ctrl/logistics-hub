@@ -1,5 +1,7 @@
 import * as React from "react";
 import {
+  ArrowDown,
+  ArrowUp,
   Check,
   Code2,
   ExternalLink,
@@ -156,13 +158,33 @@ export function BlockEditor({
                 isDrop ? "bg-brand-tint/40 ring-1 ring-brand" : "hover:bg-paper"
               }`}
             >
-              <span
-                className="mt-1.5 cursor-grab text-faint opacity-0 transition-opacity group-hover:opacity-100 active:cursor-grabbing"
-                aria-hidden="true"
-                title="Drag block"
-              >
-                <GripVertical className="h-4 w-4" />
-              </span>
+              <div className="mt-1 flex shrink-0 items-center gap-0.5">
+                <span
+                  className="cursor-grab text-faint opacity-0 transition-opacity group-hover:opacity-100 active:cursor-grabbing"
+                  aria-hidden="true"
+                  title="Drag block"
+                >
+                  <GripVertical className="h-4 w-4" />
+                </span>
+                <button
+                  type="button"
+                  disabled={idx === 0}
+                  onClick={() => moveBlock(idx, idx - 1)}
+                  aria-label="Move block up"
+                  className="grid h-5 w-5 place-items-center rounded text-faint hover:bg-surface hover:text-ink disabled:opacity-30 opacity-0 transition-opacity group-hover:opacity-100 focus:opacity-100 cursor-pointer disabled:cursor-default"
+                >
+                  <ArrowUp className="h-3 w-3" />
+                </button>
+                <button
+                  type="button"
+                  disabled={idx === blocks.length - 1}
+                  onClick={() => moveBlock(idx, idx + 1)}
+                  aria-label="Move block down"
+                  className="grid h-5 w-5 place-items-center rounded text-faint hover:bg-surface hover:text-ink disabled:opacity-30 opacity-0 transition-opacity group-hover:opacity-100 focus:opacity-100 cursor-pointer disabled:cursor-default"
+                >
+                  <ArrowDown className="h-3 w-3" />
+                </button>
+              </div>
 
               <div className="min-w-0 flex-1">
                 {block.type === "divider" ? (
@@ -235,8 +257,8 @@ export function BlockEditor({
                       placeholder="/staff/..."
                       className="h-8 w-40 font-mono text-xs"
                     />
-                    {block.href ? (
-                      <Button type="button" size="sm" variant="secondary" onClick={() => navigate(block.href!)}>
+                    {block.href && /^\/(?!\/)/.test(block.href.trim()) ? (
+                      <Button type="button" size="sm" variant="secondary" onClick={() => navigate(block.href!.trim())}>
                         Open
                       </Button>
                     ) : null}

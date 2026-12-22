@@ -1,9 +1,9 @@
 import * as React from "react";
+import { flushSync } from "react-dom";
 import { BrowserRouter, Navigate, Route, Routes, useLocation, useNavigate } from "react-router";
 import { prepareOfflineApp } from "../pwa";
 import { syncTheme } from "../theme";
-import { MARK, app, handOverQuery, html, leave, mount, newerBuild, setRouterNavigate, shown } from "../ui";
-import { setInitialPainted } from "./initialPainted";
+import { MARK, app, handOverQuery, hasQueryOwner, html, leave, mount, newerBuild, setRouterNavigate, shown } from "../ui";
 import { scheduleFocusMove } from "./useLegacyView";
 
 const LandingRoute = React.lazy(() => import("../features/routes/LandingRoute"));
@@ -88,10 +88,11 @@ class RouteErrorBoundary extends React.Component<{ children: React.ReactNode }, 
   }
 
   componentDidCatch() {
+    if (!document.querySelector("#app")) return;
     if (navigator.onLine) {
       void fetch("/", { cache: "no-store", signal: AbortSignal.timeout(5_000) })
         .then((res) => {
-          if (res.ok && !sessionStorage.getItem("reloaded-for-update")) {
+          if (res.ok && document.querySelector("#app") && !sessionStorage.getItem("reloaded-for-update")) {
             sessionStorage.setItem("reloaded-for-update", "1");
             window.location.reload();
           }
@@ -122,7 +123,19 @@ function RouterController({ onReady }: { onReady?: () => void }) {
   onReadyRef.current = onReady;
 
   React.useLayoutEffect(() => {
-    setRouterNavigate((to, options) => navigateRef.current(to, options));
+    setRouterNavigate((to, options) => {
+      const targetPath = new URL(to, window.location.origin).pathname.replace(/\/+$/, "") || "/";
+      const currentPath = window.location.pathname.replace(/\/+$/, "") || "/";
+      if (targetPath === currentPath && hasQueryOwner()) {
+        try {
+          flushSync(() => navigateRef.current(to, options));
+          return;
+        } catch {
+          // Fall back to standard navigate if invoked during an active React render/effect.
+        }
+      }
+      navigateRef.current(to, options);
+    });
     onReadyRef.current?.();
     return () => setRouterNavigate(null);
   }, []);
@@ -231,10 +244,7 @@ function RouterController({ onReady }: { onReady?: () => void }) {
   );
 }
 
-export function AppRouter({ initialPath, onReady }: { initialPath?: string; onReady?: () => void }) {
-  React.useMemo(() => {
-    setInitialPainted(initialPath);
-  }, [initialPath]);
+export function AppRouter({ onReady }: { initialPath?: string; onReady?: () => void }) {
   return (
     <BrowserRouter>
       <RouterController onReady={onReady} />

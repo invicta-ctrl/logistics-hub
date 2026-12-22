@@ -477,6 +477,20 @@ export async function updateTeamPage(db: D1Database, actor: Account, id: string,
     if ("parentId" in body) {
       const parentId = typeof body.parentId === "string" && PAGE_ID.test(body.parentId.trim()) ? body.parentId.trim() : null;
       if (parentId === id) throw new InputError(400, "A page cannot be its own parent.");
+      if (parentId) {
+        let cursor: string | null = parentId;
+        for (let hop = 0; hop < 32 && cursor; hop++) {
+          if (cursor === id) throw new InputError(400, "A page cannot be moved inside one of its own sub-pages.");
+          const row: { parentId: string | null } | null = await db.prepare("SELECT parent_id AS parentId FROM team_workspace_pages WHERE id = ? AND archived = 0")
+            .bind(cursor)
+            .first<{ parentId: string | null }>();
+          if (!row) {
+            if (hop === 0) throw new InputError(400, "Choose an existing parent page.");
+            break;
+          }
+          cursor = row.parentId;
+        }
+      }
       sets.push("parent_id = ?"); binds.push(parentId);
     }
 
@@ -503,7 +517,13 @@ export async function deleteTeamPage(db: D1Database, actor: Account, id: string)
     if (!current) throw new InputError(404, "Page not found.");
     const now = new Date().toISOString();
     await db.batch([
-      db.prepare("UPDATE team_workspace_pages SET archived = 1, updated_by = ?, updated_at = ? WHERE id = ? OR parent_id = ?").bind(actor.accountId, now, id, id),
+      db.prepare(`WITH RECURSIVE sub(id) AS (
+          SELECT id FROM team_workspace_pages WHERE id = ? AND archived = 0
+          UNION ALL
+          SELECT p.id FROM team_workspace_pages p JOIN sub ON p.parent_id = sub.id WHERE p.archived = 0
+        )
+        UPDATE team_workspace_pages SET archived = 1, updated_by = ?, updated_at = ?
+        WHERE id IN (SELECT id FROM sub)`).bind(id, actor.accountId, now),
       audit(db, actor.accountId, "TEAM_PAGE_ARCHIVED", "TEAM_PAGE", id, { title: current.title }, true),
       db.prepare(BUMP_REVISION)
     ]);

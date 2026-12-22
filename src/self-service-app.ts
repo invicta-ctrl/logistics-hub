@@ -68,6 +68,11 @@ function params(): Params {
   return { screen: screen && SCREENS.has(screen) ? screen : "home", item: query.get("item"), loan: query.get("loan"), group: isGroup(group) ? group : null };
 }
 
+const historyDepth = (): number => {
+  const state = window.history.state as { ssDepth?: number; usr?: { ssDepth?: number } } | null;
+  return state?.ssDepth ?? state?.usr?.ssDepth ?? 0;
+};
+
 /** Moves within the app; the depth in history.state lets "Done" return home without leaving the app. */
 function go(next: Partial<Params>, replace = false): void {
   const merged = { ...params(), ...next };
@@ -76,12 +81,12 @@ function go(next: Partial<Params>, replace = false): void {
   if (merged.item) query.set("item", merged.item);
   if (merged.loan) query.set("loan", merged.loan);
   if (merged.group) query.set("group", merged.group);
-  const depth = ((window.history.state as { ssDepth?: number } | null)?.ssDepth ?? 0) + (replace ? 0 : 1);
+  const depth = historyDepth() + (replace ? 0 : 1);
   navigate(`/self-service${query.size ? `?${query}` : ""}`, replace, { ssDepth: depth });
 }
 
 function goHome(): void {
-  const depth = (window.history.state as { ssDepth?: number } | null)?.ssDepth ?? 0;
+  const depth = historyDepth();
   if (depth > 0) window.history.go(-depth);
   else go({ screen: "home", item: null, loan: null, group: null }, true);
 }
@@ -1142,7 +1147,7 @@ export async function selfService(): Promise<void> {
       receiptFor = null;
       // Closing with X, Escape or the backdrop also steps the address back; a direct link has nothing behind it, so the page underneath replaces it.
       if (opensSheet(params()) && !steering) {
-        const depth = (window.history.state as { ssDepth?: number } | null)?.ssDepth ?? 0;
+        const depth = historyDepth();
         if (depth > 0) window.history.back();
         else go(FORM_SCREENS.has(params().screen) ? { screen: "item" } : { loan: null }, true);
       }

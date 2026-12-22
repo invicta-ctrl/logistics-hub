@@ -4,11 +4,11 @@ import "@fontsource/ibm-plex-sans/latin-600.css";
 import "@fontsource/newsreader/latin-400.css";
 import "@fontsource/newsreader/latin-500.css";
 import "./styles.css";
-import { landing, lending } from "./public";
 import { startPwa } from "./pwa";
 import { startTheme, syncTheme } from "./theme";
-import { navigate, toast } from "./ui";
+import { handOverQuery, navigate, shown, toast } from "./ui";
 import { holdMove } from "./unsaved";
+import { setInitialPainted } from "./app/initialPainted";
 
 const initialPath = window.location.pathname.replace(/\/+$/, "") || "/";
 let routerReady = false;
@@ -21,18 +21,26 @@ function ensureRouter(paintedInitial?: string): Promise<void> {
     import("react-dom/client"),
     import("./app/AppRouter")
   ]).then(([React, { createRoot }, { AppRouter }]) => new Promise<void>((resolve) => {
+    if (!document.querySelector("#app")) {
+      resolve();
+      return;
+    }
+    setInitialPainted(paintedInitial);
     const routerHost = document.createElement("div");
     routerHost.id = "router-host";
-    routerHost.hidden = true;
+    routerHost.setAttribute("aria-hidden", "true");
+    routerHost.style.display = "contents";
     document.body.append(routerHost);
     createRoot(routerHost).render(React.createElement(AppRouter, {
-      initialPath: paintedInitial,
       onReady: () => {
         routerReady = true;
         resolve();
       }
     }));
-  }));
+  })).catch((err) => {
+    routerPromise = null;
+    if (document.querySelector("#app")) console.error(err);
+  });
   return routerPromise;
 }
 
@@ -56,6 +64,8 @@ const warmRouter = (event: Event) => {
   }
 };
 document.addEventListener("pointerover", warmRouter, { passive: true });
+document.addEventListener("pointerdown", warmRouter, { passive: true });
+document.addEventListener("touchstart", warmRouter, { passive: true });
 document.addEventListener("focusin", warmRouter, { passive: true });
 
 // "/" jumps to the page's search field, as in most catalog and admin tools.
@@ -77,7 +87,14 @@ window.addEventListener("unhandledrejection", (event) => {
 
 window.addEventListener("popstate", (event) => {
   if (holdMove(event)) return;
-  if (!routerReady) void ensureRouter(initialPath);
+  if (!routerReady) {
+    const currentPath = window.location.pathname.replace(/\/+$/, "") || "/";
+    if (currentPath === initialPath && handOverQuery()) {
+      shown.address = window.location.pathname + window.location.search;
+      return;
+    }
+    void ensureRouter(initialPath);
+  }
 });
 
 startTheme();
@@ -85,11 +102,11 @@ startPwa();
 syncTheme(initialPath);
 
 if (initialPath === "/") {
-  landing();
-  window.setTimeout(() => void ensureRouter("/"), 3500);
+  void import("./public-landing").then(({ landing }) => landing());
 } else if (initialPath === "/lending") {
-  void lending();
-  window.setTimeout(() => void ensureRouter("/lending"), 3500);
+  void import("./public").then(({ lending }) => lending());
+} else if (initialPath === "/print") {
+  void import("./print-app").then(({ printingPage }) => printingPage());
 } else {
   void ensureRouter();
 }

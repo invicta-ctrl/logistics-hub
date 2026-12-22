@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import worker, { type Env } from "../src/worker";
 import { hashPassword } from "../src/session";
+import { parseTeamBlocks, parseTeamWorkspaceSettings } from "../src/team-workspace-policy";
 import { memoryR2, migratedD1 } from "./d1-sqlite";
 
 const origin = "https://hub.example.test";
@@ -209,5 +210,41 @@ describe("Personal Homespace & Shared DoL Team Workspace", () => {
     const defRes = await as(staffCookie, "/api/staff/home/preferences");
     const defData = await defRes.json() as { prefs: { widgets: Array<{ id: string; visible: boolean }> } };
     expect(defData.prefs.widgets.some((w) => w.id === "team_pages" && w.visible)).toBe(true);
+  });
+
+  it("rejects unsafe link URLs in Team workspace policy parsers", () => {
+    const blocks = parseTeamBlocks([
+      { id: "ok", type: "link", text: "Items", href: "/staff/items" },
+      { id: "bad-proto", type: "link", text: "Bad", href: "//evil.example/phish" },
+      { id: "bad-js", type: "link", text: "JS", href: "javascript:alert(1)" }
+    ]);
+    expect(blocks[0]?.href).toBe("/staff/items");
+    expect(blocks[1]?.href).toBeUndefined();
+    expect(blocks[2]?.href).toBeUndefined();
+
+    const settings = parseTeamWorkspaceSettings({
+      quickLinks: [
+        { id: "ok", label: "Loans", href: "/staff/loans" },
+        { id: "bad-prefix", label: "Evil", href: "/staff-evil" },
+        { id: "bad-proto", label: "Proto", href: "//evil.example" }
+      ]
+    });
+    expect(settings.quickLinks).toEqual([{ id: "ok", label: "Loans", href: "/staff/loans" }]);
+  });
+
+  it("prevents parent cycles, rejects missing parents, and archives descendants recursively", async () => {
+    const a = await (await as(staffCookie, "/api/staff/team/pages", "POST", { title: "Root A" })).json() as { id: string };
+    const b = await (await as(staffCookie, "/api/staff/team/pages", "POST", { title: "Child B", parentId: a.id })).json() as { id: string };
+    const c = await (await as(staffCookie, "/api/staff/team/pages", "POST", { title: "Grandchild C", parentId: b.id })).json() as { id: string };
+
+    // Cycle A -> B -> A must be rejected.
+    expect((await as(staffCookie, `/api/staff/team/pages/${a.id}`, "PATCH", { parentId: b.id })).status).toBe(400);
+    // Missing parent must be rejected.
+    expect((await as(staffCookie, `/api/staff/team/pages/${a.id}`, "PATCH", { parentId: "PAG-00000000-0000-4000-8000-000000000000" })).status).toBe(400);
+    // Archiving A must archive B and C recursively.
+    expect((await as(staffCookie, `/api/staff/team/pages/${a.id}`, "DELETE")).status).toBe(200);
+    const listAfter = await (await as(staffCookie, "/api/staff/team/pages")).json() as { pages: Array<{ id: string }> };
+    expect(listAfter.pages.map((p) => p.id)).toEqual([]);
+    expect(c.id).toBeTruthy();
   });
 });

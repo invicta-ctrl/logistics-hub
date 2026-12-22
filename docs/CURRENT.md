@@ -14,6 +14,11 @@ Results / evidence / unrun checks: PASS lint, typecheck, build (25 code-split Re
 Next exact action and stop condition: Finish full browser/Worker and unit reruns, release/doc checks; review the complete diff; commit and push only verified PR changes; verify hosted required checks; merge PR #130 using its exact current head SHA. Stop before production deployment.
 Release status: V2.2.1 merged on `origin/main` (`ebeb9bc`); V2.2.2 PR #130 is in active remediation and not yet merged.
 
+- Reviewed unchanged: README.md — PR #130 hardening, bundle budget script, and Lighthouse CI gates do not alter setup, scripts, or user-facing feature instructions.
+- Reviewed unchanged: ARCHITECTURE.md — revision-keyed `caches.default` public API caching, Team page cycle checks, and recursive CTE archiving preserve Worker, D1, and R2 boundaries.
+- Reviewed unchanged: DESIGN.md — keyboard block reorder buttons and interaction-deferred WebGL water preserve institutional tokens, motion rules, and WCAG AA contrast.
+- Reviewed unchanged: QUALITY.md — adds `check:perf-budget` and upgrades Lighthouse CI to 3-run strict error gates across `/`, `/lending`, and `/print`.
+- Reviewed unchanged: TECHNICAL-OVERVIEW.md — fast-paint public route splitting preserves runtime stack (React 19, React Router 8, Cloudflare Workers/D1/R2) and bindings.
 - Reviewed unchanged: README.md — navigation lifecycle and CI workflow fixes do not change installation, setup, or user-facing feature instructions.
 - Reviewed unchanged: DESIGN.md — held browser-history navigation preserves existing form, sheet, focus, and visual interaction patterns.
 - Reviewed unchanged: ARCHITECTURE.md — router history interception and route remount handling do not change Worker, D1, R2, or authorization boundaries.

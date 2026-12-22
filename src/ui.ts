@@ -250,6 +250,10 @@ export function ownQuery(handler: () => void): void {
   queryOwner = handler;
   onLeave(() => { if (queryOwner === handler) queryOwner = null; });
 }
+/** Whether the current view owns its query string via `ownQuery`. */
+export function hasQueryOwner(): boolean {
+  return queryOwner !== null;
+}
 /** The router asks this first when only the query changed; false means "render the view". */
 export function handOverQuery(): boolean {
   if (!queryOwner) return false;
@@ -702,7 +706,7 @@ export function slowNetwork(): boolean {
   return Boolean(conn?.saveData || conn?.effectiveType === "slow-2g" || conn?.effectiveType === "2g" || conn?.effectiveType === "3g");
 }
 
-const early = new Map<string, { at: number; answer: Promise<unknown> }>();
+const early = new Map<string, { at: number; path: string; answer: Promise<unknown> }>();
 const earlyLive = new Map<string, { at: number; etag: string; response: Promise<Response> }>();
 /** Starts an ETag-aware fetch early for a `live()` endpoint so route boot and data load run in parallel. */
 export function prefetchLive(url: string): void {
@@ -716,13 +720,13 @@ export function prefetch(url: string, essential = false): void {
   if (slowNetwork() && !essential) return;
   const answer = api(url);
   answer.catch(() => undefined);
-  early.set(url, { at: Date.now(), answer });
+  early.set(url, { at: Date.now(), path: window.location.pathname, answer });
 }
-/** The prefetched answer for `url`, once and only while it is fresh (ten seconds); `null` otherwise. */
+/** The prefetched answer for `url`, once and only while it is fresh (ten seconds) and matches the initiating pathname; `null` otherwise. */
 export function takePrefetched<T>(url: string): Promise<T> | null {
   const started = early.get(url);
   early.delete(url);
-  return started && Date.now() - started.at < 10_000 ? started.answer as Promise<T> : null;
+  return started && started.path === window.location.pathname && Date.now() - started.at < 10_000 ? started.answer as Promise<T> : null;
 }
 
 /** The build this page was loaded from (vite.config.ts writes it into the page); empty in development. */

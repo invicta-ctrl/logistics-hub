@@ -8,10 +8,10 @@ export default {
   },
   ci: {
     budget: {
-      performance: 85,
-      accessibility: 90,
+      performance: 90,
+      accessibility: 95,
       "best-practices": 85,
-      seo: 85
+      seo: 90
     }
   }
 };

@@ -128,7 +128,7 @@
   "public/theme-boot.js": {
     "status": "approved",
     "license": "MIT",
-    "sha256": "94db4e20228fad5472a470aad0b27157b8d07b6395710c8b6d5633e15e724c67",
+    "sha256": "2365721375eb75cb82c73dae2f1bf1dca95d92e86e5b828e69bb6d370f54dd4a",
     "evidence": "Repository-authored application configuration/code; root LICENSE (MIT); inspected exact current file.",
     "reason": "First-party application software."
   },

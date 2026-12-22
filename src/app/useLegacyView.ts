@@ -1,5 +1,6 @@
 import * as React from "react";
 import { leave } from "../ui";
+import { consumeInitialPainted } from "./initialPainted";
 
 let pendingFocus: { before: Element | null } | null = null;
 
@@ -24,13 +25,15 @@ function flushFocusMove(): void {
  * Runs a page view initializer inside a React Router route component and
  * cleans up registered `onLeave` listeners when React Router unmounts the route.
  */
-export function useLegacyView(run: () => void | Promise<void>, skipInitial = false): void {
+export function useLegacyView(run: () => void | Promise<void>, initialPaintedPath?: string): void {
   const runRef = React.useRef(run);
   runRef.current = run;
-  const skipRef = React.useRef(skipInitial);
+  const paintedRef = React.useRef(initialPaintedPath);
   React.useEffect(() => {
     let active = true;
-    if (!skipRef.current) {
+    const alreadyPainted = paintedRef.current ? consumeInitialPainted(paintedRef.current) : false;
+    paintedRef.current = undefined;
+    if (!alreadyPainted) {
       leave();
       Promise.resolve(runRef.current())
         .then(() => {
@@ -41,7 +44,6 @@ export function useLegacyView(run: () => void | Promise<void>, skipInitial = fal
           console.error(err);
         });
     }
-    skipRef.current = false;
     return () => {
       active = false;
       leave();
