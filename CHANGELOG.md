@@ -2,6 +2,17 @@
 
 A concise index of what changed in each product version/revision and accepted specification amendment. It complements, but does not replace, the authoritative accepted specifications, `docs/PRODUCT_VERSION_GOVERNANCE.md`, and detailed per-version release records. Entries here never independently prove a release was deployed.
 
+## V2.2.5 — Smart Assist Classification, Cleanup, Indexing, Caching & Docs
+
+[Release record](docs/road-to-v2/releases/v2.2.5.md) · V2.2.5 candidate on `feat/v225-smart-assist-cleanup-cache-docs`.
+
+### What's new
+
+- Upgrades Smart Assist to classify items fully, detect gradual use versus whole-unit use, and let staff edit and apply overrides with audit logging.
+- Adds seventeen additive database composite indexes and expands safe edge and static asset caching without caching private data.
+- Removes six verified unused exports across core source modules while preserving all active routes, scripts, and governance contracts.
+- Updates core technical guides and documentation maps to match the current architecture, testing gates, and caching boundaries.
+
 ## V2.2.4 — Homespace Live Styling, 3D Card Speed & Parallel Diagnostics
 
 [Release record](docs/road-to-v2/releases/v2.2.4.md) · V2.2.4 candidate (`ea3ee51`) on `feat/v224-personalize-live-styles-3did-speed`.

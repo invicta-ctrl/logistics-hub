@@ -24,7 +24,7 @@ import { words } from "./duplicates";
  * derives from the other; the shared words are the catalog's own vocabulary.
  */
 
-export const KNOWLEDGE_VERSION = 2;
+export const KNOWLEDGE_VERSION = 3;
 
 export type KnowledgeEntry = {
   key: string;
@@ -64,10 +64,13 @@ export const KNOWLEDGE: readonly KnowledgeEntry[] = [
   { key: "tissue", kind: "product", keywords: ["tissue", "paper towel"], unit: "roll", note: "Usually counted by the roll", label: "Tissue and paper towels" },
   { key: "sheet", kind: "packaging", keywords: ["sheet", "sticker"], unit: "sheet", note: "Counted by the sheet" },
   { key: "pack", kind: "packaging", keywords: ["pack", "sequin", "assorted"], unit: "pack", note: "Usually bought and counted in packs" },
-  { key: "gallon", kind: "packaging", keywords: ["gallon"], unit: "gallon", note: "Counted by the gallon" },
-  { key: "jar", kind: "packaging", keywords: ["jar"], unit: "jar", note: "Counted by the jar" },
-  { key: "tube", kind: "packaging", keywords: ["tube"], unit: "tube", note: "Counted by the tube" },
+  { key: "gallon", kind: "packaging", keywords: ["gallon"], behaviour: "GRADUAL", unit: "gallon", note: "Gallons are opened and used gradually" },
+  { key: "jar", kind: "packaging", keywords: ["jar"], behaviour: "GRADUAL", unit: "jar", note: "Jars are opened and used gradually" },
+  { key: "tube", kind: "packaging", keywords: ["tube"], behaviour: "GRADUAL", unit: "tube", note: "Tubes are opened and used gradually" },
+  { key: "bottle", kind: "packaging", keywords: ["bottle"], behaviour: "GRADUAL", unit: "bottle", note: "Bottles are usually opened and used gradually" },
+  { key: "container", kind: "packaging", keywords: ["tub", "pouch", "container"], behaviour: "GRADUAL", note: "Containers and tubs are usually opened and used gradually" },
   { key: "pair", kind: "packaging", keywords: ["pair"], unit: "pair", note: "Counted by the pair" },
+  { key: "unit-whole", kind: "packaging", keywords: ["set"], unit: "set", note: "Counted by the set" },
   // Product words: category (and a unit where the catalog's own items agree).
   { key: "ribbon", kind: "product", keywords: ["ribbon", "yarn", "twine", "rope"], unit: "roll", category: CRAFT, note: "Ribbon and yarn are counted by the roll", label: "Ribbon and yarn" },
   { key: "tape", kind: "product", keywords: ["tape"], unit: "roll", note: "Tape is counted by the roll", label: "Tape" },

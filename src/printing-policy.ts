@@ -30,12 +30,6 @@ export const PRINT_FULFILLMENT_LABELS: Record<PrintFulfillmentStatus, string> = 
 export const PRINT_EMAIL_STATUSES = ["PENDING", "SENT", "FAILED"] as const;
 export type PrintEmailStatus = (typeof PRINT_EMAIL_STATUSES)[number];
 
-export const PRINT_EMAIL_LABELS: Record<PrintEmailStatus, string> = {
-  PENDING: "Sending email",
-  SENT: "Email sent",
-  FAILED: "Delivery failed"
-};
-
 export const PRINT_USAGE_TYPES = ["PERSONAL", "USC"] as const;
 export type PrintUsageType = (typeof PRINT_USAGE_TYPES)[number];
 

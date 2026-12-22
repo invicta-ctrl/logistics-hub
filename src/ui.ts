@@ -106,9 +106,6 @@ const thumbnailVersions = new Map<string, number>();
 export const itemThumbnailUrl = (id: string, scope: "staff" | "public" = "public", size: "thumb" | "detail" = "thumb", version: string | null = null) =>
   `/api/${scope}/media/${id}/${size}?v=2${thumbnailVersions.has(id) ? `&r=${thumbnailVersions.get(id)}` : ""}${version && scope === "staff" ? `&p=${encodeURIComponent(version)}` : ""}`;
 
-/** How many times a photo's cleaned picture changed under the same id, so a picture drawn from it again is fetched fresh. */
-export const thumbnailVersion = (id: string): number => thumbnailVersions.get(id) ?? 0;
-
 /** Refresh already-visible photos after changing a cutout without replacing its media id. */
 export function refreshItemThumbnail(id: string): void {
   thumbnailVersions.set(id, (thumbnailVersions.get(id) ?? 0) + 1);

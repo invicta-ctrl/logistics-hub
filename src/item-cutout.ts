@@ -291,12 +291,6 @@ export async function removeCutout(db: D1Database, bucket: R2Bucket, actor: Acto
   }
 }
 
-/** A derivative is selected only while it belongs to the live accepted full cutout. */
-export async function hasCutoutThumb(bucket: R2Bucket, mediaId: string): Promise<boolean> {
-  const [source, thumb] = await Promise.all([bucket.head(cutoutKey(mediaId)), bucket.head(cutoutThumbKey(mediaId))]);
-  return Boolean(source && thumb && (!source.httpEtag || thumb.customMetadata?.source === source.httpEtag));
-}
-
 /** Whether a photo has a cleaned picture, for the item's detail. */
 export async function hasCutout(bucket: R2Bucket, mediaId: string): Promise<boolean> {
   return MEDIA_ID.test(mediaId) && Boolean(await bucket.head(cutoutKey(mediaId)).catch(() => null));

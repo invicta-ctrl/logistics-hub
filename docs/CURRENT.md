@@ -2,9 +2,9 @@
 Status: active
 
 Accepted specification: docs/specs/LH-V22-WORKSPACE-OVERHAUL.md
-Idle reason: V2.2.4 candidate on `feat/v224-personalize-live-styles-3did-speed` ready for PR checks and fast-forward merge to `main`.
-Target root/repo, branch and baseline SHA: invicta-ctrl/logistics-hub; branch `feat/v224-personalize-live-styles-3did-speed`; baseline `07e3e72` (`main`).
-Working tree / active writers / owned paths: Single writer (`invicta-ctrl/logistics-hub` workspace); owns `src/home.css`, `src/features/home/HomespaceModular.tsx`, `src/card-motion.ts`, `src/staff-ids.ts`, and `src/system-status.ts`.
+Idle reason: V2.2.5 candidate (swarm batch: Smart Assist full classification/gradual-use/overrides, dead-export cleanup, D1 `0041` indexes + edge/HTTP caching, and docs sync) ready for PR checks and fast-forward merge to `main`.
+Target root/repo, branch and baseline SHA: invicta-ctrl/logistics-hub; branch `feat/v225-smart-assist-cleanup-cache-docs`; baseline `f116558` (`main`).
+Working tree / active writers / owned paths: Swarm integrated by coordinator; includes `src/assist-consolidate.ts`, `src/item-knowledge.ts`, `src/features/assist/AssistPage.tsx`, `tests/assist-consolidate.test.ts`, `migrations/0041_performance_indexes.sql`, `src/worker.ts`, `src/http.ts`, `public/_headers`, `licenses/assets.json`, `tests/migration-sql.test.ts`, dead-export removals (`src/item-cutout.ts`, `src/offline-sync.ts`, `src/printing-policy.ts`, `src/staff-shell.ts`, `src/ui.ts`), and synced docs (`README.md`, `ARCHITECTURE.md`, `DESIGN.md`, `TECHNICAL-OVERVIEW.md`, `docs/DOCUMENTATION_STATUS.md`, `docs/DATA_ARCHITECTURE.md`, `docs/PERFORMANCE_RELIABILITY_DOCTRINE.md`).
 PLAN.md / accepted scope and grilling evidence: Owner request (2026-12-18): fix nested card buttons, overhaul Homespace Personalize (live preview, auto-save on, "Save your work?" exit guard, Layout/Density/Theme visual selectors, drag-and-drop widgets, copy fixes), add Notion/AFFiNE Team workspace customization + nested pages/block editor, fix 3D USC ID viewer bug, optimize Worker/Edge caching + add Lighthouse CI, and refactor all 25 routes to React Router 8.
 Local preview command, URL, owned process and verified state (or reason unavailable/inapplicable): `npx wrangler dev --local --port 8791` at `http://127.0.0.1:8791` (isolated local D1/R2).
 Current objective and exclusions: Complete PR #130 on `feat/react-router-workspace-perf`: repair all remaining CI failures, verify the complete candidate, push the fixes, and merge to `main` under the owner's explicit 2026-12-18 authorization. Production Cloudflare D1/R2 writes and deployment remain excluded.
@@ -20,6 +20,7 @@ Release status: V2.2.1 merged on `origin/main` (`ebeb9bc`); V2.2.2 PR #130 is in
 - Reviewed unchanged: ARCHITECTURE.md — removing the premature mount `onPrefsAppliedRef` call in `HomespaceModular.tsx` preserves Worker, D1, and R2 boundaries.
 - Reviewed unchanged: DESIGN.md — keeps `Insights` visible until server preferences arrive while preserving live Personalize preview styles.
 - Reviewed unchanged: README.md — removing premature mount `onPrefsAppliedRef` call does not alter setup, scripts, or test commands.
+- Reviewed unchanged: QUALITY.md — V2.2.5 keeps all release gates, license checks (with updated `public/_headers` sha256), privacy scans, and security boundaries intact.
 - Reviewed unchanged: README.md — V2.2.4 release metadata (`ea3ee51`) alignment does not alter setup, scripts, or test commands.
 - Reviewed unchanged: README.md — V2.2.4 release metadata (`c98ed70`) alignment does not alter setup, scripts, or test commands.
 - Reviewed unchanged: README.md — V2.2.4 Homespace live styling, 3D card spring speed/preload, and parallel build probe do not alter setup, scripts, or test commands.

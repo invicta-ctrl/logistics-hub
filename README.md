@@ -2,9 +2,9 @@
 
 Operations system for the HAU-USC Department of Logistics.
 
-- **Public:** a landing page, a live **Lending Hub** that lists only staff-reviewed Loanable items with current availability, and Staff login. Logistics Request is shown as not yet available.
+- **Public:** a landing page, a live **Lending Hub** that lists only staff-reviewed Loanable items with current availability, **Office Printing** (`/print`) for self-service print requests with multi-file uploads, page-count correction, and post-submit claim photos, and Staff login. Logistics Request is shown as not yet available.
 - **Self-Service (`/self-service`):** one permanent QR code opens an installable app on people's own phones to Take, Borrow and Return self-service items and see My activity, and it keeps working offline (records sync later and reconcile across phones). Engineering: `docs/OFFLINE_SELF_SERVICE.md`; install guide for students and staff: `docs/PWA_INSTALL_GUIDE.md`.
-- **Staff:** an Inventory + Catalog workspace with a live table, views (Needs review, Ready to list, Low stock, Inactive…), search across names, other names, IDs, categories and locations, and an item sheet for stock movements, catalog and lending settings, migrated-record review, and a readable change history.
+- **Staff:** a modular React workspace with **Homespace** (`/staff/home`, Personalize tabs with live Layout/Density/Theme styling), **Team Workspace** (`/staff/team`, nested wiki pages, tasks, and multi-day/colored/tagged calendar events with the DoL logo), **Inventory + Catalog** (live table, views, search, item sheet, Batch Edit Dock, and 3D USC ID self-access with restored flip springs and hover/focus preload), **Smart Assist** (`/staff/assist`, full classification, gradual-use `OPEN_UNIT`/`WHOLE_UNIT` detection, and editable staff override confirmation in `V2.2.5`), **Operations** (`/staff/operations`, printing queue and cash-only payment tracking), and **Administration**.
 - **Stack:** TypeScript, React 19, React Router 8, Tailwind CSS v4, shadcn/ui, Lucide React, Vite, one Cloudflare Worker, D1 and R2.
 
 Read `AGENTS.md`, `governance.json`, `docs/CURRENT.md`, and `SKILLS.md` before changing anything. See TECHNICAL-OVERVIEW.md, DESIGN.md, ARCHITECTURE.md and QUALITY.md. The [documentation authority map](docs/DOCUMENTATION_STATUS.md) distinguishes current instructions from historical evidence. `docs/PRODUCT_REFERENCE.md` describes the product.
@@ -19,7 +19,7 @@ Read `AGENTS.md`, `governance.json`, `docs/CURRENT.md`, and `SKILLS.md` before c
 - Opening Self-Service or the staff Catalog prepares its offline shell. A fresh visit to the homepage or Lending Hub skips this background download.
 - Phones never write quantities: each self-service action is an immutable event with its own id, applied once through the same ledger and lending statements staff use. The service worker precaches each build's app shell and never caches `/api/*`.
 
-Source: `src/worker.ts` (routing and auth), `src/inventory.ts` (data), `src/catalog-policy.ts` (listing and self-service rules), `src/self-service.ts` (self-service sync), `src/public.ts`, `src/staff-shell.ts` (staff sign-in and shell), `src/staff.ts` (Items), `src/app/react-staff.tsx`, `src/components/ui/*`, `src/features/*` (Homespace, Team, Assist, Batch Dock, Directory Sync), `src/self-service-app.ts`, `src/offline-*.ts`, `src/sw.ts` and `src/ui.ts` (browser).
+Source: `src/worker.ts` (routing and auth), `src/routes/admin.ts` (admin API handlers), `src/inventory.ts` (data), `src/catalog-policy.ts` (listing and self-service rules), `src/self-service.ts` (self-service sync), `src/printing.ts` and `src/print-app.ts` (printing and page-count correction), `src/assist-consolidate.ts` and `src/item-knowledge.ts` (Smart Assist classification and overrides), `src/team-workspace.ts` (shared pages, tasks, and events), `src/public.ts`, `src/staff-shell.ts` (staff sign-in and shell), `src/staff.ts` (Items), `src/app/AppRouter.tsx` (lazy React Router 8 routes), `src/app/react-staff.tsx`, `src/components/ui/*`, `src/features/*` (`home`, `team`, `assist`, `directory`, `items`, `routes`), `src/self-service-app.ts`, `src/offline-*.ts`, `src/sw.ts` and `src/ui.ts` (browser).
 
 ## Local development
 
@@ -38,8 +38,11 @@ npm test                     # Worker + SQL tests against every real migration
 npm run test:browser         # UI tests, 320–1440 px
 npm run test:browser:worker  # real Worker + D1 end-to-end in throwaway state
 npm run verify:migration && npm run verify:catalog && npm run verify:privacy
+npm run check:perf-budget     # bundle and asset budgets
 npm run build
 ```
+
+CI also runs Lighthouse CI and Unlighthouse CI (`.github/workflows/lighthouse.yml`, `lighthouserc.json`, `unlighthouse.config.mjs`) against `/`, `/lending`, and `/print`.
 
 If Playwright's bundled browser is missing, set `PLAYWRIGHT_CHROMIUM_PATH` to a local Chromium.
 

@@ -822,7 +822,11 @@ async function route(request: Request, env: Env, url: URL, ctx?: ExecutionContex
   if (path === "/api/recovery/owner") return recovery(request, env, url);
   if (path === "/api/self-service/catalog") {
     if (request.method !== "GET") return json({ error: "Method not allowed." }, 405, { allow: "GET" });
-    return await selfServiceClosed(request, env) ? selfServicePaused() : revisioned(request, env.DB, () => selfServiceCatalog(env.DB));
+    if (await selfServiceClosed(request, env)) return selfServicePaused();
+    if (request.headers.get("x-self-service-test") === "1") {
+      return revisioned(request, env.DB, () => selfServiceCatalog(env.DB), "", "private, no-store");
+    }
+    return revisionedEdgeCache(request, env.DB, ctx, 15, () => selfServiceCatalog(env.DB), true);
   }
   if (path === "/api/self-service/sync") return selfServiceSync(request, env, url);
   if (path === "/api/self-service/location-report") return selfServiceLocationReport(request, env, url);
@@ -929,7 +933,17 @@ async function measuredStaffApi(request: Request, env: Env, url: URL, ctx?: Exec
  * The service worker script must always be revalidated, or installed phones would miss updates.
  */
 function assetCaching(response: Response, path: string): Response {
-  const cacheControl = path.startsWith("/assets/") ? "public, max-age=31536000, immutable" : path === "/sw.js" ? "no-cache" : null;
+  const cacheControl = path.startsWith("/assets/")
+    ? "public, max-age=31536000, immutable"
+    : path === "/sw.js"
+      ? "no-cache"
+      : path.startsWith("/brand/") || path.startsWith("/icons/") || path === "/touch-icon.png"
+        ? "public, max-age=604800, stale-while-revalidate=86400"
+        : path.startsWith("/qr/") || path.endsWith(".webmanifest")
+          ? "public, max-age=86400, stale-while-revalidate=86400"
+          : path === "/theme-boot.js"
+            ? "public, max-age=3600, stale-while-revalidate=86400"
+            : null;
   const manifest = path.endsWith(".webmanifest");
   if (!response.ok || (!cacheControl && !manifest)) return response;
   const headers = new Headers(response.headers);
@@ -949,7 +963,7 @@ async function revisionedEdgeCache(
   const revision = await catalogRevision(db);
   const etag = `"r${revision}"`;
   const cacheControl = `public, max-age=0, s-maxage=${ttlSeconds}, stale-while-revalidate=${ttlSeconds * 2}`;
-  if (includeRevision && request.headers.get("If-None-Match")?.replace(/^W\//, "") === etag) {
+  if (request.headers.get("If-None-Match")?.replace(/^W\//, "") === etag) {
     return new Response(null, { status: 304, headers: { etag, "cache-control": cacheControl } });
   }
   const storage = (globalThis as { caches?: { default?: Cache } }).caches?.default;
@@ -961,7 +975,7 @@ async function revisionedEdgeCache(
   }
   const payload = includeRevision ? { revision, ...await load() } : await load();
   const response = json(payload, 200, {
-    ...(includeRevision ? { etag } : {}),
+    etag,
     "cache-control": cacheControl
   });
   if (storage && cacheKey && response.status === 200) {

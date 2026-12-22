@@ -1,5 +1,5 @@
 import * as React from "react";
-import { Camera, Check, Sparkles, ArrowRight } from "lucide-react";
+import { Camera, Check, Pencil, Sparkles, ArrowRight } from "lucide-react";
 import { Badge } from "../../components/ui/badge";
 import { Button } from "../../components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "../../components/ui/card";
@@ -16,6 +16,7 @@ type ConsolidationCard = {
   kind: string;
   title: string;
   summary: string;
+  reason?: string;
   observed: string;
   suggested: string;
   confidence: "HIGH" | "MEDIUM";
@@ -25,8 +26,23 @@ type ConsolidationCard = {
 
 type ConsolidationAnswer = {
   counts: { total: number; catalog: number; selfService: number; loans: number; printing: number };
+  categories?: string[];
   cards: ConsolidationCard[];
 };
+
+type EditDraft = {
+  category?: string;
+  itemType?: "Consumable" | "Loanable";
+  consumptionMode?: "WHOLE_UNIT" | "OPEN_UNIT";
+  unit?: string;
+  to?: string;
+  resolvedName?: string;
+};
+
+const EDITABLE_ACTIONS = new Set(["APPLY_ITEM_DEFAULTS", "NORMALIZE_CATEGORY", "CONFIRM_SS_IDENTITY"]);
+
+const SELECT_CLASS =
+  "flex h-9 w-full rounded-lg border border-border-strong bg-surface px-2.5 text-sm text-ink shadow-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/30 disabled:cursor-not-allowed disabled:opacity-50";
 
 type RecognizeAnswer = {
   query: string;
@@ -47,6 +63,9 @@ export function AssistPage() {
   const [data, setData] = React.useState<ConsolidationAnswer | null>(null);
   const statusRef = React.useRef<HTMLParagraphElement | null>(null);
   const [busyId, setBusyId] = React.useState<string | null>(null);
+  const [editingId, setEditingId] = React.useState<string | null>(null);
+  const [draft, setDraft] = React.useState<EditDraft>({});
+  const [editError, setEditError] = React.useState<string | null>(null);
   const [query, setQuery] = React.useState("");
   const [recognizing, setRecognizing] = React.useState(false);
   const [recResult, setRecResult] = React.useState<RecognizeAnswer | null>(null);
@@ -89,23 +108,58 @@ export function AssistPage() {
     }
   }
 
-  async function handleCard(card: ConsolidationCard, dismiss: boolean) {
+  function startEdit(card: ConsolidationCard) {
+    if (editingId === card.id) {
+      setEditingId(null);
+      setDraft({});
+      setEditError(null);
+      return;
+    }
+    const p = card.action.payload;
+    if (card.action.type === "APPLY_ITEM_DEFAULTS") {
+      setDraft({
+        category: typeof p.category === "string" ? p.category : "",
+        itemType: p.itemType === "Loanable" ? "Loanable" : "Consumable",
+        consumptionMode: p.itemType === "Loanable" ? "WHOLE_UNIT" : p.consumptionMode === "OPEN_UNIT" ? "OPEN_UNIT" : "WHOLE_UNIT",
+        unit: typeof p.unit === "string" ? p.unit : "piece"
+      });
+    } else if (card.action.type === "NORMALIZE_CATEGORY") {
+      setDraft({ to: typeof p.to === "string" ? p.to : "" });
+    } else if (card.action.type === "CONFIRM_SS_IDENTITY") {
+      setDraft({ resolvedName: typeof p.resolvedName === "string" ? p.resolvedName : "" });
+    }
+    setEditError(null);
+    setEditingId(card.id);
+  }
+
+  async function handleCard(card: ConsolidationCard, dismiss: boolean, overrides?: EditDraft) {
     setBusyId(card.id);
+    setEditError(null);
     try {
       if (dismiss) {
         await api("/api/staff/assist/consolidation/apply", { method: "POST", body: JSON.stringify({ type: "DISMISS", id: card.id }) });
         toast("Suggestion dismissed.");
       } else {
-        await api("/api/staff/assist/consolidation/apply", { method: "POST", body: JSON.stringify({ type: card.action.type, id: card.id, payload: card.action.payload }) });
-        toast("Consolidated.");
+        const body: Record<string, unknown> = { type: card.action.type, id: card.id, payload: card.action.payload };
+        if (overrides) body.overrides = overrides;
+        await api("/api/staff/assist/consolidation/apply", { method: "POST", body: JSON.stringify(body) });
+        toast(overrides ? "Updated and applied." : "Consolidated.");
+      }
+      if (editingId === card.id) {
+        setEditingId(null);
+        setDraft({});
       }
       await pollRef.current?.refresh();
     } catch (err) {
-      toast(failure(err), "error");
+      const msg = failure(err);
+      if (overrides) setEditError(msg);
+      toast(msg, "error");
     } finally {
       setBusyId(null);
     }
   }
+
+  const categories = data?.categories ?? [];
 
   const counts = data?.counts ?? { total: 0, catalog: 0, selfService: 0, loans: 0, printing: 0 };
   const countMap: Record<Domain, number> = {
@@ -242,53 +296,241 @@ export function AssistPage() {
           </Card>
         ) : (
           <div className="grid gap-2.5">
-            {visible.map((card) => (
-              <Card key={card.id} className="flex flex-col justify-between gap-3 p-4 sm:flex-row sm:items-center">
-                <div className="min-w-0 space-y-1.5">
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    <Badge>{DOMAIN_LABELS[card.domain]}</Badge>
-                    <Badge variant={card.confidence === "HIGH" ? "ok" : "brand"}>
-                      {card.confidence === "HIGH" ? "High match" : "Suggested"}
-                    </Badge>
+            {categories.length > 0 ? (
+              <datalist id="assist-category-options">
+                {categories.map((cat) => (
+                  <option key={cat} value={cat} />
+                ))}
+              </datalist>
+            ) : null}
+            {visible.map((card) => {
+              const isEditing = editingId === card.id;
+              const canEdit = EDITABLE_ACTIONS.has(card.action.type);
+              const isBusy = busyId === card.id;
+              return (
+                <Card key={card.id} className="flex flex-col gap-3 p-4">
+                  <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+                    <div className="min-w-0 space-y-1.5">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <Badge>{DOMAIN_LABELS[card.domain]}</Badge>
+                        <Badge variant={card.confidence === "HIGH" ? "ok" : "brand"}>
+                          {card.confidence === "HIGH" ? "High match" : "Suggested"}
+                        </Badge>
+                      </div>
+                      <h3 className="text-sm font-semibold text-ink">{card.title}</h3>
+                      <p className="text-xs text-muted">{card.summary}</p>
+                      <div className="flex flex-wrap items-center gap-2 text-xs">
+                        <span className="rounded-md bg-subtle px-2 py-0.5 text-muted">{card.observed}</span>
+                        <ArrowRight className="h-3.5 w-3.5 text-faint" />
+                        <span className="rounded-md bg-ok-tint px-2 py-0.5 font-medium text-ok">{card.suggested}</span>
+                      </div>
+                    </div>
+                    <div className="flex shrink-0 flex-wrap items-center gap-2">
+                      {card.action.type === "REVIEW_ITEM" ? (
+                        <Button
+                          size="sm"
+                          onClick={() => navigate(card.href)}
+                        >
+                          Open
+                        </Button>
+                      ) : (
+                        <>
+                          {!isEditing ? (
+                            <Button
+                              variant="primary"
+                              size="sm"
+                              disabled={isBusy}
+                              onClick={() => void handleCard(card, false)}
+                            >
+                              <Check className="h-3.5 w-3.5" />
+                              Apply
+                            </Button>
+                          ) : null}
+                          {canEdit ? (
+                            <Button
+                              variant="secondary"
+                              size="sm"
+                              disabled={isBusy}
+                              aria-expanded={isEditing}
+                              onClick={() => startEdit(card)}
+                            >
+                              <Pencil className="h-3.5 w-3.5" />
+                              {isEditing ? "Close" : "Edit"}
+                            </Button>
+                          ) : null}
+                        </>
+                      )}
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        disabled={isBusy}
+                        onClick={() => void handleCard(card, true)}
+                      >
+                        Dismiss
+                      </Button>
+                    </div>
                   </div>
-                  <h3 className="text-sm font-semibold text-ink">{card.title}</h3>
-                  <p className="text-xs text-muted">{card.summary}</p>
-                  <div className="flex flex-wrap items-center gap-2 text-xs">
-                    <span className="rounded-md bg-subtle px-2 py-0.5 text-muted">{card.observed}</span>
-                    <ArrowRight className="h-3.5 w-3.5 text-faint" />
-                    <span className="rounded-md bg-ok-tint px-2 py-0.5 font-medium text-ok">{card.suggested}</span>
-                  </div>
-                </div>
-                <div className="flex shrink-0 items-center gap-2">
-                  {card.action.type === "REVIEW_ITEM" ? (
-                    <Button
-                      size="sm"
-                      onClick={() => navigate(card.href)}
+
+                  {isEditing ? (
+                    <form
+                      className="space-y-3 rounded-lg border border-border bg-subtle p-3"
+                      onSubmit={(e) => {
+                        e.preventDefault();
+                        if (card.action.type === "APPLY_ITEM_DEFAULTS") {
+                          const category = (draft.category ?? "").trim();
+                          const unit = (draft.unit ?? "").trim();
+                          const itemType = draft.itemType === "Loanable" ? "Loanable" : "Consumable";
+                          const consumptionMode = itemType === "Loanable" ? "WHOLE_UNIT" : draft.consumptionMode === "OPEN_UNIT" ? "OPEN_UNIT" : "WHOLE_UNIT";
+                          if (!category || category.toUpperCase() === "UNSORTED") {
+                            setEditError("Enter a valid category (not UNSORTED).");
+                            return;
+                          }
+                          if (!unit) {
+                            setEditError("Enter a unit (e.g. piece, bottle, ream).");
+                            return;
+                          }
+                          void handleCard(card, false, { category, itemType, consumptionMode, unit });
+                        } else if (card.action.type === "NORMALIZE_CATEGORY") {
+                          const to = (draft.to ?? "").trim();
+                          if (!to || to.toUpperCase() === "UNSORTED") {
+                            setEditError("Enter a valid target category.");
+                            return;
+                          }
+                          void handleCard(card, false, { to });
+                        } else if (card.action.type === "CONFIRM_SS_IDENTITY") {
+                          const resolvedName = (draft.resolvedName ?? "").trim();
+                          if (!resolvedName) {
+                            setEditError("Enter the confirmed person name.");
+                            return;
+                          }
+                          void handleCard(card, false, { resolvedName });
+                        }
+                      }}
                     >
-                      Open
-                    </Button>
-                  ) : (
-                    <Button
-                      variant="primary"
-                      size="sm"
-                      disabled={busyId === card.id}
-                      onClick={() => void handleCard(card, false)}
-                    >
-                      <Check className="h-3.5 w-3.5" />
-                      Apply
-                    </Button>
-                  )}
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    disabled={busyId === card.id}
-                    onClick={() => void handleCard(card, true)}
-                  >
-                    Dismiss
-                  </Button>
-                </div>
-              </Card>
-            ))}
+                      {card.action.type === "APPLY_ITEM_DEFAULTS" ? (
+                        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                          <div className="space-y-1">
+                            <label htmlFor={`edit-cat-${card.id}`} className="block text-xs font-medium text-muted">
+                              Category
+                            </label>
+                            <Input
+                              id={`edit-cat-${card.id}`}
+                              list="assist-category-options"
+                              value={draft.category ?? ""}
+                              onChange={(e) => setDraft((d) => ({ ...d, category: e.target.value }))}
+                              placeholder="e.g. Office Supplies"
+                            />
+                          </div>
+                          <div className="space-y-1">
+                            <label htmlFor={`edit-type-${card.id}`} className="block text-xs font-medium text-muted">
+                              Item type
+                            </label>
+                            <select
+                              id={`edit-type-${card.id}`}
+                              className={SELECT_CLASS}
+                              value={draft.itemType ?? "Consumable"}
+                              onChange={(e) => {
+                                const nextType = e.target.value === "Loanable" ? "Loanable" : "Consumable";
+                                setDraft((d) => ({
+                                  ...d,
+                                  itemType: nextType,
+                                  consumptionMode: nextType === "Loanable" ? "WHOLE_UNIT" : d.consumptionMode ?? "WHOLE_UNIT"
+                                }));
+                              }}
+                            >
+                              <option value="Consumable">Consumable</option>
+                              <option value="Loanable">Loanable</option>
+                            </select>
+                          </div>
+                          <div className="space-y-1">
+                            <label htmlFor={`edit-mode-${card.id}`} className="block text-xs font-medium text-muted">
+                              How it is used
+                            </label>
+                            <select
+                              id={`edit-mode-${card.id}`}
+                              className={SELECT_CLASS}
+                              disabled={draft.itemType === "Loanable"}
+                              value={draft.itemType === "Loanable" ? "WHOLE_UNIT" : draft.consumptionMode ?? "WHOLE_UNIT"}
+                              onChange={(e) =>
+                                setDraft((d) => ({
+                                  ...d,
+                                  consumptionMode: e.target.value === "OPEN_UNIT" ? "OPEN_UNIT" : "WHOLE_UNIT"
+                                }))
+                              }
+                            >
+                              <option value="WHOLE_UNIT">Used whole</option>
+                              <option value="OPEN_UNIT">Used gradually</option>
+                            </select>
+                          </div>
+                          <div className="space-y-1">
+                            <label htmlFor={`edit-unit-${card.id}`} className="block text-xs font-medium text-muted">
+                              Unit
+                            </label>
+                            <Input
+                              id={`edit-unit-${card.id}`}
+                              value={draft.unit ?? ""}
+                              onChange={(e) => setDraft((d) => ({ ...d, unit: e.target.value }))}
+                              placeholder="e.g. piece, bottle, ream"
+                            />
+                          </div>
+                        </div>
+                      ) : card.action.type === "NORMALIZE_CATEGORY" ? (
+                        <div className="max-w-sm space-y-1">
+                          <label htmlFor={`edit-to-${card.id}`} className="block text-xs font-medium text-muted">
+                            Target category name
+                          </label>
+                          <Input
+                            id={`edit-to-${card.id}`}
+                            list="assist-category-options"
+                            value={draft.to ?? ""}
+                            onChange={(e) => setDraft((d) => ({ ...d, to: e.target.value }))}
+                            placeholder="e.g. Office Supplies"
+                          />
+                        </div>
+                      ) : (
+                        <div className="max-w-sm space-y-1">
+                          <label htmlFor={`edit-name-${card.id}`} className="block text-xs font-medium text-muted">
+                            Confirmed name
+                          </label>
+                          <Input
+                            id={`edit-name-${card.id}`}
+                            value={draft.resolvedName ?? ""}
+                            onChange={(e) => setDraft((d) => ({ ...d, resolvedName: e.target.value }))}
+                            placeholder="Full name"
+                          />
+                        </div>
+                      )}
+
+                      {editError ? (
+                        <p className="text-xs font-medium text-bad" role="alert">
+                          {editError}
+                        </p>
+                      ) : null}
+
+                      <div className="flex flex-wrap items-center gap-2">
+                        <Button type="submit" variant="primary" size="sm" disabled={isBusy}>
+                          <Check className="h-3.5 w-3.5" />
+                          Edit &amp; apply
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          disabled={isBusy}
+                          onClick={() => {
+                            setEditingId(null);
+                            setDraft({});
+                            setEditError(null);
+                          }}
+                        >
+                          Cancel
+                        </Button>
+                      </div>
+                    </form>
+                  ) : null}
+                </Card>
+              );
+            })}
           </div>
         )}
       </div>

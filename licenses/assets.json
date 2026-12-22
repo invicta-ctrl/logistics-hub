@@ -142,7 +142,7 @@
   "public/_headers": {
     "status": "approved",
     "license": "MIT",
-    "sha256": "5542518f2824d60f1361609ae597fe1365c695a5c76857ebc09448eb7baef769",
+    "sha256": "b8ba836591b2d8edffba97b80fcd6ffa32379cfb4f2b12fe1c0f491b981ce397",
     "evidence": "Repository-authored Cloudflare Assets security and cache headers; root LICENSE (MIT).",
     "reason": "First-party application configuration."
   }

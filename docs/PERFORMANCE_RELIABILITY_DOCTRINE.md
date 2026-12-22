@@ -277,3 +277,12 @@ Earlier Road-to-V2 slices should follow the doctrine when touched, but V1.14 own
 ## Definition of durable success
 
 The Hub is healthy when adding more records primarily increases storage, not the amount of work required for every ordinary user action; when optional features can fail without taking down critical workflows; when authoritative state remains simple and recoverable; and when normal operation stays far enough below provider limits that traffic spikes, maintenance, and mistakes have room to breathe.
+
+## Current enforcement & CI gates (`V2.2.2`–`V2.2.5`)
+
+- **Bundle & asset budgets:** `npm run check:perf-budget` (`scripts/check-bundle-budget.mjs`).
+- **Lighthouse + Unlighthouse CI:** `.github/workflows/lighthouse.yml` runs `check:perf-budget`, 3-run Lighthouse CI (`lighthouserc.json`: `/`, `/lending`, `/print`; performance ≥ 0.90, accessibility ≥ 0.95, best practices ≥ 0.90, SEO ≥ 0.90, FCP ≤ 2200 ms, LCP ≤ 2500 ms, TBT ≤ 200 ms, CLS ≤ 0.1), and Unlighthouse CI (`unlighthouse.config.mjs`, pinned `@unlighthouse/cli@0.20.0`). Lab results are not field INP.
+- **Worker placement & static bypass:** `wrangler.jsonc` enables `placement: { mode: "smart" }` and `run_worker_first` only for `/api/*`, `/staff`, `/staff/*`, and `/build.json` so static assets bypass the Worker.
+- **HTTP & edge caching (`public/_headers`, `V2.2.5` batch):** Fingerprinted `/assets/*` are served `immutable`, `/sw.js` is `no-cache`, non-PII public GETs use revision-keyed `caches.default` where safe, and sensitive PII/ID/photo/admin responses remain `private, no-store`.
+- **D1 indexing (`V2.2.5` batch):** Additive `migrations/0041_performance_indexes.sql` adds missing hot-path composite indexes without modifying applied migrations.
+- **Parallel diagnostics (`V2.2.4`):** `src/system-status.ts` fetches build metadata in parallel with DB and R2 health probes.

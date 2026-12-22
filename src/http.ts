@@ -4,7 +4,10 @@ export const sizes = new WeakMap<Response, number>();
 
 export function json(body: unknown, status = 200, headers: HeadersInit = {}): Response {
   const bytes = new TextEncoder().encode(JSON.stringify(body));
-  const response = new Response(bytes, { status, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", ...headers } });
+  const merged = new Headers(headers);
+  if (!merged.has("content-type")) merged.set("content-type", "application/json; charset=utf-8");
+  if (!merged.has("cache-control")) merged.set("cache-control", "no-store");
+  const response = new Response(bytes, { status, headers: merged });
   sizes.set(response, bytes.byteLength);
   return response;
 }

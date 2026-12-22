@@ -57,7 +57,7 @@ describe("0017 open units on a database that is already in use", () => {
     expect(db.prepare("SELECT id, quantity, review, resolved_by FROM self_service_events").all()).toEqual([{ id: "E-1", quantity: 2, review: "VOLUME", resolved_by: "ACC-1" }]);
     expect(() => db.exec("UPDATE self_service_events SET note = 'x'")).toThrow(/self_service_event_resolved/);
     expect(db.prepare("SELECT name FROM sqlite_master WHERE type = 'index' AND tbl_name = 'self_service_events' AND name NOT LIKE 'sqlite_%' ORDER BY name").all().map((row) => row.name))
-      .toEqual(["idx_activity_phone", "idx_activity_resolved", "idx_self_service_events_item", "idx_self_service_events_loan", "idx_self_service_events_open", "idx_self_service_events_received"]);
+      .toEqual(["idx_activity_phone", "idx_activity_resolved", "idx_self_service_events_item", "idx_self_service_events_loan", "idx_self_service_events_occurred", "idx_self_service_events_open", "idx_self_service_events_received", "idx_self_service_events_review_occurred"]);
     expect(() => db.exec(`INSERT INTO self_service_events(id, device_id, seq, event_type, item_id, quantity, person_name, device_time, sent_at, occurred_at, received_at, applied)
       VALUES('E-2', 'D-1', 2, 'USE', 'ITM-0001', 1, 'Juan', 'x', 'x', 'x', 'x', 1)`)).not.toThrow();
     expect(db.prepare("PRAGMA foreign_key_check").all()).toEqual([]);

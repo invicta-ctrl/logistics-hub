@@ -1,8 +1,9 @@
 import { type AiRunner, photoName } from "./ambient-assist";
-import { UNSORTED_CATEGORY, formatItemName } from "./catalog-policy";
+import { UNSORTED_CATEGORY, behaviourFields, formatItemName, openUnitCandidate } from "./catalog-policy";
 import { normalizeIdentity } from "./directory-policy";
 import { words } from "./duplicates";
 import { type Actor, BUMP_REVISION, InputError, audit, currentItemSQL } from "./inventory";
+import { knowledgeHints } from "./item-knowledge";
 
 /*
  * Overhauled Ambient Assist Intelligence & Cross-Form Record Consolidation (V2.2.0).
@@ -38,8 +39,46 @@ const SYNONYM_GROUPS: ReadonlyArray<readonly string[]> = [
   ["scissors", "gunting", "shears"],
   ["stapler", "staple", "staple wire", "stapler wire"],
   ["folder", "clearbook", "envelope", "expanding envelope", "brown envelope"],
-  ["broom", "walis", "dustpan", "mop", "cleaning"]
+  ["broom", "walis", "dustpan", "mop", "cleaning"],
+  ["alcohol", "sanitizer", "disinfectant", "isopropyl", "ethyl"],
+  ["tissue", "paper towel", "toilet paper", "napkin"],
+  ["dishwashing", "detergent", "bleach", "liquid soap", "soap"],
+  ["ink", "toner", "cartridge", "ink refill", "printer ink"]
 ];
+
+const GRADUAL_UNIT_WORDS = new Set(["bottle", "roll", "pack", "box", "can", "tube", "jar", "ream", "gallon", "tub", "pouch", "container"]);
+const LOANABLE_PHRASES = [
+  "extension cord", "ext cord", "extension wire", "power strip", "surge protector",
+  "microphone", "wireless mic", "lapel", "wired mic", "hdmi", "vga", "display cable",
+  "projector", "speaker", "tripod", "megaphone", "clicker", "adapter", "ladder"
+];
+
+function hasLoanableCue(name: string, aliases: string | null): boolean {
+  const joined = words(`${name} ${aliases ?? ""}`).join(" ");
+  return LOANABLE_PHRASES.some((phrase) => joined.includes(phrase));
+}
+
+function formatModeLabel(itemType: string, consumptionMode: string): string {
+  if (itemType === "Loanable") return "Loanable";
+  return consumptionMode === "OPEN_UNIT" ? "Consumable · Used gradually" : "Consumable · Used whole";
+}
+
+function voteField<T extends string>(votes: Map<T, number>): { value: T; count: number; total: number } | null {
+  let total = 0;
+  let best: [T, number] | null = null;
+  let tied = false;
+  for (const [value, count] of votes) {
+    total += count;
+    if (!best || count > best[1]) {
+      best = [value, count];
+      tied = false;
+    } else if (count === best[1]) {
+      tied = true;
+    }
+  }
+  if (!best || tied) return null;
+  return { value: best[0], count: best[1], total };
+}
 
 const SYNONYM_MAP = new Map<string, string[]>();
 for (const group of SYNONYM_GROUPS) {
@@ -153,6 +192,7 @@ export type ConsolidationItem = {
   kind: "CATEGORY_CLUSTER" | "ITEM_DEFAULTS" | "CATALOG_DUPLICATE" | "SS_IDENTITY" | "LOAN_IDENTITY" | "PRINT_DIRECTORY";
   title: string;
   summary: string;
+  reason?: string;
   observed: string;
   suggested: string;
   confidence: "HIGH" | "MEDIUM";
@@ -163,11 +203,212 @@ export type ConsolidationItem = {
   href: string;
 };
 
+type CatalogItemRow = {
+  id: string;
+  name: string;
+  aliases: string | null;
+  category: string;
+  itemType: string;
+  consumptionMode: string;
+  unit: string;
+  locationId: string | null;
+  model: string | null;
+  needsReview: number;
+};
+
+type ItemUsage = {
+  openUnitCount: number;
+  loanCount: number;
+  outMovementCount: number;
+};
+
+type ClassificationSuggestion = {
+  category: string;
+  itemType: "Loanable" | "Consumable";
+  consumptionMode: "WHOLE_UNIT" | "OPEN_UNIT";
+  unit: string;
+  reason: string;
+  confidence: "HIGH" | "MEDIUM";
+  isGradualMismatch: boolean;
+};
+
+function inferClassification(
+  item: CatalogItemRow,
+  classified: CatalogItemRow[],
+  categories: string[],
+  usage: ItemUsage
+): ClassificationSuggestion | null {
+  const needsClassification = item.needsReview === 1 || item.category === UNSORTED_CATEGORY || item.itemType === "NEEDS_REVIEW";
+  const kb = knowledgeHints(item.name, categories, item.aliases);
+  const unitLower = item.unit.trim().toLowerCase();
+  const unitIsGradual = GRADUAL_UNIT_WORDS.has(unitLower);
+  const loanableCue = hasLoanableCue(item.name, item.aliases);
+
+  // Sibling-item voting using expanded Philippine / USC synonym tokens
+  const tokens = expandTokens(`${item.name} ${item.aliases ?? ""}`);
+  const siblings = classified
+    .filter((other) => other.id !== item.id)
+    .map((other) => {
+      const otherTokens = words(`${other.name} ${other.aliases ?? ""}`);
+      const hits = otherTokens.filter((w) => tokens.has(w)).length;
+      const needed = otherTokens.length <= 2 ? 1 : Math.min(2, otherTokens.length);
+      return { other, hits, needed };
+    })
+    .filter((entry) => entry.hits >= entry.needed)
+    .sort((a, b) => b.hits - a.hits);
+
+  const catVotes = new Map<string, number>();
+  const typeVotes = new Map<"Loanable" | "Consumable", number>();
+  const modeVotes = new Map<"WHOLE_UNIT" | "OPEN_UNIT", number>();
+  const unitVotes = new Map<string, number>();
+  for (const { other, hits } of siblings) {
+    if (other.category && other.category !== UNSORTED_CATEGORY) catVotes.set(other.category, (catVotes.get(other.category) ?? 0) + hits);
+    if (other.itemType === "Loanable" || other.itemType === "Consumable") typeVotes.set(other.itemType, (typeVotes.get(other.itemType) ?? 0) + hits);
+    if (other.consumptionMode === "OPEN_UNIT" || other.consumptionMode === "WHOLE_UNIT") modeVotes.set(other.consumptionMode, (modeVotes.get(other.consumptionMode) ?? 0) + hits);
+    if (other.unit.trim()) unitVotes.set(other.unit.trim(), (unitVotes.get(other.unit.trim()) ?? 0) + hits);
+  }
+  const catVote = voteField(catVotes);
+  const typeVote = voteField(typeVotes);
+  const modeVote = voteField(modeVotes);
+  const unitVote = voteField(unitVotes);
+  const topSibling = siblings[0]?.other ?? null;
+
+  // Determine whether this is a gradual-use / mode mismatch on an already-classified item
+  const hasOpenUnitHistory = usage.openUnitCount > 0;
+  const hasLoanHistory = usage.loanCount > 0;
+  const kbGradual = kb.behaviour?.value === "GRADUAL";
+  const kbConsume = kb.behaviour?.value === "CONSUME";
+  const kbBorrow = kb.behaviour?.value === "BORROW";
+  const gradualMismatch =
+    item.itemType === "Consumable" &&
+    item.consumptionMode !== "OPEN_UNIT" &&
+    (hasOpenUnitHistory || kbGradual || openUnitCandidate({ itemType: item.itemType, consumptionMode: item.consumptionMode, status: "ACTIVE", unit: item.unit }));
+  const loanableModeMismatch = item.itemType === "Loanable" && item.consumptionMode === "OPEN_UNIT";
+
+  if (!needsClassification && !gradualMismatch && !loanableModeMismatch) return null;
+
+  const reasons: string[] = [];
+
+  // Category
+  let category = item.category !== UNSORTED_CATEGORY ? item.category : "";
+  if (!category && catVote) {
+    category = catVote.value;
+    reasons.push(topSibling ? `Category matches "${topSibling.name}"` : `Category voted by similar items`);
+  } else if (!category && kb.category) {
+    category = kb.category.value;
+    reasons.push(kb.category.why);
+  }
+
+  // Unit
+  let unit = item.unit.trim();
+  if (kb.unit && (!unit || unit.toLowerCase() === "piece" || kb.unit.value !== unit.toLowerCase())) {
+    if (!unit || unit.toLowerCase() === "piece") {
+      unit = kb.unit.value;
+      reasons.push(kb.unit.why);
+    }
+  } else if ((!unit || unit.toLowerCase() === "piece") && unitVote) {
+    unit = unitVote.value;
+  }
+  if (!unit) unit = "piece";
+
+  // Item type (Consumable vs Loanable)
+  let itemType: "Loanable" | "Consumable" | null =
+    item.itemType === "Loanable" || item.itemType === "Consumable" ? item.itemType : null;
+  if (!itemType) {
+    if (hasOpenUnitHistory) {
+      itemType = "Consumable";
+      reasons.push(`Has ${usage.openUnitCount} open unit record${usage.openUnitCount === 1 ? "" : "s"}`);
+    } else if (hasLoanHistory) {
+      itemType = "Loanable";
+      reasons.push(`Borrowed ${usage.loanCount} time${usage.loanCount === 1 ? "" : "s"} in loan history`);
+    } else if (kbBorrow) {
+      itemType = "Loanable";
+      reasons.push(kb.behaviour!.why);
+    } else if (typeVote) {
+      itemType = typeVote.value;
+      if (topSibling && !reasons.some((r) => r.includes(topSibling.name))) reasons.push(`Type matches "${topSibling.name}"`);
+    } else if (kbGradual || kbConsume) {
+      itemType = "Consumable";
+      reasons.push(kb.behaviour!.why);
+    } else if (loanableCue) {
+      itemType = "Loanable";
+      reasons.push("Equipment keyword usually lent and returned");
+    } else if (unitIsGradual || GRADUAL_UNIT_WORDS.has(unit.toLowerCase())) {
+      itemType = "Consumable";
+      reasons.push(`Packaged by the ${unit.toLowerCase()} (typically consumable)`);
+    }
+  }
+
+  // Consumption mode (OPEN_UNIT vs WHOLE_UNIT)
+  let consumptionMode: "WHOLE_UNIT" | "OPEN_UNIT" = "WHOLE_UNIT";
+  if (itemType === "Loanable") {
+    consumptionMode = "WHOLE_UNIT";
+    if (loanableModeMismatch) reasons.push("Loanable items are tracked as whole units");
+  } else if (hasOpenUnitHistory) {
+    consumptionMode = "OPEN_UNIT";
+    if (!reasons.some((r) => r.includes("open unit"))) {
+      reasons.push(`Has ${usage.openUnitCount} historical open unit${usage.openUnitCount === 1 ? "" : "s"}`);
+    }
+  } else if (kbGradual) {
+    consumptionMode = "OPEN_UNIT";
+    if (!reasons.includes(kb.behaviour!.why)) reasons.push(kb.behaviour!.why);
+  } else if (kbConsume) {
+    consumptionMode = "WHOLE_UNIT";
+    if (!reasons.includes(kb.behaviour!.why)) reasons.push(kb.behaviour!.why);
+  } else if (unitIsGradual || GRADUAL_UNIT_WORDS.has(unit.toLowerCase())) {
+    consumptionMode = "OPEN_UNIT";
+    const msg = `Counted by the ${unit.toLowerCase()}, usually opened and used gradually`;
+    if (!reasons.includes(msg)) reasons.push(msg);
+  } else if (modeVote?.value === "OPEN_UNIT" && !loanableCue) {
+    consumptionMode = "OPEN_UNIT";
+    reasons.push(topSibling ? `Similar item "${topSibling.name}" is used gradually` : "Similar items are used gradually");
+  } else if (item.consumptionMode === "OPEN_UNIT" && !needsClassification) {
+    consumptionMode = "OPEN_UNIT";
+  }
+
+  // Require at least a valid category AND itemType to emit an actionable suggestion
+  if (!category && itemType === "Consumable" && reasons.length === 0) return null;
+  if (!category || !itemType) {
+    // Allow gradual-use mismatch cards even if category came from the item itself
+    if (needsClassification && (!category || !itemType)) {
+      if (!itemType && category) itemType = behaviourFields("CONSUME").itemType as "Consumable";
+      else return null;
+    } else {
+      return null;
+    }
+  }
+
+  if (reasons.length === 0 && topSibling) {
+    reasons.push(`Matches existing item "${topSibling.name}"`);
+  }
+  if (reasons.length === 0 && usage.outMovementCount >= 3 && consumptionMode === "OPEN_UNIT") {
+    reasons.push(`${usage.outMovementCount} outgoing stock movements recorded`);
+  }
+  if (reasons.length === 0) {
+    reasons.push(item.needsReview === 1 ? "Marked for review" : "Classification details incomplete");
+  }
+
+  const confidence: "HIGH" | "MEDIUM" =
+    hasOpenUnitHistory || hasLoanHistory || (kbGradual && (unitIsGradual || GRADUAL_UNIT_WORDS.has(unit.toLowerCase()))) || (siblings.length >= 2 && catVote !== null)
+      ? "HIGH"
+      : "MEDIUM";
+
+  return {
+    category,
+    itemType,
+    consumptionMode,
+    unit,
+    reason: reasons.join(" · "),
+    confidence,
+    isGradualMismatch: !needsClassification && (gradualMismatch || loanableModeMismatch)
+  };
+}
+
 const singularCategory = (cat: string) => cat.trim().toLowerCase().replace(/ies$/, "y").replace(/s$/, "");
 const DISMISSED_PREFIX = "assist_consolidation_dismissed:";
 
 export async function consolidationOverview(db: D1Database) {
-  const [itemsRes, ssRes, loansRes, printRes, staffRes, studentRes, dismissedRes] = await db.batch([
+  const [itemsRes, ssRes, loansRes, printRes, staffRes, studentRes, dismissedRes, openUnitsRes, loanUsageRes, movementUsageRes] = await db.batch([
     db.prepare(`SELECT id, name, aliases, category, item_type AS itemType, consumption_mode AS consumptionMode, unit, location_id AS locationId, model, needs_review AS needsReview
       FROM items WHERE status <> 'INACTIVE' AND ${currentItemSQL("items.id")} ORDER BY name COLLATE NOCASE LIMIT 1000`),
     db.prepare(`SELECT e.id, e.event_type AS eventType, e.item_id AS itemId, e.person_name AS personName, e.student_id AS studentId, e.review, e.occurred_at AS occurredAt, i.name AS itemName
@@ -178,15 +419,37 @@ export async function consolidationOverview(db: D1Database) {
       FROM printing_jobs p WHERE p.directory_person_id IS NULL ORDER BY p.created_at DESC LIMIT 80`),
     db.prepare(`SELECT id, full_name AS fullName, department, student_id AS studentId FROM staff_directory WHERE active = 1`),
     db.prepare(`SELECT student_id AS studentId, full_name AS fullName FROM student_directory WHERE active = 1`),
-    db.prepare(`SELECT key FROM system_settings WHERE key LIKE ?`).bind(`${DISMISSED_PREFIX}%`)
+    db.prepare(`SELECT key FROM system_settings WHERE key LIKE ?`).bind(`${DISMISSED_PREFIX}%`),
+    db.prepare(`SELECT item_id AS itemId, COUNT(*) AS cnt FROM open_units GROUP BY item_id`),
+    db.prepare(`SELECT item_id AS itemId, COUNT(*) AS cnt FROM loans GROUP BY item_id`),
+    db.prepare(`SELECT item_id AS itemId, COUNT(*) AS cnt FROM inventory_movements WHERE direction = 'OUT' AND status = 'POSTED' GROUP BY item_id`)
   ]);
 
   const dismissed = new Set(((dismissedRes?.results ?? []) as Array<{ key: string }>).map((r) => r.key.slice(DISMISSED_PREFIX.length)));
-  const items = (itemsRes?.results ?? []) as Array<{
-    id: string; name: string; aliases: string | null; category: string; itemType: string; consumptionMode: string; unit: string; locationId: string | null; model: string | null; needsReview: number;
-  }>;
+  const items = (itemsRes?.results ?? []) as CatalogItemRow[];
   const staff = (staffRes?.results ?? []) as Array<{ id: string; fullName: string; department: string; studentId: string | null }>;
   const students = (studentRes?.results ?? []) as Array<{ studentId: string; fullName: string }>;
+
+  const usageByItem = new Map<string, ItemUsage>();
+  const getUsage = (itemId: string): ItemUsage => {
+    let entry = usageByItem.get(itemId);
+    if (!entry) {
+      entry = { openUnitCount: 0, loanCount: 0, outMovementCount: 0 };
+      usageByItem.set(itemId, entry);
+    }
+    return entry;
+  };
+  for (const row of (openUnitsRes?.results ?? []) as Array<{ itemId: string; cnt: number }>) {
+    getUsage(row.itemId).openUnitCount = Number(row.cnt) || 0;
+  }
+  for (const row of (loanUsageRes?.results ?? []) as Array<{ itemId: string; cnt: number }>) {
+    getUsage(row.itemId).loanCount = Number(row.cnt) || 0;
+  }
+  for (const row of (movementUsageRes?.results ?? []) as Array<{ itemId: string; cnt: number }>) {
+    getUsage(row.itemId).outMovementCount = Number(row.cnt) || 0;
+  }
+
+  const categories = [...new Set(items.map((i) => i.category.trim()).filter((c) => c && c.toUpperCase() !== UNSORTED_CATEGORY))].sort((a, b) => a.localeCompare(b));
 
   const staffBySid = new Map<string, (typeof staff)[number]>();
   const staffByName = new Map<string, (typeof staff)[number]>();
@@ -230,28 +493,41 @@ export async function consolidationOverview(db: D1Database) {
     }
   }
 
-  // 2. Unsorted / unclassified items with strong sibling match
-  const classified = items.filter((i) => i.category !== UNSORTED_CATEGORY && i.itemType !== "NEEDS_REVIEW");
+  // 2. Full item classification & gradual-use recommendations
+  //    (needs_review = 1, UNSORTED, NEEDS_REVIEW, or mismatched consumption_mode)
+  const classified = items.filter((i) => i.category !== UNSORTED_CATEGORY && i.itemType !== "NEEDS_REVIEW" && i.needsReview === 0);
   for (const item of items) {
-    if (item.category !== UNSORTED_CATEGORY && item.itemType !== "NEEDS_REVIEW") continue;
     const id = `defaults:${item.id}`;
     if (dismissed.has(id)) continue;
-    const tokens = expandTokens(item.name);
-    const sibling = classified.find((other) => {
-      const otherTokens = words(other.name);
-      return otherTokens.filter((w) => tokens.has(w)).length >= Math.max(1, Math.min(2, otherTokens.length));
-    });
-    if (!sibling) continue;
+    const rec = inferClassification(item, classified, categories, getUsage(item.id));
+    if (!rec) continue;
+    const observedCategory = item.category === UNSORTED_CATEGORY ? "Unsorted" : item.category;
+    const observedMode = item.itemType === "NEEDS_REVIEW" ? "Unclassified" : formatModeLabel(item.itemType, item.consumptionMode);
     cards.push({
       id,
       domain: "CATALOG",
       kind: "ITEM_DEFAULTS",
-      title: `Suggest details for ${item.name}`,
-      summary: `Matches existing item "${sibling.name}".`,
-      observed: `${item.category === UNSORTED_CATEGORY ? "Unsorted" : item.category} · ${item.itemType === "NEEDS_REVIEW" ? "Unclassified" : item.itemType}`,
-      suggested: `${sibling.category} · ${sibling.itemType} (${sibling.unit})`,
-      confidence: "MEDIUM",
-      action: { type: "APPLY_ITEM_DEFAULTS", payload: { itemId: item.id, category: sibling.category, itemType: sibling.itemType, consumptionMode: sibling.consumptionMode, unit: sibling.unit } },
+      title: rec.isGradualMismatch
+        ? rec.consumptionMode === "OPEN_UNIT"
+          ? `Mark ${item.name} as used gradually`
+          : `Mark ${item.name} as used whole`
+        : `Classify ${item.name}`,
+      summary: rec.reason,
+      reason: rec.reason,
+      observed: `${observedCategory} · ${observedMode} (${item.unit})`,
+      suggested: `${rec.category} · ${formatModeLabel(rec.itemType, rec.consumptionMode)} (${rec.unit})`,
+      confidence: rec.confidence,
+      action: {
+        type: "APPLY_ITEM_DEFAULTS",
+        payload: {
+          itemId: item.id,
+          category: rec.category,
+          itemType: rec.itemType,
+          consumptionMode: rec.consumptionMode,
+          unit: rec.unit,
+          reason: rec.reason
+        }
+      },
       href: `/staff/items?item=${item.id}`
     });
   }
@@ -330,15 +606,25 @@ export async function consolidationOverview(db: D1Database) {
       loans: cards.filter((c) => c.domain === "LOANS").length,
       printing: cards.filter((c) => c.domain === "PRINTING").length
     },
+    categories,
     cards
   };
 }
 
+function asPlainObject(value: unknown): Record<string, unknown> | null {
+  return value && typeof value === "object" && !Array.isArray(value) ? (value as Record<string, unknown>) : null;
+}
+
 export async function applyConsolidation(db: D1Database, actor: Actor, input: unknown) {
-  const body = (input && typeof input === "object" ? input : {}) as Record<string, unknown>;
+  const body = asPlainObject(input) ?? {};
   const type = typeof body.type === "string" ? body.type : "";
   const id = typeof body.id === "string" ? body.id.slice(0, 120) : "";
-  const payload = (body.payload && typeof body.payload === "object" ? body.payload : {}) as Record<string, unknown>;
+  const basePayload = asPlainObject(body.payload) ?? {};
+  if (body.overrides !== undefined && asPlainObject(body.overrides) === null) {
+    throw new InputError(400, "Invalid overrides payload.");
+  }
+  const overrides = asPlainObject(body.overrides) ?? {};
+  const payload = { ...basePayload, ...overrides };
   const now = new Date().toISOString();
 
   if (type === "DISMISS") {
@@ -351,55 +637,116 @@ export async function applyConsolidation(db: D1Database, actor: Actor, input: un
   if (type === "NORMALIZE_CATEGORY") {
     const from = typeof payload.from === "string" ? payload.from.trim() : "";
     const to = typeof payload.to === "string" ? payload.to.trim() : "";
-    if (!from || !to || from === to || to.toUpperCase() === UNSORTED_CATEGORY) throw new InputError(400, "Invalid category change.");
+    const origTo = typeof basePayload.to === "string" ? basePayload.to.trim() : "";
+    if (!from || !to || to.length > 80 || from === to || to.toUpperCase() === UNSORTED_CATEGORY) {
+      throw new InputError(400, "Invalid category change.");
+    }
+    const overridden = body.overridden === true || (Object.prototype.hasOwnProperty.call(overrides, "to") && to !== origTo);
+    const details = overridden ? { from, to, overridden: true, original: { to: origTo } } : { from, to, overridden: false };
     const [res] = await db.batch([
       db.prepare(`UPDATE items SET category = ?, updated_at = ? WHERE category = ? AND status <> 'INACTIVE' AND ${currentItemSQL("items.id")}`).bind(to, now, from),
-      audit(db, actor.accountId, "ASSIST_CATEGORY_CONSOLIDATED", "CATALOG", to, { from, to }, true),
+      audit(db, actor.accountId, "ASSIST_CATEGORY_CONSOLIDATED", "CATALOG", to, details, true),
       db.prepare(BUMP_REVISION)
     ]);
-    return { ok: true, applied: res?.meta.changes ?? 0 };
+    return { ok: true, applied: res?.meta.changes ?? 0, overridden };
   }
 
   if (type === "APPLY_ITEM_DEFAULTS") {
-    const itemId = typeof payload.itemId === "string" ? payload.itemId : "";
+    const itemId = typeof basePayload.itemId === "string" ? basePayload.itemId : typeof payload.itemId === "string" ? payload.itemId : "";
     const category = typeof payload.category === "string" ? payload.category.trim() : "";
-    const itemType = payload.itemType === "Loanable" || payload.itemType === "Consumable" ? payload.itemType : null;
-    const consumptionMode = payload.consumptionMode === "OPEN_UNIT" ? "OPEN_UNIT" : "WHOLE_UNIT";
-    const unit = typeof payload.unit === "string" && payload.unit.trim() ? payload.unit.trim().slice(0, 30) : "piece";
-    if (!itemId || !category || !itemType) throw new InputError(400, "Invalid item defaults.");
+    if (!itemId || !category || category.length > 80 || category.toUpperCase() === UNSORTED_CATEGORY) {
+      throw new InputError(400, "Invalid item category.");
+    }
+    if (payload.itemType !== "Loanable" && payload.itemType !== "Consumable") {
+      throw new InputError(400, "Item type must be Loanable or Consumable.");
+    }
+    const itemType = payload.itemType;
+
+    let consumptionMode: "WHOLE_UNIT" | "OPEN_UNIT";
+    if (payload.consumptionMode === undefined) {
+      consumptionMode = "WHOLE_UNIT";
+    } else if (payload.consumptionMode === "OPEN_UNIT" || payload.consumptionMode === "WHOLE_UNIT") {
+      consumptionMode = payload.consumptionMode;
+    } else {
+      throw new InputError(400, "Consumption mode must be WHOLE_UNIT or OPEN_UNIT.");
+    }
+    if (itemType === "Loanable" && consumptionMode === "OPEN_UNIT") {
+      throw new InputError(400, "Loanable items cannot use gradual (OPEN_UNIT) consumption mode.");
+    }
+
+    let unit: string;
+    if (payload.unit === undefined) {
+      unit = "piece";
+    } else if (typeof payload.unit === "string" && payload.unit.trim().length > 0 && payload.unit.trim().length <= 30) {
+      unit = payload.unit.trim();
+    } else {
+      throw new InputError(400, "Invalid unit.");
+    }
+
+    const origCategory = typeof basePayload.category === "string" ? basePayload.category.trim() : "";
+    const origItemType = typeof basePayload.itemType === "string" ? basePayload.itemType : "";
+    const origConsumptionMode = typeof basePayload.consumptionMode === "string" ? basePayload.consumptionMode : "WHOLE_UNIT";
+    const origUnit = typeof basePayload.unit === "string" ? basePayload.unit.trim() : "piece";
+    const hasOverrideKeys = ["category", "itemType", "consumptionMode", "unit"].some((k) => Object.prototype.hasOwnProperty.call(overrides, k));
+    const overridden =
+      body.overridden === true ||
+      (hasOverrideKeys &&
+        (category !== origCategory || itemType !== origItemType || consumptionMode !== origConsumptionMode || unit !== origUnit));
+
+    const details = overridden
+      ? {
+          category,
+          itemType,
+          consumptionMode,
+          unit,
+          overridden: true,
+          original: { category: origCategory, itemType: origItemType, consumptionMode: origConsumptionMode, unit: origUnit }
+        }
+      : { category, itemType, consumptionMode, unit, overridden: false };
+
     const [res] = await db.batch([
       db.prepare(`UPDATE items SET category = ?, item_type = ?, consumption_mode = ?, unit = ?, needs_review = 0, updated_at = ? WHERE id = ? AND ${currentItemSQL("items.id")}`)
         .bind(category, itemType, consumptionMode, unit, now, itemId),
-      audit(db, actor.accountId, "ASSIST_ITEM_DEFAULTS_APPLIED", "ITEM", itemId, { category, itemType, consumptionMode, unit }, true),
+      audit(db, actor.accountId, "ASSIST_ITEM_DEFAULTS_APPLIED", "ITEM", itemId, details, true),
       db.prepare(BUMP_REVISION)
     ]);
-    return { ok: true, applied: res?.meta.changes ?? 0 };
+    return { ok: true, applied: res?.meta.changes ?? 0, overridden };
   }
 
   if (type === "LINK_PRINT_DIRECTORY") {
-    const jobId = typeof payload.jobId === "string" ? payload.jobId : "";
-    const personId = typeof payload.personId === "string" ? payload.personId : "";
+    const jobId = typeof basePayload.jobId === "string" ? basePayload.jobId : typeof payload.jobId === "string" ? payload.jobId : "";
+    const personId = typeof payload.personId === "string" ? payload.personId.trim() : "";
+    const origPersonId = typeof basePayload.personId === "string" ? basePayload.personId.trim() : "";
     const person = await db.prepare("SELECT id, department, account_id AS accountId FROM staff_directory WHERE id = ? AND active = 1").bind(personId).first<{ id: string; department: string; accountId: string | null }>();
     if (!jobId || !person) throw new InputError(404, "Directory person not found.");
+    const overridden = body.overridden === true || (Object.prototype.hasOwnProperty.call(overrides, "personId") && person.id !== origPersonId);
+    const details = overridden
+      ? { personId: person.id, department: person.department, overridden: true, original: { personId: origPersonId } }
+      : { personId: person.id, department: person.department, overridden: false };
     const [res] = await db.batch([
       db.prepare("UPDATE printing_jobs SET directory_person_id = ?, directory_account_id = ?, directory_department = ?, directory_source = 'STAFF_DIRECTORY', updated_at = ? WHERE id = ?")
         .bind(person.id, person.accountId, person.department, now, jobId),
-      audit(db, actor.accountId, "ASSIST_PRINT_LINKED", "PRINTING", jobId, { personId: person.id, department: person.department }, true),
+      audit(db, actor.accountId, "ASSIST_PRINT_LINKED", "PRINTING", jobId, details, true),
       db.prepare(BUMP_REVISION)
     ]);
-    return { ok: true, applied: res?.meta.changes ?? 0 };
+    return { ok: true, applied: res?.meta.changes ?? 0, overridden };
   }
 
   if (type === "CONFIRM_SS_IDENTITY") {
-    const eventId = typeof payload.eventId === "string" ? payload.eventId : "";
+    const eventId = typeof basePayload.eventId === "string" ? basePayload.eventId : typeof payload.eventId === "string" ? payload.eventId : "";
     const resolvedName = typeof payload.resolvedName === "string" ? formatItemName(payload.resolvedName) : "";
+    const origName = typeof basePayload.resolvedName === "string" ? formatItemName(basePayload.resolvedName) : "";
     if (!eventId || !resolvedName) throw new InputError(400, "Invalid identity confirmation.");
+    const overridden = body.overridden === true || (Object.prototype.hasOwnProperty.call(overrides, "resolvedName") && resolvedName !== origName);
+    const details = overridden
+      ? { resolvedName, overridden: true, original: { resolvedName: origName } }
+      : { resolvedName, overridden: false };
     const [res] = await db.batch([
       db.prepare("UPDATE self_service_events SET person_name = ?, review = 'NONE' WHERE id = ? AND review IN ('HELD', 'IDENTITY_MISMATCH')").bind(resolvedName, eventId),
-      audit(db, actor.accountId, "ASSIST_SS_IDENTITY_CONFIRMED", "SELF_SERVICE", eventId, { resolvedName }, true),
+      audit(db, actor.accountId, "ASSIST_SS_IDENTITY_CONFIRMED", "SELF_SERVICE", eventId, details, true),
       db.prepare(BUMP_REVISION)
     ]);
-    return { ok: true, applied: res?.meta.changes ?? 0 };
+    return { ok: true, applied: res?.meta.changes ?? 0, overridden };
   }
 
   throw new InputError(400, "Unsupported consolidation action.");

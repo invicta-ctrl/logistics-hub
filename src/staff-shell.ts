@@ -566,8 +566,6 @@ function paintAttention(): void {
   });
 }
 
-/** The numbers the bar holds now, which Home reads instead of asking again; `null` until the first answer. */
-export const attentionNow = (): AttentionSummary | null => summary?.data ?? null;
 /** Fired on the document each time the bar's numbers are painted, so a page that shows them (Home) stays in step with the bell. */
 export const ATTENTION_PAINTED = "attention:painted";
 

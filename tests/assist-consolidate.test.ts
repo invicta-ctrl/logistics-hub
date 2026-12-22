@@ -75,4 +75,238 @@ describe("Overhauled Ambient Assist & Cross-Form Consolidation", () => {
     const updatedPrint = sqlite.prepare("SELECT directory_person_id AS pid FROM printing_jobs WHERE id = 'PRN-44444444-4444-4444-8444-444444444444'").get() as { pid: string };
     expect(updatedPrint.pid).toBe(perId);
   });
+
+  it("detects gradual-use (OPEN_UNIT) items from packaging cues, knowledge hints, and open_units history", async () => {
+    const now = new Date().toISOString();
+    // 1. Packaging cue (ream) currently WHOLE_UNIT
+    expect((await as("/api/staff/items", "POST", {
+      name: "Bond Paper Long", category: "Office Supplies", itemType: "Consumable",
+      status: "ACTIVE", reorderThreshold: 0, lendingAudience: "NOT_AVAILABLE_FOR_LENDING",
+      unit: "ream", consumptionMode: "WHOLE_UNIT", openingQuantity: 5
+    })).status).toBe(201);
+
+    // 2. Knowledge hint (bottle / alcohol) currently WHOLE_UNIT
+    expect((await as("/api/staff/items", "POST", {
+      name: "Isopropyl Alcohol 70% bottle", category: "Cleaning Supplies", itemType: "Consumable",
+      status: "ACTIVE", reorderThreshold: 0, lendingAudience: "NOT_AVAILABLE_FOR_LENDING",
+      unit: "bottle", consumptionMode: "WHOLE_UNIT", openingQuantity: 3
+    })).status).toBe(201);
+
+    // 3. Historical open_units evidence even with unit="piece"
+    const histRes = await as("/api/staff/items", "POST", {
+      name: "Printer Ink Black", category: "Office Supplies", itemType: "Consumable",
+      status: "ACTIVE", reorderThreshold: 0, lendingAudience: "NOT_AVAILABLE_FOR_LENDING",
+      unit: "piece", consumptionMode: "WHOLE_UNIT", openingQuantity: 2
+    });
+    expect(histRes.status).toBe(201);
+    const histItem = await histRes.json() as { id: string };
+    sqlite.prepare("INSERT INTO open_units(id, item_id, idempotency_key, opened_at, opened_by) VALUES('OU-1', ?, 'ou-idem-1', ?, 'ACC-1')")
+      .run(histItem.id, now);
+
+    const ovRes = await as("/api/staff/assist/consolidation");
+    expect(ovRes.status).toBe(200);
+    const ov = await ovRes.json() as {
+      categories: string[];
+      cards: Array<{ id: string; title: string; reason?: string; confidence: string; action: { type: string; payload: Record<string, unknown> } }>;
+    };
+
+    expect(ov.categories).toEqual(expect.arrayContaining(["Cleaning Supplies", "Office Supplies"]));
+    expect(ov.categories).not.toContain("UNSORTED");
+
+    const reamCard = ov.cards.find((c) => c.title.includes("Bond Paper Long"));
+    expect(reamCard?.action.type).toBe("APPLY_ITEM_DEFAULTS");
+    expect(reamCard?.action.payload).toMatchObject({
+      category: "Office Supplies",
+      itemType: "Consumable",
+      consumptionMode: "OPEN_UNIT",
+      unit: "ream"
+    });
+    expect(reamCard?.reason).toMatch(/ream/i);
+
+    const bottleCard = ov.cards.find((c) => /Isopropyl Alcohol 70% bottle/i.test(c.title));
+    expect(bottleCard?.action.payload).toMatchObject({
+      itemType: "Consumable",
+      consumptionMode: "OPEN_UNIT",
+      unit: "bottle"
+    });
+
+    const histCard = ov.cards.find((c) => c.action.payload.itemId === histItem.id);
+    expect(histCard?.confidence).toBe("HIGH");
+    expect(histCard?.action.payload).toMatchObject({
+      itemType: "Consumable",
+      consumptionMode: "OPEN_UNIT"
+    });
+    expect(histCard?.reason).toMatch(/open unit/i);
+  });
+
+  it("classifies UNSORTED, NEEDS_REVIEW, and needs_review=1 items with sibling voting and synonyms", async () => {
+    const now = new Date().toISOString();
+    // Seed classified siblings
+    expect((await as("/api/staff/items", "POST", {
+      name: "Wireless Microphone A", category: "AV Equipment", itemType: "Loanable",
+      status: "ACTIVE", reorderThreshold: 0, lendingAudience: "USC_STAFF_ONLY",
+      unit: "unit", openingQuantity: 2
+    })).status).toBe(201);
+    expect((await as("/api/staff/items", "POST", {
+      name: "Wireless Microphone B", category: "AV Equipment", itemType: "Loanable",
+      status: "ACTIVE", reorderThreshold: 0, lendingAudience: "USC_STAFF_ONLY",
+      unit: "unit", openingQuantity: 2
+    })).status).toBe(201);
+
+    // Seed an unsorted, unclassified item matching via synonym ("mic" -> "microphone")
+    sqlite.prepare(`INSERT INTO items(id, name, category, item_type, consumption_mode, unit, status, needs_review, updated_at)
+      VALUES('ITM-MIC-3', 'Lapel Mic Backup', 'UNSORTED', 'NEEDS_REVIEW', 'WHOLE_UNIT', 'piece', 'ACTIVE', 1, ?)`)
+      .run(now);
+
+    // Seed a needs_review=1 item with knowledge hint (no siblings needed)
+    sqlite.prepare(`INSERT INTO items(id, name, category, item_type, consumption_mode, unit, status, needs_review, updated_at)
+      VALUES('ITM-SPRAY-1', 'Spray Paint Matte Black', 'SCHOOL SUPPLIES', 'NEEDS_REVIEW', 'WHOLE_UNIT', 'piece', 'ACTIVE', 1, ?)`)
+      .run(now);
+
+    const ovRes = await as("/api/staff/assist/consolidation");
+    expect(ovRes.status).toBe(200);
+    const ov = await ovRes.json() as {
+      cards: Array<{ id: string; reason?: string; action: { type: string; payload: Record<string, unknown> } }>;
+    };
+
+    const micCard = ov.cards.find((c) => c.action.payload.itemId === "ITM-MIC-3");
+    expect(micCard).toBeTruthy();
+    expect(micCard?.action.payload).toMatchObject({
+      category: "AV Equipment",
+      itemType: "Loanable",
+      consumptionMode: "WHOLE_UNIT"
+    });
+
+    const sprayCard = ov.cards.find((c) => c.action.payload.itemId === "ITM-SPRAY-1");
+    expect(sprayCard).toBeTruthy();
+    expect(sprayCard?.action.payload).toMatchObject({
+      category: "SCHOOL SUPPLIES",
+      itemType: "Consumable",
+      consumptionMode: "OPEN_UNIT",
+      unit: "can"
+    });
+  });
+
+  it("supports staff overrides on APPLY_ITEM_DEFAULTS and NORMALIZE_CATEGORY with overridden audit logging", async () => {
+    const now = new Date().toISOString();
+    expect((await as("/api/staff/items", "POST", {
+      name: "Ballpen Blue", category: "Office Supplies", itemType: "Consumable",
+      status: "ACTIVE", reorderThreshold: 0, lendingAudience: "NOT_AVAILABLE_FOR_LENDING",
+      unit: "piece", openingQuantity: 10
+    })).status).toBe(201);
+    expect((await as("/api/staff/items", "POST", {
+      name: "Binder Clips", category: "Office Supply", itemType: "Consumable",
+      status: "ACTIVE", reorderThreshold: 0, lendingAudience: "NOT_AVAILABLE_FOR_LENDING",
+      unit: "box", openingQuantity: 4
+    })).status).toBe(201);
+
+    sqlite.prepare(`INSERT INTO items(id, name, category, item_type, consumption_mode, unit, status, needs_review, updated_at)
+      VALUES('ITM-PEN-REV', 'Ballpen Gel', 'UNSORTED', 'NEEDS_REVIEW', 'WHOLE_UNIT', 'piece', 'ACTIVE', 1, ?)`)
+      .run(now);
+
+    const ovRes = await as("/api/staff/assist/consolidation");
+    const ov = await ovRes.json() as {
+      cards: Array<{ id: string; action: { type: string; payload: Record<string, unknown> } }>;
+    };
+
+    const defaultsCard = ov.cards.find((c) => c.action.payload.itemId === "ITM-PEN-REV")!;
+    expect(defaultsCard).toBeTruthy();
+
+    // Staff edits recommendation before applying
+    const applyRes = await as("/api/staff/assist/consolidation/apply", "POST", {
+      type: defaultsCard.action.type,
+      id: defaultsCard.id,
+      payload: defaultsCard.action.payload,
+      overrides: {
+        category: "Stationery",
+        itemType: "Consumable",
+        consumptionMode: "OPEN_UNIT",
+        unit: "box"
+      }
+    });
+    expect(applyRes.status).toBe(200);
+    expect(await applyRes.json()).toMatchObject({ ok: true, applied: 1, overridden: true });
+
+    const updatedItem = sqlite.prepare("SELECT category, item_type AS itemType, consumption_mode AS consumptionMode, unit, needs_review AS needsReview FROM items WHERE id = 'ITM-PEN-REV'")
+      .get() as { category: string; itemType: string; consumptionMode: string; unit: string; needsReview: number };
+    expect(updatedItem).toEqual({
+      category: "Stationery",
+      itemType: "Consumable",
+      consumptionMode: "OPEN_UNIT",
+      unit: "box",
+      needsReview: 0
+    });
+
+    const itemAudit = sqlite.prepare("SELECT details_json AS details FROM audit_log WHERE action = 'ASSIST_ITEM_DEFAULTS_APPLIED' AND entity_id = 'ITM-PEN-REV' ORDER BY created_at DESC LIMIT 1")
+      .get() as { details: string };
+    expect(JSON.parse(itemAudit.details)).toMatchObject({
+      overridden: true,
+      category: "Stationery",
+      consumptionMode: "OPEN_UNIT",
+      unit: "box",
+      original: {
+        category: "Office Supplies"
+      }
+    });
+
+    // Staff overrides NORMALIZE_CATEGORY target
+    const catCard = ov.cards.find((c) => c.action.type === "NORMALIZE_CATEGORY")!;
+    const catRes = await as("/api/staff/assist/consolidation/apply", "POST", {
+      type: catCard.action.type,
+      id: catCard.id,
+      payload: catCard.action.payload,
+      overrides: { to: "Desk Supplies" }
+    });
+    expect(catRes.status).toBe(200);
+    expect(await catRes.json()).toMatchObject({ ok: true, overridden: true });
+
+    const catAudit = sqlite.prepare("SELECT details_json AS details FROM audit_log WHERE action = 'ASSIST_CATEGORY_CONSOLIDATED' AND entity_id = 'Desk Supplies' ORDER BY created_at DESC LIMIT 1")
+      .get() as { details: string };
+    expect(JSON.parse(catAudit.details)).toMatchObject({
+      from: "Office Supply",
+      to: "Desk Supplies",
+      overridden: true,
+      original: { to: "Office Supplies" }
+    });
+  });
+
+  it("rejects invalid overrides cleanly", async () => {
+    const basePayload = { itemId: "ITM-1", category: "Office Supplies", itemType: "Consumable", consumptionMode: "WHOLE_UNIT", unit: "piece" };
+
+    // Loanable cannot be OPEN_UNIT
+    expect((await as("/api/staff/assist/consolidation/apply", "POST", {
+      type: "APPLY_ITEM_DEFAULTS", id: "defaults:ITM-1", payload: basePayload,
+      overrides: { itemType: "Loanable", consumptionMode: "OPEN_UNIT" }
+    })).status).toBe(400);
+
+    // Invalid itemType
+    expect((await as("/api/staff/assist/consolidation/apply", "POST", {
+      type: "APPLY_ITEM_DEFAULTS", id: "defaults:ITM-1", payload: basePayload,
+      overrides: { itemType: "Magic" }
+    })).status).toBe(400);
+
+    // Invalid consumptionMode
+    expect((await as("/api/staff/assist/consolidation/apply", "POST", {
+      type: "APPLY_ITEM_DEFAULTS", id: "defaults:ITM-1", payload: basePayload,
+      overrides: { consumptionMode: "PARTIAL" }
+    })).status).toBe(400);
+
+    // UNSORTED category rejected
+    expect((await as("/api/staff/assist/consolidation/apply", "POST", {
+      type: "APPLY_ITEM_DEFAULTS", id: "defaults:ITM-1", payload: basePayload,
+      overrides: { category: "UNSORTED" }
+    })).status).toBe(400);
+
+    // Blank unit rejected
+    expect((await as("/api/staff/assist/consolidation/apply", "POST", {
+      type: "APPLY_ITEM_DEFAULTS", id: "defaults:ITM-1", payload: basePayload,
+      overrides: { unit: "   " }
+    })).status).toBe(400);
+
+    // Non-object overrides rejected
+    expect((await as("/api/staff/assist/consolidation/apply", "POST", {
+      type: "APPLY_ITEM_DEFAULTS", id: "defaults:ITM-1", payload: basePayload,
+      overrides: "invalid"
+    })).status).toBe(400);
+  });
 });
