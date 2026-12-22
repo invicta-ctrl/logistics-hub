@@ -14,6 +14,7 @@ Results / evidence / unrun checks: PASS lint, typecheck, build (25 code-split Re
 Next exact action and stop condition: Finish full browser/Worker and unit reruns, release/doc checks; review the complete diff; commit and push only verified PR changes; verify hosted required checks; merge PR #130 using its exact current head SHA. Stop before production deployment.
 Release status: V2.2.1 merged on `origin/main` (`ebeb9bc`); V2.2.2 PR #130 is in active remediation and not yet merged.
 
+- Reviewed unchanged: README.md — trims V2.2.2 release note bullet under 180 chars without altering setup or scripts.
 - Reviewed unchanged: README.md — V2.2.2 release metadata (`1c0c2c9`) alignment and sentence-case wording fix do not alter setup or scripts.
 - Reviewed unchanged: README.md — offline `OfflineRoute` precache, test synchronization, and release note wording update do not alter setup or scripts.
 - Reviewed unchanged: ARCHITECTURE.md — precaching `OfflineRoute` in `sw.js` and scoping the hero water trigger listener preserve Worker, D1, and R2 boundaries.
