@@ -11,15 +11,15 @@ import { reducedMotion } from "./ui";
 
 type Feel = { stiffness: number; damping: number };
 /** Following the pointer, and the slower, looser return to rest (pokemon-cards-css's interaction and snap-back springs). */
-const FOLLOW: Feel = { stiffness: 0.22, damping: 0.48 };
-const SETTLE: Feel = { stiffness: 0.12, damping: 0.36 };
-/** Turning over: quick, with one small overshoot. */
-const TURN: Feel = { stiffness: 0.16, damping: 0.42 };
+const FOLLOW: Feel = { stiffness: 0.066, damping: 0.25 };
+const SETTLE: Feel = { stiffness: 0.01, damping: 0.06 };
+/** Turning over: smooth, with one small overshoot. */
+const TURN: Feel = { stiffness: 0.05, damping: 0.24 };
 /** The glare's sweep across the card when it lands. */
-const SWEEP: Feel = { stiffness: 0.06, damping: 0.24 };
+const SWEEP: Feel = { stiffness: 0.012, damping: 0.1 };
 /** Flying out of the tile (a little overshoot, so it lands) and back into it (no overshoot). */
-const LAUNCH: Feel = { stiffness: 0.14, damping: 0.44 };
-const RETURN: Feel = { stiffness: 0.22, damping: 0.62 };
+const LAUNCH: Feel = { stiffness: 0.012, damping: 0.17 };
+const RETURN: Feel = { stiffness: 0.08, damping: 0.5 };
 /** The tilt at the card's edge, in degrees (pokemon-cards-css divides the offset in percent by 3.5). */
 const TILT = 50 / 3.5;
 
@@ -139,7 +139,7 @@ export function cardMotion(card: HTMLElement): CardMotion {
       glareX.to(88, SWEEP);
       glareY.to(92, SWEEP);
       glare.to(0.75, FOLLOW);
-      timers.push(window.setTimeout(() => { glare.to(0, SETTLE); run(); }, 360));
+      timers.push(window.setTimeout(() => { glare.to(0, SETTLE); run(); }, 650));
       run();
     },
     stop() {

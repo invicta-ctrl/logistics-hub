@@ -2,9 +2,9 @@
 Status: active
 
 Accepted specification: docs/specs/LH-V22-WORKSPACE-OVERHAUL.md
-Idle reason: V2.2.3 (`PR #131`, `f6040ac`) merged to `main` and deployed by Workers Builds; fast-forward checkpoint PR qualifies `main` head for `deploy-gate.mjs` to run `auto-migrate.mjs` (`0039` + `0040`).
-Target root/repo, branch and baseline SHA: invicta-ctrl/logistics-hub; branch `chore/v223-ff-migrate-checkpoint`; baseline `f6040ac` (`main`).
-Working tree / active writers / owned paths: Single writer (`invicta-ctrl/logistics-hub` workspace); owns printing page-count correction (`src/printing.ts`, `src/print-app.ts`, `src/operations-workspace.ts`, `src/worker.ts`), cutout pedestal/defringe (`src/cutout-share.ts`, `src/item-photo.ts`), Team events/logo/contrast (`migrations/0040_team_events_multiday_color_tags.sql`, `src/team-workspace-policy.ts`, `src/team-workspace.ts`, `src/features/team/TeamPage.tsx`), Homespace Personalize tabs (`src/components/ui/sheet.tsx`, `src/features/home/HomespaceModular.tsx`), Self-Service test fix (`src/self-service-app.ts`, `tests/browser/self-service-v19.spec.ts`), and Lighthouse CI fixes (`1496c28`).
+Idle reason: V2.2.4 candidate on `feat/v224-personalize-live-styles-3did-speed` ready for PR checks and fast-forward merge to `main`.
+Target root/repo, branch and baseline SHA: invicta-ctrl/logistics-hub; branch `feat/v224-personalize-live-styles-3did-speed`; baseline `07e3e72` (`main`).
+Working tree / active writers / owned paths: Single writer (`invicta-ctrl/logistics-hub` workspace); owns `src/home.css`, `src/features/home/HomespaceModular.tsx`, `src/card-motion.ts`, `src/staff-ids.ts`, and `src/system-status.ts`.
 PLAN.md / accepted scope and grilling evidence: Owner request (2026-12-18): fix nested card buttons, overhaul Homespace Personalize (live preview, auto-save on, "Save your work?" exit guard, Layout/Density/Theme visual selectors, drag-and-drop widgets, copy fixes), add Notion/AFFiNE Team workspace customization + nested pages/block editor, fix 3D USC ID viewer bug, optimize Worker/Edge caching + add Lighthouse CI, and refactor all 25 routes to React Router 8.
 Local preview command, URL, owned process and verified state (or reason unavailable/inapplicable): `npx wrangler dev --local --port 8791` at `http://127.0.0.1:8791` (isolated local D1/R2).
 Current objective and exclusions: Complete PR #130 on `feat/react-router-workspace-perf`: repair all remaining CI failures, verify the complete candidate, push the fixes, and merge to `main` under the owner's explicit 2026-12-18 authorization. Production Cloudflare D1/R2 writes and deployment remain excluded.
@@ -17,6 +17,9 @@ Release status: V2.2.1 merged on `origin/main` (`ebeb9bc`); V2.2.2 PR #130 is in
 - Reviewed unchanged: ARCHITECTURE.md — restoring the pedestal detail derivative `src` and CSS blend mode preserves Worker, D1, and R2 media boundaries.
 - Reviewed unchanged: README.md — pedestal blend-mode and dark-cover button border fixes do not change setup, scripts, or test commands.
 - Reviewed unchanged: DESIGN.md — pedestal uses `mix-blend-mode: darken` in light mode to hide the `#e8e3dd` box while keeping the V1.16.4 §4.4 detail derivative `src` contract, and dark-cover `+ Add event` keeps primary button colors with a crisp white border.
+- Reviewed unchanged: README.md — V2.2.4 Homespace live styling, 3D card spring speed/preload, and parallel build probe do not alter setup, scripts, or test commands.
+- Reviewed unchanged: ARCHITECTURE.md — parallelizing `/build.json` inside `systemStatus()` and preloading `preloadMyCard()` preserve Worker, D1, R2, and authorization boundaries.
+- Reviewed unchanged: DESIGN.md — Homespace `layout`, `density`, and `mood` CSS rules and restored card flip springs preserve institutional tokens and WCAG AA contrast.
 - Reviewed unchanged: README.md — docs-only fast-forward checkpoint after PR #131 (`f6040ac`) does not alter setup, scripts, or product version.
 - Reviewed unchanged: README.md — V2.2.3 release metadata (`6ab6fd9`) alignment does not alter setup, scripts, or test commands.
 - Reviewed unchanged: README.md — V2.2.3 release metadata (`a56332d`) alignment does not alter setup, scripts, or test commands.

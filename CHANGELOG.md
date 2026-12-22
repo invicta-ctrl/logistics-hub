@@ -2,6 +2,17 @@
 
 A concise index of what changed in each product version/revision and accepted specification amendment. It complements, but does not replace, the authoritative accepted specifications, `docs/PRODUCT_VERSION_GOVERNANCE.md`, and detailed per-version release records. Entries here never independently prove a release was deployed.
 
+## V2.2.4 — Homespace Live Styling, 3D Card Speed & Parallel Diagnostics
+
+[Release record](docs/road-to-v2/releases/v2.2.4.md) · V2.2.4 candidate on `feat/v224-personalize-live-styles-3did-speed`.
+
+### What's new
+
+- Makes Homespace Layout, Density, and Theme choices apply visibly across the hero, cards, metrics, rows, and quick bar in real time.
+- Restores the previous smooth 3D card flip and hover spring timing from before the speed-up change.
+- Preloads your card details and front scan on hover or focus and reduces the opening wait cap from 600 ms to 120 ms.
+- Fetches build metadata in parallel with database and storage health probes to reduce diagnostics wall-clock time.
+
 ## V2.2.3 — Printing Page Correction, Cutout Fix, Multi-Day Events & Personalize
 
 [Release record](docs/road-to-v2/releases/v2.2.3.md) · V2.2.3 candidate (`6ab6fd9`) on `feat/v223-printing-events-cutout-personalize`.

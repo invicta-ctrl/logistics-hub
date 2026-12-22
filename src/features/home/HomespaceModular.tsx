@@ -150,6 +150,7 @@ export function HomespaceModular({
   const teamPollRef = React.useRef<{ refresh: () => Promise<void> } | null>(null);
 
   React.useEffect(() => {
+    onPrefsAppliedRef.current(prefsRef.current);
     const prefsPoll = live<{ prefs: HomespacePrefs }>("/api/staff/home/preferences", {
       interval: 120_000,
       onData: (res) => {
@@ -449,6 +450,8 @@ export function HomespaceModular({
         <button
           key="my_id"
           type="button"
+          onMouseEnter={() => void import("../../staff-ids").then((m) => m.preloadMyCard()).catch(() => undefined)}
+          onFocus={() => void import("../../staff-ids").then((m) => m.preloadMyCard()).catch(() => undefined)}
           onClick={() =>
             void import("../../staff-ids")
               .then((m) => m.openMyCard())

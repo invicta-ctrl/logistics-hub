@@ -60,13 +60,13 @@ function readBuild(value: unknown): Build | null {
   return { version: record.version, commit, builtAt: record.builtAt, migrations: record.migrations as string[], product: commit ? readProduct(record.product) : null };
 }
 
-async function readMigrations(db: D1Database, expected: string[] | null): Promise<MigrationLevel> {
+async function readMigrations(db: D1Database): Promise<MigrationLevel & { names: string[] }> {
   const { results } = await db.prepare("SELECT name, applied_at AS appliedAt FROM d1_migrations ORDER BY id").all<{ name: string; appliedAt: string | null }>();
-  const names = new Set(results.map((row) => row.name));
+  const names = results.map((row) => row.name);
   const latest = results.at(-1);
   // wrangler records the time as "YYYY-MM-DD HH:MM:SS", in UTC.
   const at = latest?.appliedAt && /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/.test(latest.appliedAt) ? `${latest.appliedAt.replace(" ", "T")}Z` : null;
-  return { applied: results.length, latest: latest?.name ?? null, latestAppliedAt: at, pending: expected ? expected.filter((name) => !names.has(name)) : null };
+  return { applied: results.length, latest: latest?.name ?? null, latestAppliedAt: at, pending: null, names };
 }
 
 export const BUCKETS = [
@@ -76,20 +76,29 @@ export const BUCKETS = [
 ] as const;
 
 export async function systemStatus(env: Bindings, origin: string): Promise<SystemStatus> {
-  const buildProbe = probe("build", async () => readBuild(await (await env.ASSETS.fetch(new Request(new URL("/build.json", origin)))).json().catch(() => null)));
-  const build = await buildProbe;
-  const known = build.ok ? build.value : null;
-  const [ping, migrations, state, ...buckets] = await Promise.all([
+  const [build, ping, migrations, state, ...buckets] = await Promise.all([
+    probe("build", async () => readBuild(await (await env.ASSETS.fetch(new Request(new URL("/build.json", origin)))).json().catch(() => null))),
     probe("database", () => env.DB.prepare("SELECT 1 AS ok").first()),
-    probe("migrations", () => readMigrations(env.DB, known?.migrations ?? null)),
+    probe("migrations", () => readMigrations(env.DB)),
     probe("self-service", () => selfServiceState(env.DB)),
     // A key that never exists: the answer is "nothing there", which proves the bucket is reachable and costs no data.
     ...BUCKETS.map((bucket) => probe(bucket.id, () => env[bucket.id].get("health-check-never-stored")))
   ]);
+  const known = build.ok ? build.value : null;
+  const migrationLevel: MigrationLevel | null = migrations.ok
+    ? {
+        applied: migrations.value.applied,
+        latest: migrations.value.latest,
+        latestAppliedAt: migrations.value.latestAppliedAt,
+        pending: known?.migrations
+          ? known.migrations.filter((name) => !migrations.value.names.includes(name))
+          : null
+      }
+    : null;
   return {
     checkedAt: new Date().toISOString(),
     build: known,
-    database: { ok: ping.ok, ms: ping.ms, migrations: migrations.ok ? migrations.value : null },
+    database: { ok: ping.ok, ms: ping.ms, migrations: migrationLevel },
     storage: BUCKETS.map((bucket, index) => ({ ...bucket, ok: buckets[index]!.ok, ms: buckets[index]!.ms })),
     selfService: state.ok ? state.value : null
   };

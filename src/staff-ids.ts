@@ -364,7 +364,7 @@ export async function openCard(person: Who, opening: Opening): Promise<void> {
     const front = loadSide("front");
     void front.then(warmBack, () => undefined);
     // A failed side says so on the card itself, with its own "Try again".
-    await Promise.race([front.catch(() => undefined), new Promise((resolve) => window.setTimeout(resolve, 600))]);
+    await Promise.race([front.catch(() => undefined), new Promise((resolve) => window.setTimeout(resolve, 120))]);
   }
   flight.style.setProperty("--ratio", String(ratio(shown)));
   motion.turn(0, false);
@@ -818,6 +818,23 @@ export function importArchive(host: HTMLElement, existing: Existing, done: () =>
 export function cardSource(card: Card): Html {
   const sources = [card.sourceFront, card.sourceBack].filter(Boolean).map((source) => source!.split("/").at(-1));
   return html`Added ${formatDateTime(card.createdAt)}${card.createdBy ? ` by ${card.createdBy}` : ""}${sources.length ? html` from <span class="mono">${sources.join(" and ")}</span>` : ""}.`;
+}
+
+/** Preloads the signed-in user's USC ID metadata and front scan on hover/focus so opening feels instant. */
+export function preloadMyCard(): void {
+  if (!myCardCache || Date.now() - myCardCache.at >= KEEP_MS) {
+    const promise = api<MyCardPayload>("/api/staff/me/id").catch((error) => {
+      myCardCache = null;
+      throw error;
+    });
+    myCardCache = { at: Date.now(), promise };
+  }
+  void myCardCache.promise.then(({ person, card }) => {
+    if (!card) return;
+    void scan(person.id, card.mediaId, "front", "/api/staff/me/id/front")
+      .then(() => scan(person.id, card.mediaId, "back", "/api/staff/me/id/back"))
+      .catch(() => undefined);
+  }, () => undefined);
 }
 
 /** Opens the signed-in user's own linked USC ID card from anywhere in the Hub. */

@@ -232,33 +232,130 @@ a.home-card__name:hover { color: var(--brand); }
   gap: var(--space-4);
 }
 
+/* Layout modes: apply unmistakably to the whole Homespace grid, KPIs, and widgets. */
+.home[data-home-layout="focus"] {
+  grid-template-columns: minmax(0, 1fr);
+  max-width: 58rem;
+  margin-inline: auto;
+}
+.home[data-home-layout="focus"] .home-kpis {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
 .home[data-home-layout="focus"] .home-widgets {
   grid-template-columns: minmax(0, 1fr);
 }
 
+.home[data-home-layout="dense"] {
+  gap: var(--space-2);
+}
+@media (min-width: 1181px) {
+  .home[data-home-layout="dense"] {
+    grid-template-columns: minmax(0, 1.6fr) minmax(18rem, 0.7fr);
+  }
+}
+.home[data-home-layout="dense"] .home-kpis {
+  gap: var(--space-2);
+}
 .home[data-home-layout="dense"] .home-widgets {
   grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
-  gap: var(--space-3);
+  gap: var(--space-2);
 }
 
-.home[data-home-density="compact"] .home-widget,
-.home[data-home-density="compact"] .home-kpi {
+/* Density modes: apply across groups, KPIs, rows, and list spacing. */
+.home[data-home-density="compact"] {
+  gap: var(--space-2);
+}
+.home[data-home-density="compact"] > .home-group,
+.home[data-home-density="compact"] .home-context > .home-group {
+  gap: var(--space-2);
   padding: var(--space-3);
 }
+.home[data-home-density="compact"] .home-widget,
+.home[data-home-density="compact"] .home-kpi {
+  padding: var(--space-2) var(--space-3);
+}
+.home[data-home-density="compact"] .home-row {
+  min-height: 2.25rem;
+  padding: var(--space-1) var(--space-2);
+}
+.home[data-home-density="compact"] .home-later {
+  padding-block: var(--space-1);
+}
+.home[data-home-density="compact"] .home-reason + .home-reason {
+  margin-top: var(--space-2);
+}
 
+.home[data-home-density="comfortable"] {
+  gap: var(--space-5);
+}
+.home[data-home-density="comfortable"] > .home-group,
+.home[data-home-density="comfortable"] .home-context > .home-group {
+  padding: var(--space-5);
+}
+
+/* Theme modes: unmistakably distinct surfaces, borders, and accents in light & dark mode. */
+.home[data-home-mood="classic"] .home-hero {
+  padding: var(--space-4);
+  border: 1px solid var(--line);
+  border-top: 3px solid var(--brand);
+  border-radius: var(--radius-xl);
+  background: var(--surface);
+}
+
+.home[data-home-mood="paper"] {
+  padding: var(--space-4);
+  border-radius: var(--radius-xl);
+  background: color-mix(in srgb, var(--subtle) 80%, var(--surface));
+}
 .home[data-home-mood="paper"] .home-hero {
-  background: var(--subtle);
+  padding: var(--space-4);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-xl);
+  background: linear-gradient(135deg, var(--subtle), var(--surface));
+}
+.home[data-home-mood="paper"] > .home-group,
+.home[data-home-mood="paper"] .home-context > .home-group,
+.home[data-home-mood="paper"] .home-kpi,
+.home[data-home-mood="paper"] .home-tile {
+  box-shadow: 0 1px 3px rgb(28 18 20 / 6%);
 }
 
 .home[data-home-mood="minimal"] .home-hero {
-  background: transparent;
-  border-color: transparent;
   padding-inline: 0;
+  border-color: transparent;
+  background: transparent;
+}
+.home[data-home-mood="minimal"] > .home-group,
+.home[data-home-mood="minimal"] .home-context > .home-group,
+.home[data-home-mood="minimal"] .home-kpi,
+.home[data-home-mood="minimal"] .home-tile,
+.home[data-home-mood="minimal"] .home-modular .rounded-xl {
+  border-color: transparent;
+  border-bottom: 1px solid var(--line);
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.home[data-home-mood="minimal"] .home-quickbar__link--active {
+  border-bottom-color: var(--text);
+  color: var(--text);
 }
 
 .home[data-home-mood="forest"] .home-hero {
-  border-color: var(--line-ok);
-  background: color-mix(in srgb, var(--ok-tint) 45%, var(--surface));
+  padding: var(--space-4);
+  border: 1px solid var(--line-ok);
+  border-radius: var(--radius-xl);
+  background: color-mix(in srgb, var(--ok-tint) 55%, var(--surface));
+}
+.home[data-home-mood="forest"] > .home-group,
+.home[data-home-mood="forest"] .home-context > .home-group,
+.home[data-home-mood="forest"] .home-kpi,
+.home[data-home-mood="forest"] .home-tile {
+  border-color: color-mix(in srgb, var(--line-ok) 65%, var(--line));
+}
+.home[data-home-mood="forest"] .home-quickbar__link--active {
+  border-bottom-color: var(--ok);
+  color: var(--ok);
 }
 
 /* Smooth real-time transitions for Personalize previews (layout, density, theme, widgets). */
