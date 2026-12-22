@@ -380,6 +380,29 @@ export async function operationsWorkspace(): Promise<void> {
             </form>
           </section>
 
+          <section class="op-sheet-section" aria-labelledby="sheet-pages-title">
+            <h3 id="sheet-pages-title">Correct pages printed</h3>
+            <p class="op-note">Use this if a 1-page upload was printed multiple times or actual printed pages differed from submission.</p>
+            <form class="op-sheet-form" id="sheet-pages-form">
+              <div class="op-sheet-form__row">
+                <div class="field">
+                  <label for="sheet-pages-count">Actual pages printed</label>
+                  <input id="sheet-pages-count" name="pages" type="number" inputmode="numeric" min="1" max="500" step="1" value="${job.pages}" required />
+                </div>
+                <div class="field">
+                  <label for="sheet-pages-note">Reason (optional)</label>
+                  <input id="sheet-pages-note" name="note" maxlength="300" autocomplete="off" placeholder="e.g. 1-page file printed 5 copies" />
+                </div>
+              </div>
+              <div style="display:flex;flex-wrap:wrap;gap:.75rem;align-items:center">
+                <button type="submit" class="button button--secondary">Update pages</button>
+                <span class="muted" id="sheet-pages-preview">
+                  ${job.usageType === "USC" ? "₱0 (USC — no charge)" : `Total: ${formatPesos(job.totalCentavos)} (${formatPesos(job.rateCentavos)} / page)`}
+                </span>
+              </div>
+            </form>
+          </section>
+
           <section class="op-sheet-section" aria-labelledby="sheet-payment-title">
             <h3 id="sheet-payment-title">Cash payment (cash only)</h3>
             ${job.usageType === "USC"
@@ -454,6 +477,40 @@ export async function operationsWorkspace(): Promise<void> {
           await refresh();
           await openJobSheet(jobId);
           toast("Fulfillment status saved.", "ok");
+        } catch (error) {
+          toast(failure(error), "error");
+        }
+      });
+
+      dialogEl.querySelector<HTMLInputElement>("#sheet-pages-count")?.addEventListener("input", (event) => {
+        const val = Number((event.currentTarget as HTMLInputElement).value);
+        const preview = dialogEl.querySelector<HTMLElement>("#sheet-pages-preview");
+        if (!preview) return;
+        if (job.usageType === "USC") {
+          preview.textContent = "₱0 (USC — no charge)";
+        } else if (Number.isInteger(val) && val >= 1 && val <= 500) {
+          preview.textContent = `Total: ${formatPesos(val * job.rateCentavos)} (${formatPesos(job.rateCentavos)} / page)`;
+        } else {
+          preview.textContent = "Enter 1–500 pages";
+        }
+      });
+
+      dialogEl.querySelector<HTMLFormElement>("#sheet-pages-form")?.addEventListener("submit", async (event) => {
+        event.preventDefault();
+        const form = new FormData(event.currentTarget as HTMLFormElement);
+        const pages = Number(form.get("pages"));
+        if (!Number.isInteger(pages) || pages < 1 || pages > 500) {
+          toast("Enter a whole number of pages from 1 to 500.", "error");
+          return;
+        }
+        try {
+          await api(`/api/staff/printing/${jobId}/pages`, {
+            method: "PATCH",
+            body: JSON.stringify({ pages, note: form.get("note") || null })
+          });
+          await refresh();
+          await openJobSheet(jobId);
+          toast("Page count updated.", "ok");
         } catch (error) {
           toast(failure(error), "error");
         }

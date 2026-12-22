@@ -247,4 +247,59 @@ describe("Personal Homespace & Shared DoL Team Workspace", () => {
     expect(listAfter.pages.map((p) => p.id)).toEqual([]);
     expect(c.id).toBeTruthy();
   });
+
+  it("defaults workspace icon to DoL logo and supports multi-day, colored, tagged, editable events", async () => {
+    const defSettings = parseTeamWorkspaceSettings({});
+    expect(defSettings.icon).toBe("dol-logo");
+
+    const badDate = await as(staffCookie, "/api/staff/team/events", "POST", {
+      title: "Inverted range",
+      eventDate: "2026-12-25",
+      endDate: "2026-12-20"
+    });
+    expect(badDate.status).toBe(400);
+
+    const createdRes = await as(staffCookie, "/api/staff/team/events", "POST", {
+      title: "University Days",
+      eventDate: "2026-12-22",
+      endDate: "2026-12-25",
+      startTime: "08:00",
+      endTime: "17:00",
+      category: "EVENT",
+      color: "gold",
+      tags: ["Campus", "logistics", "campus"]
+    });
+    expect(createdRes.status).toBe(201);
+    const { id } = await createdRes.json() as { id: string };
+
+    const overview = await (await as(staffCookie, "/api/staff/team")).json() as {
+      events: Array<{ id: string; endDate: string | null; color: string | null; tags: string[]; startTime: string | null; endTime: string | null }>;
+    };
+    const ev = overview.events.find((e) => e.id === id);
+    expect(ev).toMatchObject({
+      endDate: "2026-12-25",
+      color: "gold",
+      tags: ["Campus", "logistics"],
+      startTime: "08:00",
+      endTime: "17:00"
+    });
+
+    const patchRes = await as(staffCookie, `/api/staff/team/events/${id}`, "PATCH", {
+      title: "University Days Extended",
+      endDate: "2026-12-26",
+      color: "forest",
+      tags: ["Updated"]
+    });
+    expect(patchRes.status).toBe(200);
+
+    const after = await (await as(staffCookie, "/api/staff/team")).json() as {
+      events: Array<{ id: string; title: string; endDate: string | null; color: string | null; tags: string[] }>;
+    };
+    expect(after.events.find((e) => e.id === id)).toMatchObject({
+      title: "University Days Extended",
+      endDate: "2026-12-26",
+      color: "forest",
+      tags: ["Updated"]
+    });
+  });
 });

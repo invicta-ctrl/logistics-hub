@@ -1223,7 +1223,8 @@ export async function selfService(): Promise<void> {
     if (open) {
       event.preventDefault();
       const next = { screen: (open.dataset.screen as Screen) ?? "item", item: open.dataset.openItem!, loan: null };
-      withTransition(() => go(next), next.screen === "item" ? open.querySelector<HTMLElement>(".item-visual") : null);
+      if (next.screen === "item") withTransition(() => go(next), open.querySelector<HTMLElement>(".item-visual"));
+      else go(next);
       return;
     }
     const openLoan = target.closest<HTMLAnchorElement>("[data-open-loan]");

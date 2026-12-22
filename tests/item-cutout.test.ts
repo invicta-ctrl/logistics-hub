@@ -399,4 +399,19 @@ describe("subjectCrop (display-only trim of a new cutout)", () => {
     expect(subjectCrop(picture(100, 100, [[50, 50, 52, 52, 255]]), 100, 100, full)).toBeNull();
     expect(subjectCrop(picture(100, 100, [[2, 2, 98, 98, 255]]), 100, 100, full)).toBeNull();
   });
+
+  it("strips faint haze, solidifies foreground, and defringes semi-transparent edges", async () => {
+    const { cleanCutoutRgba } = await import("../src/cutout-share");
+    // 3x1 strip: [haze alpha=10, white-fringed edge alpha=128, solid red alpha=250]
+    const data = new Uint8ClampedArray([
+      220, 220, 220, 10,
+      250, 240, 240, 128,
+      180, 20, 20, 250
+    ]);
+    cleanCutoutRgba(data, 3, 1);
+    expect(data[3]).toBe(0);
+    expect(data[11]).toBe(255);
+    // Edge pixel RGB should be pulled strongly toward the neighboring solid red pixel.
+    expect(data[5]!).toBeLessThan(120);
+  });
 });

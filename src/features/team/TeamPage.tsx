@@ -7,6 +7,7 @@ import {
   Columns3,
   List as ListIcon,
   Megaphone,
+  Pencil,
   Plus,
   SlidersHorizontal,
   Table2,
@@ -23,11 +24,14 @@ import { TabsList, TabsTrigger } from "../../components/ui/tabs";
 import { initials, type Session } from "../../staff-shell";
 import {
   TEAM_COVER_STYLES,
+  TEAM_EVENT_COLOR_META,
+  TEAM_EVENT_COLORS,
   TEAM_ICONS,
   TEAM_SECTIONS,
   TEAM_TASK_VIEWS,
   type TeamBlock,
   type TeamCoverStyle,
+  type TeamEventColor,
   type TeamSectionId,
   type TeamTaskView,
   type TeamWorkspaceSettings,
@@ -65,9 +69,12 @@ type TeamEvent = {
   title: string;
   notes: string | null;
   eventDate: string;
+  endDate: string | null;
   startTime: string | null;
   endTime: string | null;
   category: string;
+  color: TeamEventColor | null;
+  tags: string[];
   ownerId: string | null;
   ownerName: string | null;
 };
@@ -149,10 +156,17 @@ export function TeamPage({ session }: { session: Session }) {
   const [addingTask, setAddingTask] = React.useState(false);
 
   const [eventSheetOpen, setEventSheetOpen] = React.useState(false);
+  const [editingEventId, setEditingEventId] = React.useState<string | null>(null);
   const [evTitle, setEvTitle] = React.useState("");
   const [evDate, setEvDate] = React.useState(today);
+  const [evMultiDay, setEvMultiDay] = React.useState(false);
+  const [evEndDate, setEvEndDate] = React.useState(today);
   const [evTime, setEvTime] = React.useState("");
+  const [evEndTime, setEvEndTime] = React.useState("");
   const [evCategory, setEvCategory] = React.useState("GENERAL");
+  const [evColor, setEvColor] = React.useState<TeamEventColor>("maroon");
+  const [evTags, setEvTags] = React.useState<string[]>([]);
+  const [evTagInput, setEvTagInput] = React.useState("");
   const [evNotes, setEvNotes] = React.useState("");
   const [savingEvent, setSavingEvent] = React.useState(false);
 
@@ -323,27 +337,93 @@ export function TeamPage({ session }: { session: Session }) {
     }
   }
 
+  function openNewEvent(date: string) {
+    setEditingEventId(null);
+    setEvTitle("");
+    setEvDate(date);
+    setEvMultiDay(false);
+    setEvEndDate(date);
+    setEvTime("");
+    setEvEndTime("");
+    setEvCategory("GENERAL");
+    setEvColor("maroon");
+    setEvTags([]);
+    setEvTagInput("");
+    setEvNotes("");
+    setEventSheetOpen(true);
+  }
+
+  function openEditEvent(ev: TeamEvent) {
+    setEditingEventId(ev.id);
+    setEvTitle(ev.title);
+    setEvDate(ev.eventDate);
+    setEvMultiDay(Boolean(ev.endDate && ev.endDate > ev.eventDate));
+    setEvEndDate(ev.endDate ?? ev.eventDate);
+    setEvTime(ev.startTime ?? "");
+    setEvEndTime(ev.endTime ?? "");
+    setEvCategory(ev.category);
+    setEvColor(ev.color ?? "maroon");
+    setEvTags(ev.tags ?? []);
+    setEvTagInput("");
+    setEvNotes(ev.notes ?? "");
+    setEventSheetOpen(true);
+  }
+
+  function addEventTag(raw: string) {
+    const clean = raw.replace(/,/g, "").trim().slice(0, 24);
+    if (!clean) return;
+    setEvTags((prev) => {
+      if (prev.length >= 6 || prev.some((t) => t.toLowerCase() === clean.toLowerCase())) return prev;
+      return [...prev, clean];
+    });
+    setEvTagInput("");
+  }
+
   async function saveEvent(e: React.FormEvent) {
     e.preventDefault();
     if (!evTitle.trim()) return;
+    if (evMultiDay && evEndDate < evDate) {
+      toast("End date must be on or after the start date.", "error");
+      return;
+    }
+    const finalTags = evTagInput.trim()
+      ? [...evTags, evTagInput.trim().slice(0, 24)].filter((t, i, arr) => arr.findIndex((x) => x.toLowerCase() === t.toLowerCase()) === i).slice(0, 6)
+      : evTags;
     setSavingEvent(true);
     try {
-      await api("/api/staff/team/events", {
-        method: "POST",
-        body: JSON.stringify({
-          title: evTitle.trim(),
-          eventDate: evDate,
-          startTime: evTime || null,
-          category: evCategory,
-          notes: evNotes.trim() || null
-        })
-      });
+      const payload = {
+        title: evTitle.trim(),
+        eventDate: evDate,
+        endDate: evMultiDay && evEndDate > evDate ? evEndDate : null,
+        startTime: evTime || null,
+        endTime: evEndTime || null,
+        category: evCategory,
+        color: evColor,
+        tags: finalTags,
+        notes: evNotes.trim() || null
+      };
+      if (editingEventId) {
+        await api(`/api/staff/team/events/${encodeURIComponent(editingEventId)}`, {
+          method: "PATCH",
+          body: JSON.stringify(payload)
+        });
+        toast("Event updated.");
+      } else {
+        await api("/api/staff/team/events", {
+          method: "POST",
+          body: JSON.stringify(payload)
+        });
+        toast("Event added.");
+      }
       setEventSheetOpen(false);
+      setEditingEventId(null);
       setEvTitle("");
       setEvTime("");
+      setEvEndTime("");
+      setEvTags([]);
+      setEvTagInput("");
       setEvNotes("");
       await pollRef.current?.refresh();
-      toast("Event added.");
     } catch (err) {
       toast(failure(err), "error");
     } finally {
@@ -372,11 +452,14 @@ export function TeamPage({ session }: { session: Session }) {
   const [year, month] = currentMonth.split("-").map(Number) as [number, number];
   const firstDay = new Date(Date.UTC(year, month - 1, 1));
   const startGrid = new Date(Date.UTC(year, month - 1, 1 - firstDay.getUTCDay()));
-  const eventDays = new Set(data?.events.map((e) => e.eventDate) ?? []);
+  const eventOccursOnDay = (ev: TeamEvent, iso: string) => {
+    const end = ev.endDate && ev.endDate > ev.eventDate ? ev.endDate : ev.eventDate;
+    return iso >= ev.eventDate && iso <= end;
+  };
   const taskDays = new Set(data?.tasks.filter((t) => t.status !== "DONE" && t.dueDate).map((t) => t.dueDate!) ?? []);
   const loanDays = new Set(data?.linkedLoans.map((l) => l.returnBy.slice(0, 10)) ?? []);
 
-  const dayEvents = (data?.events ?? []).filter((e) => e.eventDate === selectedDay);
+  const dayEvents = (data?.events ?? []).filter((e) => eventOccursOnDay(e, selectedDay));
   const dayTasks = (data?.tasks ?? []).filter((t) => t.dueDate === selectedDay && t.status !== "DONE");
   const dayLoans = (data?.linkedLoans ?? []).filter((l) => l.returnBy.slice(0, 10) === selectedDay);
 
@@ -386,19 +469,26 @@ export function TeamPage({ session }: { session: Session }) {
   };
 
   const hasSection = (id: TeamSectionId) => settings.visibleSections.includes(id);
+  const darkCover = settings.coverStyle === "maroon" || settings.coverStyle === "forest" || settings.coverStyle === "slate";
+  const renderWorkspaceIcon = (icon: string, imgClass: string) =>
+    icon === "dol-logo" ? (
+      <img src="/brand/dol-mark.png" alt="Department of Logistics logo" className={`${imgClass} object-contain`} />
+    ) : (
+      icon
+    );
 
   return (
     <div className="space-y-5">
       <header className={`rounded-2xl p-5 transition-colors ${COVER_CLASSES[settings.coverStyle]}`}>
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="flex items-start gap-3">
-            <span className="grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-black/15 text-2xl" aria-hidden="true">
-              {settings.icon}
+            <span className={`grid h-12 w-12 shrink-0 place-items-center rounded-xl text-2xl ${darkCover ? "bg-white/15" : "bg-black/10"}`} aria-hidden="true">
+              {renderWorkspaceIcon(settings.icon, "h-8 w-8")}
             </span>
             <div>
               <h1 className="font-serif text-3xl font-medium tracking-tight">{settings.title}</h1>
-              <p className="mt-1 text-sm opacity-85">{settings.tagline}</p>
-              <p className="mt-1 text-xs opacity-75">
+              <p className="mt-1 text-sm opacity-90">{settings.tagline}</p>
+              <p className="mt-1 text-xs opacity-80">
                 {data
                   ? `${data.members.length} DoL members · ${openCount} open ${openCount === 1 ? "task" : "tasks"} · ${data.events.length} scheduled ${data.events.length === 1 ? "event" : "events"} · ${pages.length} shared ${pages.length === 1 ? "page" : "pages"}`
                   : "Shared tasks, calendar, and living docs across all Department of Logistics accounts."}
@@ -406,7 +496,7 @@ export function TeamPage({ session }: { session: Session }) {
             </div>
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            <p ref={statusRef} className="live-status text-xs font-medium opacity-80" aria-live="polite">
+            <p ref={statusRef} className={`live-status text-xs font-medium ${darkCover ? "!text-white/90" : "text-muted"}`} aria-live="polite">
               Connecting…
             </p>
             <Button type="button" variant="secondary" size="sm" onClick={() => setCustomizeOpen(true)}>
@@ -416,10 +506,8 @@ export function TeamPage({ session }: { session: Session }) {
             <Button
               variant="primary"
               size="sm"
-              onClick={() => {
-                setEvDate(selectedDay);
-                setEventSheetOpen(true);
-              }}
+              className={darkCover ? "bg-white/15 text-white border border-white/30 hover:bg-white/25" : undefined}
+              onClick={() => openNewEvent(selectedDay)}
             >
               <Plus className="h-3.5 w-3.5" />
               Add event
@@ -720,22 +808,36 @@ export function TeamPage({ session }: { session: Session }) {
                         const iso = d.toISOString().slice(0, 10);
                         const outside = iso.slice(0, 7) !== currentMonth;
                         const selected = iso === selectedDay;
+                        const cellEvents = (data?.events ?? []).filter((e) => eventOccursOnDay(e, iso));
                         return (
                           <button
                             key={iso}
                             type="button"
                             onClick={() => setSelectedDay(iso)}
-                            className={`grid min-h-11 content-between rounded-lg border p-1 text-left text-xs tabular-nums transition-colors cursor-pointer ${
+                            className={`grid min-h-12 content-between rounded-lg border p-1 text-left text-xs tabular-nums transition-colors cursor-pointer ${
                               selected
                                 ? "border-brand bg-brand-tint text-brand font-semibold"
                                 : "border-border bg-paper text-ink hover:border-border-strong hover:bg-surface"
                             } ${outside ? "opacity-45" : ""}`}
                           >
                             <span>{d.getUTCDate()}</span>
-                            <span className="flex flex-wrap gap-0.5">
-                              {eventDays.has(iso) ? <span className="h-1.5 w-1.5 rounded-full bg-brand" title="Team event" /> : null}
-                              {taskDays.has(iso) ? <span className="h-1.5 w-1.5 rounded-full bg-gold" title="Task due" /> : null}
-                              {loanDays.has(iso) ? <span className="h-1.5 w-1.5 rounded-full bg-ok" title="Loan return" /> : null}
+                            <span className="flex flex-col gap-0.5">
+                              {cellEvents.slice(0, 2).map((ev) => {
+                                const swatch = TEAM_EVENT_COLOR_META[ev.color ?? "maroon"];
+                                const isSpan = Boolean(ev.endDate && ev.endDate > ev.eventDate);
+                                return (
+                                  <span
+                                    key={ev.id}
+                                    title={`${ev.title}${isSpan ? ` (${formatDate(ev.eventDate)} – ${formatDate(ev.endDate!)})` : ""}`}
+                                    className={`block h-1.5 rounded-full ${swatch.bar} ${isSpan ? "w-full" : "w-3/4"}`}
+                                  />
+                                );
+                              })}
+                              <span className="flex flex-wrap gap-0.5">
+                                {cellEvents.length > 2 ? <span className="text-[9px] leading-none text-muted">+{cellEvents.length - 2}</span> : null}
+                                {taskDays.has(iso) ? <span className="h-1.5 w-1.5 rounded-full bg-gold" title="Task due" /> : null}
+                                {loanDays.has(iso) ? <span className="h-1.5 w-1.5 rounded-full bg-ok" title="Loan return" /> : null}
+                              </span>
                             </span>
                           </button>
                         );
@@ -748,10 +850,7 @@ export function TeamPage({ session }: { session: Session }) {
                         <Button
                           variant="ghost"
                           size="sm"
-                          onClick={() => {
-                            setEvDate(selectedDay);
-                            setEventSheetOpen(true);
-                          }}
+                          onClick={() => openNewEvent(selectedDay)}
                         >
                           <Plus className="h-3.5 w-3.5" />
                           Event on this day
@@ -761,17 +860,50 @@ export function TeamPage({ session }: { session: Session }) {
                         <p className="text-xs text-muted">Nothing scheduled for this day.</p>
                       ) : (
                         <div className="grid gap-1.5">
-                          {dayEvents.map((ev) => (
-                            <div key={ev.id} className="flex items-center justify-between gap-2 rounded-lg bg-subtle px-2.5 py-1.5 text-xs">
-                              <span>
-                                <strong className="text-ink">{ev.title}</strong>
-                                {ev.startTime ? ` · ${ev.startTime}` : ""} <Badge>{ev.category}</Badge>
-                              </span>
-                              <Button variant="ghost" size="icon" onClick={() => void removeEvent(ev.id)} aria-label={`Delete ${ev.title}`}>
-                                <X className="h-3.5 w-3.5" />
-                              </Button>
-                            </div>
-                          ))}
+                          {dayEvents.map((ev) => {
+                            const swatch = TEAM_EVENT_COLOR_META[ev.color ?? "maroon"];
+                            const isMulti = Boolean(ev.endDate && ev.endDate > ev.eventDate);
+                            const timeLabel = ev.startTime
+                              ? ev.endTime
+                                ? `${ev.startTime} – ${ev.endTime}`
+                                : ev.startTime
+                              : null;
+                            return (
+                              <div key={ev.id} className="flex items-start justify-between gap-2 rounded-lg border border-border bg-subtle px-2.5 py-2 text-xs">
+                                <div className="min-w-0 space-y-1">
+                                  <div className="flex flex-wrap items-center gap-1.5">
+                                    <span className={`h-2.5 w-2.5 shrink-0 rounded-full ${swatch.dot}`} aria-hidden="true" />
+                                    <strong className="text-ink">{ev.title}</strong>
+                                    {timeLabel ? <span className="text-muted">· {timeLabel}</span> : null}
+                                    <Badge>{ev.category}</Badge>
+                                  </div>
+                                  {isMulti ? (
+                                    <p className="text-[11px] text-muted">
+                                      Multi-day: {formatDate(ev.eventDate)} – {formatDate(ev.endDate!)}
+                                    </p>
+                                  ) : null}
+                                  {ev.tags?.length ? (
+                                    <div className="flex flex-wrap gap-1">
+                                      {ev.tags.map((tag) => (
+                                        <span key={tag} className={`rounded-full border px-2 py-0.5 text-[10px] font-medium ${swatch.chip}`}>
+                                          #{tag}
+                                        </span>
+                                      ))}
+                                    </div>
+                                  ) : null}
+                                  {ev.notes ? <p className="text-[11px] text-muted line-clamp-2">{ev.notes}</p> : null}
+                                </div>
+                                <div className="flex shrink-0 items-center gap-0.5">
+                                  <Button variant="ghost" size="icon" onClick={() => openEditEvent(ev)} aria-label={`Edit ${ev.title}`}>
+                                    <Pencil className="h-3.5 w-3.5" />
+                                  </Button>
+                                  <Button variant="ghost" size="icon" onClick={() => void removeEvent(ev.id)} aria-label={`Delete ${ev.title}`}>
+                                    <X className="h-3.5 w-3.5" />
+                                  </Button>
+                                </div>
+                              </div>
+                            );
+                          })}
                           {dayTasks.map((t) => (
                             <div key={t.id} className="flex items-center justify-between gap-2 rounded-lg bg-subtle px-2.5 py-1.5 text-xs">
                               <span>
@@ -852,12 +984,13 @@ export function TeamPage({ session }: { session: Session }) {
                 <button
                   key={emoji}
                   type="button"
+                  aria-label={emoji === "dol-logo" ? "Department of Logistics logo" : `Icon ${emoji}`}
                   onClick={() => updateSettingsLive({ ...settings, icon: emoji })}
                   className={`grid h-9 w-9 place-items-center rounded-lg border text-lg cursor-pointer ${
                     settings.icon === emoji ? "border-brand bg-brand-tint" : "border-border bg-surface hover:bg-hover"
                   }`}
                 >
-                  {emoji}
+                  {renderWorkspaceIcon(emoji, "h-6 w-6")}
                 </button>
               ))}
             </div>
@@ -927,7 +1060,15 @@ export function TeamPage({ session }: { session: Session }) {
         </div>
       </Sheet>
 
-      <Sheet open={eventSheetOpen} onOpenChange={setEventSheetOpen} kicker="DoL Team" title="New calendar event">
+      <Sheet
+        open={eventSheetOpen}
+        onOpenChange={(open) => {
+          setEventSheetOpen(open);
+          if (!open) setEditingEventId(null);
+        }}
+        kicker="DoL Team"
+        title={editingEventId ? "Edit calendar event" : "New calendar event"}
+      >
         <form onSubmit={(e) => void saveEvent(e)} className="grid gap-4">
           <div className="grid gap-1.5">
             <label htmlFor="ev-title" className="text-xs font-medium text-ink">
@@ -935,19 +1076,123 @@ export function TeamPage({ session }: { session: Session }) {
             </label>
             <Input id="ev-title" value={evTitle} onChange={(e) => setEvTitle(e.target.value)} maxLength={140} required />
           </div>
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <div className="flex items-center justify-between rounded-lg border border-border bg-paper px-3 py-2">
+            <div>
+              <p className="text-xs font-medium text-ink">Multi-day event</p>
+              <p className="text-[11px] text-muted">Span this event across multiple calendar days.</p>
+            </div>
+            <Switch
+              checked={evMultiDay}
+              aria-label="Multi-day event"
+              onCheckedChange={(checked) => {
+                setEvMultiDay(checked);
+                if (checked && evEndDate < evDate) setEvEndDate(evDate);
+              }}
+            />
+          </div>
+          <div className={`grid grid-cols-1 gap-3 ${evMultiDay ? "sm:grid-cols-2" : ""}`}>
             <div className="grid gap-1.5">
               <label htmlFor="ev-date" className="text-xs font-medium text-ink">
-                Date
+                {evMultiDay ? "Start date" : "Date"}
               </label>
-              <Input id="ev-date" type="date" value={evDate} onChange={(e) => setEvDate(e.target.value)} required />
+              <Input
+                id="ev-date"
+                type="date"
+                value={evDate}
+                onChange={(e) => {
+                  const next = e.target.value;
+                  setEvDate(next);
+                  if (evEndDate < next) setEvEndDate(next);
+                }}
+                required
+              />
             </div>
+            {evMultiDay ? (
+              <div className="grid gap-1.5">
+                <label htmlFor="ev-end-date" className="text-xs font-medium text-ink">
+                  End date
+                </label>
+                <Input id="ev-end-date" type="date" min={evDate} value={evEndDate} onChange={(e) => setEvEndDate(e.target.value)} required />
+              </div>
+            ) : null}
+          </div>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div className="grid gap-1.5">
               <label htmlFor="ev-time" className="text-xs font-medium text-ink">
                 Start time (optional)
               </label>
               <Input id="ev-time" type="time" value={evTime} onChange={(e) => setEvTime(e.target.value)} />
             </div>
+            <div className="grid gap-1.5">
+              <label htmlFor="ev-end-time" className="text-xs font-medium text-ink">
+                End time (optional)
+              </label>
+              <Input id="ev-end-time" type="time" value={evEndTime} onChange={(e) => setEvEndTime(e.target.value)} />
+            </div>
+          </div>
+          <div className="space-y-1.5">
+            <p className="text-xs font-medium text-ink">Color</p>
+            <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Event color">
+              {TEAM_EVENT_COLORS.map((colorKey) => {
+                const meta = TEAM_EVENT_COLOR_META[colorKey];
+                const active = evColor === colorKey;
+                return (
+                  <button
+                    key={colorKey}
+                    type="button"
+                    role="radio"
+                    aria-checked={active}
+                    onClick={() => setEvColor(colorKey)}
+                    className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium transition-colors cursor-pointer ${
+                      active ? "border-brand bg-brand-tint/40 ring-1 ring-brand text-ink" : "border-border bg-surface text-muted hover:text-ink"
+                    }`}
+                  >
+                    <span className={`h-2.5 w-2.5 rounded-full ${meta.dot}`} aria-hidden="true" />
+                    {meta.label}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+          <div className="grid gap-1.5">
+            <label htmlFor="ev-tag-input" className="text-xs font-medium text-ink">
+              Tags (optional, up to 6)
+            </label>
+            <div className="flex gap-2">
+              <Input
+                id="ev-tag-input"
+                maxLength={24}
+                placeholder="Type a tag and press Enter"
+                value={evTagInput}
+                onChange={(e) => setEvTagInput(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" || e.key === ",") {
+                    e.preventDefault();
+                    addEventTag(evTagInput);
+                  }
+                }}
+              />
+              <Button type="button" variant="secondary" size="sm" onClick={() => addEventTag(evTagInput)} disabled={evTags.length >= 6 || !evTagInput.trim()}>
+                Add
+              </Button>
+            </div>
+            {evTags.length ? (
+              <div className="flex flex-wrap gap-1.5 pt-1">
+                {evTags.map((tag) => (
+                  <span key={tag} className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-xs font-medium ${TEAM_EVENT_COLOR_META[evColor].chip}`}>
+                    #{tag}
+                    <button
+                      type="button"
+                      aria-label={`Remove tag ${tag}`}
+                      onClick={() => setEvTags((prev) => prev.filter((t) => t !== tag))}
+                      className="opacity-70 hover:opacity-100 cursor-pointer"
+                    >
+                      <X className="h-3 w-3" />
+                    </button>
+                  </span>
+                ))}
+              </div>
+            ) : null}
           </div>
           <div className="grid gap-1.5">
             <label htmlFor="ev-cat" className="text-xs font-medium text-ink">
@@ -968,11 +1213,11 @@ export function TeamPage({ session }: { session: Session }) {
             <Textarea id="ev-notes" rows={3} maxLength={1000} value={evNotes} onChange={(e) => setEvNotes(e.target.value)} />
           </div>
           <div className="flex justify-end gap-2 pt-2">
-            <Button variant="ghost" onClick={() => setEventSheetOpen(false)}>
+            <Button variant="ghost" onClick={() => { setEventSheetOpen(false); setEditingEventId(null); }}>
               Cancel
             </Button>
             <Button type="submit" variant="primary" disabled={savingEvent}>
-              {savingEvent ? "Saving…" : "Save event"}
+              {savingEvent ? "Saving…" : editingEventId ? "Update event" : "Save event"}
             </Button>
           </div>
         </form>

@@ -351,6 +351,7 @@ test("closing a form opened from a direct link shows the item's page and stays i
   await expect(page.getByRole("heading", { name: "Folding Table", level: 1 })).toBeVisible();
   // Escape and the backdrop end up in the same place.
   await page.getByRole("link", { name: /^Borrow/ }).click();
+  await expect(sheet).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(page).toHaveURL(/\/self-service\?do=item&item=ITM-0001$/);
   await expect(page.getByRole("heading", { name: "Folding Table", level: 1 })).toBeVisible();

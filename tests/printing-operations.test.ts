@@ -736,4 +736,56 @@ describe("Printing system & unified operations tracking", () => {
     const badRes = await call("/api/public/printing/submit", { method: "POST", headers: { origin }, body: badForm });
     expect(badRes.status).toBe(400);
   });
+
+  it("allows staff and public submitters to correct pages printed and recalculates totals safely", async () => {
+    const staffCookie = await signIn("staff.dol", "correct horse battery");
+    const submitRes = await call("/api/public/printing/submit", {
+      method: "POST",
+      headers: { origin },
+      body: buildPrintForm({ personName: "Page Fix", studentId: "20249301", category: "HALF_COLOR", pages: "1", idempotencyKey: "page-fix-key-1" })
+    });
+    expect([201, 502]).toContain(submitRes.status);
+    const { job } = await submitRes.json() as { job: { id: string; reference: string; rateCentavos: number } };
+
+    // Public correction with wrong key is rejected (404).
+    const badKey = await call("/api/public/printing/pages", {
+      method: "POST",
+      headers: { origin, "content-type": "application/json" },
+      body: JSON.stringify({ reference: job.reference, idempotencyKey: "wrong-key-999", pages: 4 })
+    });
+    expect(badKey.status).toBe(404);
+
+    // Public correction with matching key succeeds and recalculates total.
+    const pubOk = await call("/api/public/printing/pages", {
+      method: "POST",
+      headers: { origin, "content-type": "application/json" },
+      body: JSON.stringify({ reference: job.reference, idempotencyKey: "page-fix-key-1", pages: 4 })
+    });
+    expect(pubOk.status).toBe(200);
+    expect(await pubOk.json()).toMatchObject({ ok: true, pages: 4, totalCentavos: 4 * job.rateCentavos });
+
+    // Staff can correct pages too.
+    const staffOk = await call(`/api/staff/printing/${job.id}/pages`, {
+      method: "PATCH",
+      headers: { origin, cookie: staffCookie, "content-type": "application/json" },
+      body: JSON.stringify({ pages: 6, note: "Printed 6 copies of 1-page flyer" })
+    });
+    expect(staffOk.status).toBe(200);
+    expect(await staffOk.json()).toMatchObject({ pages: 6, totalCentavos: 6 * job.rateCentavos });
+
+    // Paying full amount prevents reducing pages below what is already paid (409).
+    const payRes = await call(`/api/staff/printing/${job.id}/payments`, {
+      method: "POST",
+      headers: { origin, cookie: staffCookie, "content-type": "application/json" },
+      body: JSON.stringify({ amountCentavos: 6 * job.rateCentavos, idempotencyKey: "page-fix-pay-1" })
+    });
+    expect(payRes.status).toBe(201);
+
+    const shrink = await call(`/api/staff/printing/${job.id}/pages`, {
+      method: "PATCH",
+      headers: { origin, cookie: staffCookie, "content-type": "application/json" },
+      body: JSON.stringify({ pages: 2 })
+    });
+    expect(shrink.status).toBe(409);
+  });
 });

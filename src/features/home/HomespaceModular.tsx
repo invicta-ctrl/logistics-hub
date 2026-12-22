@@ -15,6 +15,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "../../components/ui/ca
 import { Input } from "../../components/ui/input";
 import { Sheet } from "../../components/ui/sheet";
 import { Switch } from "../../components/ui/switch";
+import { TabsList, TabsTrigger } from "../../components/ui/tabs";
 import {
   HOMESPACE_DENSITIES,
   HOMESPACE_DENSITY_META,
@@ -39,6 +40,20 @@ type HomeTeamData = {
 };
 
 type SaveState = "idle" | "saving" | "saved" | "error";
+type PersonalizeTab = "appearance" | "widgets" | "shortcuts";
+
+const HOMESPACE_PRESETS: Array<{
+  id: string;
+  label: string;
+  hint: string;
+  layout: HomespacePrefs["layout"];
+  density: HomespacePrefs["density"];
+  mood: HomespacePrefs["mood"];
+}> = [
+  { id: "balanced", label: "Balanced", hint: "Warm paper & multi-column", layout: "balanced", density: "comfortable", mood: "classic" },
+  { id: "deep-focus", label: "Deep focus", hint: "Single column, airy spacing", layout: "focus", density: "comfortable", mood: "paper" },
+  { id: "command", label: "Command center", hint: "Compact 5-up dense grid", layout: "dense", density: "compact", mood: "minimal" }
+];
 
 function LayoutPreview({ layout }: { layout: HomespacePrefs["layout"] }) {
   if (layout === "focus") {
@@ -114,6 +129,7 @@ export function HomespaceModular({
   const [prefs, setPrefs] = React.useState<HomespacePrefs>(() => defaultHomespacePrefs());
   const [team, setTeam] = React.useState<HomeTeamData | null>(null);
   const [sheetOpen, setSheetOpen] = React.useState(false);
+  const [personalizeTab, setPersonalizeTab] = React.useState<PersonalizeTab>("appearance");
   const [saveState, setSaveState] = React.useState<SaveState>("idle");
   const [exitWarnOpen, setExitWarnOpen] = React.useState(false);
   const [dragIndex, setDragIndex] = React.useState<number | null>(null);
@@ -495,10 +511,11 @@ export function HomespaceModular({
         onRequestClose={handleRequestClose}
         kicker="Personalize"
         title="Customize your Homespace"
+        backdropClassName="backdrop:bg-black/15"
       >
-        <div className="grid gap-5">
+        <div className="flex h-full flex-col gap-4">
           <div className="flex items-center justify-between rounded-lg border border-border bg-paper px-3 py-2 text-xs">
-            <span className="font-medium text-muted">Auto-save is on — changes preview live.</span>
+            <span className="font-medium text-muted">Auto-save is on — changes preview live behind this panel.</span>
             <span
               aria-live="polite"
               className={`font-semibold ${
@@ -535,230 +552,291 @@ export function HomespaceModular({
             </div>
           ) : null}
 
-          <div className="grid gap-1.5">
-            <label htmlFor="hp-note" className="text-xs font-medium text-ink">
-              Personal note (optional)
-            </label>
-            <Input
-              id="hp-note"
-              maxLength={80}
-              value={prefs.greetingNote}
-              onChange={(e) => updatePrefsLive({ ...prefs, greetingNote: e.target.value })}
-              placeholder="e.g., Inventory week · Focus on Loans"
-            />
-          </div>
+          <TabsList aria-label="Personalize sections" className="w-full justify-start">
+            <TabsTrigger active={personalizeTab === "appearance"} onClick={() => setPersonalizeTab("appearance")}>
+              Appearance
+            </TabsTrigger>
+            <TabsTrigger active={personalizeTab === "widgets"} onClick={() => setPersonalizeTab("widgets")}>
+              Widgets ({prefs.widgets.filter((w) => w.visible).length}/{prefs.widgets.length})
+            </TabsTrigger>
+            <TabsTrigger active={personalizeTab === "shortcuts"} onClick={() => setPersonalizeTab("shortcuts")}>
+              Shortcuts ({prefs.shortcuts.length})
+            </TabsTrigger>
+          </TabsList>
 
-          <div className="space-y-2">
-            <p className="text-xs font-semibold text-ink" id="hp-layout-label">
-              Layout
-            </p>
-            <div role="radiogroup" aria-labelledby="hp-layout-label" className="grid grid-cols-3 gap-2">
-              {HOMESPACE_LAYOUTS.map((l) => {
-                const selected = prefs.layout === l;
-                const meta = HOMESPACE_LAYOUT_META[l];
-                return (
-                  <button
-                    key={l}
-                    type="button"
-                    role="radio"
-                    aria-checked={selected}
-                    onClick={() => updatePrefsLive({ ...prefs, layout: l })}
-                    className={`grid gap-2 rounded-xl border p-2.5 text-left transition-all cursor-pointer ${
-                      selected
-                        ? "border-brand bg-brand-tint/40 ring-1 ring-brand"
-                        : "border-border bg-surface hover:border-border-strong hover:bg-hover"
-                    }`}
-                  >
-                    <LayoutPreview layout={l} />
-                    <div>
-                      <p className="text-xs font-semibold text-ink">{meta.label}</p>
-                      <p className="text-[11px] text-muted">{meta.hint}</p>
-                    </div>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          <div className="space-y-2">
-            <p className="text-xs font-semibold text-ink" id="hp-density-label">
-              Density
-            </p>
-            <div role="radiogroup" aria-labelledby="hp-density-label" className="grid grid-cols-2 gap-2">
-              {HOMESPACE_DENSITIES.map((d) => {
-                const selected = prefs.density === d;
-                const meta = HOMESPACE_DENSITY_META[d];
-                return (
-                  <button
-                    key={d}
-                    type="button"
-                    role="radio"
-                    aria-checked={selected}
-                    onClick={() => updatePrefsLive({ ...prefs, density: d })}
-                    className={`grid gap-2 rounded-xl border p-2.5 text-left transition-all cursor-pointer ${
-                      selected
-                        ? "border-brand bg-brand-tint/40 ring-1 ring-brand"
-                        : "border-border bg-surface hover:border-border-strong hover:bg-hover"
-                    }`}
-                  >
-                    <DensityPreview density={d} />
-                    <div>
-                      <p className="text-xs font-semibold text-ink">{meta.label}</p>
-                      <p className="text-[11px] text-muted">{meta.hint}</p>
-                    </div>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          <div className="space-y-2">
-            <p className="text-xs font-semibold text-ink" id="hp-theme-label">
-              Theme
-            </p>
-            <div role="radiogroup" aria-labelledby="hp-theme-label" className="grid grid-cols-2 gap-2">
-              {HOMESPACE_MOODS.map((m) => {
-                const selected = prefs.mood === m;
-                const meta = HOMESPACE_THEME_META[m];
-                return (
-                  <button
-                    key={m}
-                    type="button"
-                    role="radio"
-                    aria-checked={selected}
-                    onClick={() => updatePrefsLive({ ...prefs, mood: m })}
-                    className={`grid gap-2 rounded-xl border p-2.5 text-left transition-all cursor-pointer ${
-                      selected
-                        ? "border-brand bg-brand-tint/40 ring-1 ring-brand"
-                        : "border-border bg-surface hover:border-border-strong hover:bg-hover"
-                    }`}
-                  >
-                    <ThemePreview mood={m} />
-                    <div>
-                      <p className="text-xs font-semibold text-ink">{meta.label}</p>
-                      <p className="text-[11px] text-muted">{meta.hint}</p>
-                    </div>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          <div className="space-y-2">
-            <div className="flex items-center justify-between">
-              <p className="text-xs font-semibold text-ink">Widgets &amp; order</p>
-              <span className="text-[11px] text-faint">Drag or use arrows to reorder</span>
-            </div>
-            <div className="divide-y divide-border rounded-xl border border-border bg-paper px-3">
-              {prefs.widgets.map((w, idx) => {
-                const meta = HOMESPACE_WIDGETS.find((x) => x.id === w.id)!;
-                const isDragging = dragIndex === idx;
-                const isDropTarget = dropIndex === idx && dragIndex !== idx;
-                return (
-                  <div
-                    key={w.id}
-                    draggable
-                    onDragStart={(e) => {
-                      setDragIndex(idx);
-                      e.dataTransfer.effectAllowed = "move";
-                      e.dataTransfer.setData("text/plain", w.id);
-                    }}
-                    onDragOver={(e) => {
-                      e.preventDefault();
-                      e.dataTransfer.dropEffect = "move";
-                      if (dropIndex !== idx) setDropIndex(idx);
-                    }}
-                    onDrop={(e) => {
-                      e.preventDefault();
-                      if (dragIndex !== null) moveWidget(dragIndex, idx);
-                      setDragIndex(null);
-                      setDropIndex(null);
-                    }}
-                    onDragEnd={() => {
-                      setDragIndex(null);
-                      setDropIndex(null);
-                    }}
-                    className={`flex items-center justify-between gap-2 py-2.5 transition-all ${
-                      isDragging ? "opacity-50" : ""
-                    } ${isDropTarget ? "rounded-lg bg-brand-tint/40 ring-1 ring-brand" : ""}`}
-                  >
-                    <div className="flex min-w-0 items-center gap-2.5">
-                      <span
-                        className="cursor-grab text-faint hover:text-ink active:cursor-grabbing"
-                        aria-hidden="true"
-                        title="Drag to reorder"
+          {personalizeTab === "appearance" ? (
+            <div className="grid gap-5">
+              <div className="space-y-2">
+                <p className="text-xs font-semibold text-ink">Quick presets</p>
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+                  {HOMESPACE_PRESETS.map((preset) => {
+                    const active = prefs.layout === preset.layout && prefs.density === preset.density && prefs.mood === preset.mood;
+                    return (
+                      <button
+                        key={preset.id}
+                        type="button"
+                        aria-pressed={active}
+                        onClick={() => updatePrefsLive({ ...prefs, layout: preset.layout, density: preset.density, mood: preset.mood })}
+                        className={`rounded-xl border p-2.5 text-left transition-all cursor-pointer ${
+                          active
+                            ? "border-brand bg-brand-tint/40 ring-1 ring-brand"
+                            : "border-border bg-surface hover:border-border-strong hover:bg-hover"
+                        }`}
                       >
-                        <GripVertical className="h-4 w-4" />
-                      </span>
-                      <Switch
-                        checked={w.visible}
-                        aria-label={`Toggle ${meta.label}`}
-                        onCheckedChange={(checked) => {
-                          const next = prefs.widgets.map((item) =>
-                            item.id === w.id ? { ...item, visible: checked } : item
-                          );
-                          updatePrefsLive({ ...prefs, widgets: next });
-                        }}
-                      />
-                      <div className="min-w-0">
-                        <p className="text-xs font-medium text-ink">{meta.label}</p>
-                        <p className="truncate text-[11px] text-muted">{meta.description}</p>
+                        <div className="flex items-center justify-between gap-1">
+                          <span className="text-xs font-semibold text-ink">{preset.label}</span>
+                          {active ? <Check className="h-3.5 w-3.5 text-brand" aria-hidden="true" /> : null}
+                        </div>
+                        <p className="mt-0.5 text-[11px] text-muted">{preset.hint}</p>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div className="grid gap-1.5">
+                <label htmlFor="hp-note" className="text-xs font-medium text-ink">
+                  Personal note (optional)
+                </label>
+                <Input
+                  id="hp-note"
+                  maxLength={80}
+                  value={prefs.greetingNote}
+                  onChange={(e) => updatePrefsLive({ ...prefs, greetingNote: e.target.value })}
+                  placeholder="e.g., Inventory week · Focus on Loans"
+                />
+              </div>
+
+              <div className="space-y-2">
+                <p className="text-xs font-semibold text-ink" id="hp-layout-label">
+                  Layout
+                </p>
+                <div role="radiogroup" aria-labelledby="hp-layout-label" className="grid grid-cols-3 gap-2">
+                  {HOMESPACE_LAYOUTS.map((l) => {
+                    const selected = prefs.layout === l;
+                    const meta = HOMESPACE_LAYOUT_META[l];
+                    return (
+                      <button
+                        key={l}
+                        type="button"
+                        role="radio"
+                        aria-checked={selected}
+                        onClick={() => updatePrefsLive({ ...prefs, layout: l })}
+                        className={`relative grid gap-2 rounded-xl border p-2.5 text-left transition-all cursor-pointer ${
+                          selected
+                            ? "border-brand bg-brand-tint/40 ring-1 ring-brand"
+                            : "border-border bg-surface hover:border-border-strong hover:bg-hover"
+                        }`}
+                      >
+                        <LayoutPreview layout={l} />
+                        <div>
+                          <div className="flex items-center justify-between gap-1">
+                            <p className="text-xs font-semibold text-ink">{meta.label}</p>
+                            {selected ? <Check className="h-3 w-3 text-brand" aria-hidden="true" /> : null}
+                          </div>
+                          <p className="text-[11px] text-muted">{meta.hint}</p>
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div className="space-y-2">
+                <p className="text-xs font-semibold text-ink" id="hp-density-label">
+                  Density
+                </p>
+                <div role="radiogroup" aria-labelledby="hp-density-label" className="grid grid-cols-2 gap-2">
+                  {HOMESPACE_DENSITIES.map((d) => {
+                    const selected = prefs.density === d;
+                    const meta = HOMESPACE_DENSITY_META[d];
+                    return (
+                      <button
+                        key={d}
+                        type="button"
+                        role="radio"
+                        aria-checked={selected}
+                        onClick={() => updatePrefsLive({ ...prefs, density: d })}
+                        className={`grid gap-2 rounded-xl border p-2.5 text-left transition-all cursor-pointer ${
+                          selected
+                            ? "border-brand bg-brand-tint/40 ring-1 ring-brand"
+                            : "border-border bg-surface hover:border-border-strong hover:bg-hover"
+                        }`}
+                      >
+                        <DensityPreview density={d} />
+                        <div>
+                          <div className="flex items-center justify-between gap-1">
+                            <p className="text-xs font-semibold text-ink">{meta.label}</p>
+                            {selected ? <Check className="h-3 w-3 text-brand" aria-hidden="true" /> : null}
+                          </div>
+                          <p className="text-[11px] text-muted">{meta.hint}</p>
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div className="space-y-2">
+                <p className="text-xs font-semibold text-ink" id="hp-theme-label">
+                  Theme
+                </p>
+                <div role="radiogroup" aria-labelledby="hp-theme-label" className="grid grid-cols-2 gap-2">
+                  {HOMESPACE_MOODS.map((m) => {
+                    const selected = prefs.mood === m;
+                    const meta = HOMESPACE_THEME_META[m];
+                    return (
+                      <button
+                        key={m}
+                        type="button"
+                        role="radio"
+                        aria-checked={selected}
+                        onClick={() => updatePrefsLive({ ...prefs, mood: m })}
+                        className={`grid gap-2 rounded-xl border p-2.5 text-left transition-all cursor-pointer ${
+                          selected
+                            ? "border-brand bg-brand-tint/40 ring-1 ring-brand"
+                            : "border-border bg-surface hover:border-border-strong hover:bg-hover"
+                        }`}
+                      >
+                        <ThemePreview mood={m} />
+                        <div>
+                          <div className="flex items-center justify-between gap-1">
+                            <p className="text-xs font-semibold text-ink">{meta.label}</p>
+                            {selected ? <Check className="h-3 w-3 text-brand" aria-hidden="true" /> : null}
+                          </div>
+                          <p className="text-[11px] text-muted">{meta.hint}</p>
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+          ) : null}
+
+          {personalizeTab === "widgets" ? (
+            <div className="space-y-2">
+              <div className="flex items-center justify-between">
+                <p className="text-xs font-semibold text-ink">Widgets &amp; order</p>
+                <span className="text-[11px] text-faint">Drag or use arrows to reorder</span>
+              </div>
+              <div className="divide-y divide-border rounded-xl border border-border bg-paper px-3">
+                {prefs.widgets.map((w, idx) => {
+                  const meta = HOMESPACE_WIDGETS.find((x) => x.id === w.id)!;
+                  const isDragging = dragIndex === idx;
+                  const isDropTarget = dropIndex === idx && dragIndex !== idx;
+                  return (
+                    <div
+                      key={w.id}
+                      draggable
+                      onDragStart={(e) => {
+                        setDragIndex(idx);
+                        e.dataTransfer.effectAllowed = "move";
+                        e.dataTransfer.setData("text/plain", w.id);
+                      }}
+                      onDragOver={(e) => {
+                        e.preventDefault();
+                        e.dataTransfer.dropEffect = "move";
+                        if (dropIndex !== idx) setDropIndex(idx);
+                      }}
+                      onDrop={(e) => {
+                        e.preventDefault();
+                        if (dragIndex !== null) moveWidget(dragIndex, idx);
+                        setDragIndex(null);
+                        setDropIndex(null);
+                      }}
+                      onDragEnd={() => {
+                        setDragIndex(null);
+                        setDropIndex(null);
+                      }}
+                      className={`flex items-center justify-between gap-2 py-2.5 transition-all ${
+                        isDragging ? "opacity-50" : ""
+                      } ${isDropTarget ? "rounded-lg bg-brand-tint/40 ring-1 ring-brand" : ""}`}
+                    >
+                      <div className="flex min-w-0 items-center gap-2.5">
+                        <span
+                          className="cursor-grab text-faint hover:text-ink active:cursor-grabbing"
+                          aria-hidden="true"
+                          title="Drag to reorder"
+                        >
+                          <GripVertical className="h-4 w-4" />
+                        </span>
+                        <Switch
+                          checked={w.visible}
+                          aria-label={`Toggle ${meta.label}`}
+                          onCheckedChange={(checked) => {
+                            const next = prefs.widgets.map((item) =>
+                              item.id === w.id ? { ...item, visible: checked } : item
+                            );
+                            updatePrefsLive({ ...prefs, widgets: next });
+                          }}
+                        />
+                        <div className="min-w-0">
+                          <p className="text-xs font-medium text-ink">{meta.label}</p>
+                          <p className="truncate text-[11px] text-muted">{meta.description}</p>
+                        </div>
+                      </div>
+                      <div className="flex shrink-0 items-center gap-1">
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          disabled={idx === 0}
+                          aria-label={`Move ${meta.label} up`}
+                          onClick={() => moveWidget(idx, idx - 1)}
+                        >
+                          <ArrowUp className="h-3.5 w-3.5" />
+                        </Button>
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          disabled={idx === prefs.widgets.length - 1}
+                          aria-label={`Move ${meta.label} down`}
+                          onClick={() => moveWidget(idx, idx + 1)}
+                        >
+                          <ArrowDown className="h-3.5 w-3.5" />
+                        </Button>
                       </div>
                     </div>
-                    <div className="flex shrink-0 items-center gap-1">
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        disabled={idx === 0}
-                        aria-label={`Move ${meta.label} up`}
-                        onClick={() => moveWidget(idx, idx - 1)}
-                      >
-                        <ArrowUp className="h-3.5 w-3.5" />
-                      </Button>
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        disabled={idx === prefs.widgets.length - 1}
-                        aria-label={`Move ${meta.label} down`}
-                        onClick={() => moveWidget(idx, idx + 1)}
-                      >
-                        <ArrowDown className="h-3.5 w-3.5" />
-                      </Button>
-                    </div>
-                  </div>
-                );
-              })}
+                  );
+                })}
+              </div>
             </div>
-          </div>
+          ) : null}
 
-          <div className="space-y-2">
-            <p className="text-xs font-semibold text-ink">Pinned shortcuts</p>
-            <div className="flex flex-wrap gap-1.5">
-              {QUICK_SHORTCUTS.map((s) => {
-                const pinned = prefs.shortcuts.includes(s.id);
-                return (
-                  <button
-                    key={s.id}
-                    type="button"
-                    aria-pressed={pinned}
-                    onClick={() => {
-                      const next = pinned ? prefs.shortcuts.filter((x) => x !== s.id) : [...prefs.shortcuts, s.id];
-                      updatePrefsLive({ ...prefs, shortcuts: next });
-                    }}
-                    className={`rounded-full border px-3 py-1 text-xs font-medium transition-colors cursor-pointer ${
-                      pinned
-                        ? "border-brand bg-brand text-on-brand"
-                        : "border-border-strong bg-surface text-muted hover:text-ink"
-                    }`}
-                  >
-                    {s.label}
-                  </button>
-                );
-              })}
+          {personalizeTab === "shortcuts" ? (
+            <div className="space-y-3">
+              <div>
+                <p className="text-xs font-semibold text-ink">Pinned shortcuts</p>
+                <p className="mt-0.5 text-[11px] text-muted">Choose quick-jump links displayed in your Pinned shortcuts widget.</p>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                {QUICK_SHORTCUTS.map((s) => {
+                  const pinned = prefs.shortcuts.includes(s.id);
+                  return (
+                    <button
+                      key={s.id}
+                      type="button"
+                      aria-pressed={pinned}
+                      onClick={() => {
+                        const next = pinned ? prefs.shortcuts.filter((x) => x !== s.id) : [...prefs.shortcuts, s.id];
+                        updatePrefsLive({ ...prefs, shortcuts: next });
+                      }}
+                      className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
+                        pinned
+                          ? "border-brand bg-brand text-on-brand"
+                          : "border-border-strong bg-surface text-muted hover:text-ink"
+                      }`}
+                    >
+                      {pinned ? <Check className="h-3 w-3" aria-hidden="true" /> : null}
+                      {s.label}
+                    </button>
+                  );
+                })}
+              </div>
             </div>
-          </div>
+          ) : null}
 
-          <div className="flex items-center justify-between gap-2 border-t border-border pt-3">
+          <div className="mt-auto flex items-center justify-between gap-2 border-t border-border pt-3">
             <Button
               type="button"
               variant="ghost"
