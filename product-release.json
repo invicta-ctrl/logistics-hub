@@ -1,12 +1,12 @@
 {
-  "version": "V2.2.2",
-  "sourceCommit": "1c0c2c917e04e528f5883bb31e7f030f46730ce4",
-  "record": "docs/road-to-v2/releases/v2.2.2.md",
+  "version": "V2.2.3",
+  "sourceCommit": "a56332d5c962d05db954761c7278ddd875397be2",
+  "record": "docs/road-to-v2/releases/v2.2.3.md",
   "changes": [
-    "Refactors all 25 routes onto React Router 8 with lazy code splitting and deferred landing hydration while preserving public bundle isolation.",
-    "Fixes 3D USC ID viewer back-face rendering and preloads self-access ID metadata and front scans.",
-    "Overhauls Homespace cards into single-button tiles and upgrades Personalize with live preview, auto-save, Theme/Layout/Density previews, and drag-and-drop widgets.",
-    "Adds Notion/AFFiNE-style team workspace customization, nested wiki pages with a block editor, edge caching for Worker assets and responses, and Lighthouse + Unlighthouse CI.",
-    "Hardens router stability, Team URLs/cycles, revision-keyed edge cache, bundle budgets, and deferred WebGL water for 0 ms blocking time and 97–98 Lighthouse perf."
+    "Adds page-count correction on self-printing and staff printing sheets so one-page uploads printed multiple times update totals safely.",
+    "Fixes the pedestal cutout box by serving transparent cutouts with edge haze removal and defringing.",
+    "Adds multi-day event spans, color swatches, tags, and full event editing to the shared team calendar with safe migration fallback.",
+    "Sets the Department of Logistics logo as the default team workspace icon and improves dark banner text contrast.",
+    "Organizes Homespace Personalize into Appearance, Widgets, and Shortcuts tabs with presets and a lighter live-preview backdrop."
   ]
 }

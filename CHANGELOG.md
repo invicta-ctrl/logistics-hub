@@ -4,7 +4,7 @@ A concise index of what changed in each product version/revision and accepted sp
 
 ## V2.2.3 — Printing Page Correction, Cutout Fix, Multi-Day Events & Personalize
 
-[Release record](docs/road-to-v2/releases/v2.2.3.md) · V2.2.3 candidate on `feat/v223-printing-events-cutout-personalize`.
+[Release record](docs/road-to-v2/releases/v2.2.3.md) · V2.2.3 candidate (`a56332d`) on `feat/v223-printing-events-cutout-personalize`.
 
 ### What's new
 

@@ -14,6 +14,7 @@ Results / evidence / unrun checks: PASS lint, typecheck, build (25 code-split Re
 Next exact action and stop condition: Finish full browser/Worker and unit reruns, release/doc checks; review the complete diff; commit and push only verified PR changes; verify hosted required checks; merge PR #130 using its exact current head SHA. Stop before production deployment.
 Release status: V2.2.1 merged on `origin/main` (`ebeb9bc`); V2.2.2 PR #130 is in active remediation and not yet merged.
 
+- Reviewed unchanged: README.md — V2.2.3 release metadata (`a56332d`) alignment does not alter setup, scripts, or test commands.
 - Reviewed unchanged: README.md — printing page correction, cutout pedestal fix, multi-day team events, DoL logo, and Personalize tabs do not change installation, setup, or scripts.
 - Reviewed unchanged: ARCHITECTURE.md — additive migration `0040` with pre-0040 fallbacks, printing page correction routes, and transparent cutout serving preserve Worker, D1, and R2 boundaries.
 - Reviewed unchanged: DESIGN.md — tabbed Homespace Personalize drawer, lighter backdrop, DoL logo icon, dark cover contrast fixes, and calendar color swatches preserve institutional tokens and WCAG AA contrast.
