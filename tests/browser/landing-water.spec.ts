@@ -95,6 +95,7 @@ test("with reduced motion the water never starts: no WebGL, no pointer tracking,
 
 test("the water runs on a normal screen, stops when reduced motion is turned on, and cleans up when the page is left", async ({ page }) => {
   await page.goto("/");
+  await page.mouse.move(400, 200);
   await expect(page.locator(".water-layer canvas.ready")).toHaveCount(1, { timeout: 10_000 });
   expect(await spy(page)).toEqual({ contexts: 1, pointer: 1 });
   await expect.poll(() => page.locator(".water-layer canvas").evaluate((canvas) => getComputedStyle(canvas).opacity)).toBe("1");
@@ -111,6 +112,8 @@ test("the water runs on a normal screen, stops when reduced motion is turned on,
   await expect.poll(async () => (await spy(page)).pointer).toBe(0);
   // Coming back builds one fresh water, not two.
   await page.getByRole("link", { name: "Department of Logistics HAU University Student Council home" }).click();
+  await expect(page.locator(".water-layer")).toHaveCount(1);
+  await page.mouse.move(400, 200);
   await expect(page.locator(".water-layer canvas.ready")).toHaveCount(1, { timeout: 10_000 });
   expect((await spy(page)).pointer).toBe(1);
 });
@@ -118,6 +121,7 @@ test("the water runs on a normal screen, stops when reduced motion is turned on,
 test("the water pauses while the hero is scrolled away and starts again when it returns", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 560 });
   await page.goto("/");
+  await page.mouse.move(400, 200);
   await expect(page.locator(".water-layer canvas.ready")).toHaveCount(1, { timeout: 10_000 });
   expect((await spy(page)).pointer).toBe(1);
   await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
@@ -131,6 +135,7 @@ test("a browser that can only draw WebGL in software is refused: no drawing, no 
   await page.addInitScript(() => { (window as unknown as { softwareOnly: boolean }).softwareOnly = true; });
   await page.goto("/");
   await expect(page.getByRole("heading", { name: "Borrow equipment on campus" })).toBeVisible();
+  await page.mouse.move(400, 200);
   await page.waitForTimeout(800);
   expect((await spy(page)).contexts).toBe(1);
   expect(await page.locator(".water-layer canvas").evaluate((canvas) => canvas.classList.contains("ready"))).toBe(false);
@@ -147,6 +152,7 @@ test("with forced colours the hidden water does no work, and it stops when force
   expect(await page.locator(".water-layer").evaluate((layer) => getComputedStyle(layer).display)).toBe("none");
   // Switching forced colours on while the water is already running stops its pointer tracking too.
   await page.emulateMedia({ forcedColors: "none" });
+  await page.mouse.move(400, 200);
   await expect.poll(async () => (await spy(page)).pointer).toBe(1);
   await page.emulateMedia({ forcedColors: "active" });
   await expect.poll(async () => (await spy(page)).pointer).toBe(0);

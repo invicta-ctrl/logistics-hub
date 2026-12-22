@@ -1,6 +1,7 @@
 import { Folds, ListPager, foldMarkup, landOn, landOnFold, onLayoutChange, onPhone, stickBelow } from "./pager";
-import { CREST, MARK, type Html, animateNumber, app, categoryName, emptyState, html, icon, itemThumbnailUrl, label, live, mount, navigate, onLeave, ownQuery, plural, preservingFocus, sheet, sheetContent, units, writeParams } from "./ui";
+import { type Html, animateNumber, categoryName, emptyState, html, icon, itemThumbnailUrl, label, live, mount, navigate, onLeave, ownQuery, plural, preservingFocus, sheet, sheetContent, units, writeParams } from "./ui";
 import { UNSORTED_CATEGORY } from "./catalog-policy";
+import { publicPage } from "./public-shell";
 
 /** A–Z groups by category name, with the catch-all "Others" (and unsorted items) last rather than wherever its first item falls. */
 const catchAll = (value: string) => value === UNSORTED_CATEGORY || /^others?$/i.test(value.trim());
@@ -10,43 +11,6 @@ type LendingItem = { id: string; name: string; category: string; unit: string; i
 /** `selfService` is missing from a Worker older than V1.16.8; the sheet then offers no Self-Service link (fails closed). */
 type Catalog = { revision: number; items: LendingItem[]; categories: string[]; selfService?: "open" | "paused" };
 type Sort = "name" | "available";
-
-const USC_FACEBOOK = "https://www.facebook.com/holyangeluniversitysc";
-
-function page(content: Html, current: "" | "home" | "lending"): void {
-  mount(app, html`
-    <header class="site-header">
-      <div class="container site-header__inner">
-        <a class="site-header__brand" href="/" data-route aria-label="Department of Logistics HAU University Student Council home">${MARK}<span class="site-header__name" aria-hidden="true">Department of Logistics</span></a>
-        <nav class="site-nav" aria-label="Main">
-          <a class="site-nav__link site-nav__link--secondary" href="/lending" data-route ${current === "lending" ? html`aria-current="page"` : ""}>Lending Hub</a>
-          <a class="site-nav__link site-nav__link--pill" href="/staff" data-route>Staff sign in</a>
-        </nav>
-      </div>
-    </header>
-    ${content}
-    <footer class="site-footer">
-      <div class="container site-footer__inner">
-        <div class="site-footer__brand">
-          <span class="site-footer__marks" aria-hidden="true">${CREST}${MARK}</span>
-          <div>
-            <p class="site-footer__name">Department of Logistics</p>
-            <p>University Student Council<br />Holy Angel University, Angeles City</p>
-          </div>
-        </div>
-        <nav aria-label="Footer">
-          <ul class="site-footer__links">
-            <li><a href="/lending" data-route>Lending Hub</a></li>
-            <li><a href="/print" data-route>Printing</a></li>
-            <li><a href="/staff" data-route>Staff sign in</a></li>
-            <li><a href="${USC_FACEBOOK}" target="_blank" rel="noopener noreferrer">Student Council on Facebook<span class="visually-hidden"> (opens in a new tab)</span></a></li>
-          </ul>
-        </nav>
-      </div>
-      <div class="site-footer__base"><div class="container">© ${new Date().getFullYear()} University Student Council, Holy Angel University</div></div>
-    </footer>`);
-}
-
 
 /** Availability reads at a glance: plenty, the last one, or all out. */
 function availability(item: LendingItem, id = ""): Html {
@@ -100,76 +64,10 @@ function rollCounts(container: Element, before: Map<string, number>, changed: Se
 }
 
 
-export function landing(): void {
-  document.title = "Department of Logistics · HAU University Student Council";
-  page(html`<main id="main-content">
-    <section class="hero" aria-labelledby="hero-title">
-      <div class="water-layer" aria-hidden="true"><canvas></canvas></div>
-      <div class="landing-grain" aria-hidden="true"></div>
-      <div class="container hero__inner">
-        <p class="hero__eyebrow"><span>University Student Council</span><span class="hero__eyebrow-divider" aria-hidden="true">·</span><span>Holy Angel University</span></p>
-        <h1 id="hero-title">Borrow equipment on campus</h1>
-        <p class="hero__lede">Find equipment, check what’s available, and see how to borrow it from the Logistics office.</p>
-        <form class="hero__find" action="/lending" method="get" role="search" aria-labelledby="find-title">
-          <h2 id="find-title" class="visually-hidden">Find equipment</h2>
-          <div class="hero__field">
-            ${icon("search")}
-            <label class="visually-hidden" for="find-q">Equipment name</label>
-            <input id="find-q" name="q" type="search" placeholder="Find equipment" autocomplete="off" enterkeyhint="search" data-search />
-            <button type="submit" aria-label="Search the Lending Hub">Search ${icon("arrow")}</button>
-          </div>
-          <div class="hero__actions">
-            <a class="button hero__primary" href="/lending" data-route>Browse the Lending Hub ${icon("arrow")}</a>
-            <a class="hero__available" href="/self-service" data-route>At the office? Use Self-Service ${icon("arrow")}</a>
-          </div>
-        </form>
-      </div>
-    </section>
-
-    <div class="container hero__service-wrap">
-      <aside class="hero__services" aria-label="Logistics services">
-        <a href="/lending" data-route><span class="hero__service-icon">${icon("swap")}</span><strong>Lending Hub</strong><p>See what’s available to borrow.</p>${icon("next")}</a>
-        <a href="/self-service" data-route><span class="hero__service-icon">${icon("phone")}</span><strong>Self-Service</strong><p>Record a take, borrow or return at the office.</p>${icon("next")}</a>
-        <a href="/print" data-route><span class="hero__service-icon">${icon("document")}</span><strong>Office printing</strong><p>Submit documents to print at the office.</p>${icon("next")}</a>
-      </aside>
-    </div>
-
-    <section class="section" aria-labelledby="steps-title">
-      <div class="container how">
-        <h2 id="steps-title" class="section__title">How borrowing works</h2>
-        <ul class="steps" role="list">
-          <li><span class="steps__icon">${icon("search")}</span><div><h3>Find what you need</h3><p>Open an item in the Lending Hub to check how many are available and how to borrow it.</p></div></li>
-          <li><span class="steps__icon">${icon("pin")}</span><div><h3>Visit the Logistics office</h3><p>Borrow in person. When Self-Service is open, you can record it on your phone at the office. Online requests are currently closed.</p></div></li>
-          <li><span class="steps__icon">${icon("giveBack")}</span><div><h3>Return it by the due date</h3><p>Confirm the return date when you borrow. Bring the equipment back to the Logistics office.</p></div></li>
-        </ul>
-        <figure class="campus"><img src="/brand/hau-campus-dusk.webp" alt="Front of Holy Angel University at dusk" width="1500" height="1000" loading="lazy" decoding="async" /><figcaption>Holy Angel University, Angeles City</figcaption></figure>
-      </div>
-    </section>
-  </main>`, "home");
-
-  // The water is decoration: it loads after the page is complete, and the still image shows until (and unless) it runs. It stops on
-  // reduced motion and Data Saver by itself, and its cleanup runs when the router leaves this page.
-  const canvas = app.querySelector<HTMLCanvasElement>(".water-layer canvas");
-  const hero = app.querySelector<HTMLElement>(".hero");
-  let left = false;
-  let stopWater: (() => void) | undefined;
-  onLeave(() => { left = true; stopWater?.(); });
-  if (canvas && hero) void import("./water").then(({ startWater }) => { if (!left) stopWater = startWater(canvas, hero); }, () => { /* offline or blocked: the still image stays */ });
-
-  // The entry card is a plain GET form to /lending; with the router running it navigates in place. It shows no counts and
-  // makes no catalog request: availability lives only in the Lending Hub.
-  const find = app.querySelector<HTMLFormElement>(".hero__find")!;
-  find.addEventListener("submit", (event) => {
-    event.preventDefault();
-    const query = String(new FormData(find).get("q") ?? "").trim();
-    navigate(query ? `/lending?q=${encodeURIComponent(query)}` : "/lending");
-  });
-}
-
 export async function lending(): Promise<void> {
   document.title = "Lending Hub · Department of Logistics";
   const visualMod = import("./item-visual");
-  page(html`<main id="main-content">
+  publicPage(html`<main id="main-content">
     <div class="page-intro">
       <div class="container">
         <nav class="breadcrumb" aria-label="Breadcrumb"><ol><li><a href="/" data-route>Home</a></li><li aria-current="page">Lending Hub</li></ol></nav>
@@ -418,10 +316,10 @@ export async function lending(): Promise<void> {
 /** Offline, for a page this phone never saved: the staff tools always need a connection. */
 export function offlinePage(): void {
   document.title = "Offline · Department of Logistics";
-  page(html`<main id="main-content" class="container page-message"><div class="empty">${icon("cloudOff")}<h1>This page needs a connection</h1><p>You're offline. Self-Service keeps working without internet.</p><a class="button button--primary" href="/self-service" data-route>Open Self-Service</a></div></main>`, "");
+  publicPage(html`<main id="main-content" class="container page-message"><div class="empty">${icon("cloudOff")}<h1>This page needs a connection</h1><p>You're offline. Self-Service keeps working without internet.</p><a class="button button--primary" href="/self-service" data-route>Open Self-Service</a></div></main>`, "");
 }
 
 export function notFound(): void {
   document.title = "Page not found · Department of Logistics";
-  page(html`<main id="main-content" class="container page-message"><div class="empty">${icon("box")}<h1>That page doesn't exist</h1><p>The link may be out of date or mistyped.</p><a class="button button--primary" href="/" data-route>Go to the home page</a></div></main>`, "");
+  publicPage(html`<main id="main-content" class="container page-message"><div class="empty">${icon("box")}<h1>That page doesn't exist</h1><p>The link may be out of date or mistyped.</p><a class="button button--primary" href="/" data-route>Go to the home page</a></div></main>`, "");
 }

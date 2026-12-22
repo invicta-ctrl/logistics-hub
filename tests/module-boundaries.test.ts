@@ -9,19 +9,25 @@ import { closureOf, importGraph, sourceFiles } from "./source-files";
  */
 
 const graph = importGraph();
-/** The router's lazy pages (src/main.ts): which module each address loads. */
-const ROUTES = [...readFileSync("src/main.ts", "utf8").matchAll(/^\s*"(\/[^"]*)":\s*\(\)\s*=>\s*import\("\.\/([^"]+)"\)/gm)].map(([, path, module]) => ({ path: path!, module: `src/${module}.ts` }));
-const staffRoute = (path: string) => path === "/staff" || path.startsWith("/staff/");
-const STAFF_PAGES = new Set(ROUTES.filter((route) => staffRoute(route.path)).map((route) => route.module));
-/** What a phone or a visitor loads: the main bundle (both pages start at main.ts) and Self-Service, which phones save offline. */
-const PUBLIC = ["src/main.ts", ...new Set(ROUTES.filter((route) => !staffRoute(route.path)).map((route) => route.module))];
+/** The React Router lazy pages (src/app/AppRouter.tsx): which route module each lazy import loads. */
+const ROUTES = [...readFileSync("src/app/AppRouter.tsx", "utf8").matchAll(/React\.lazy\(\(\)\s*=>\s*import\("\.\.\/features\/routes\/([^"]+)"\)\)/g)].map(([, name]) => `src/features/routes/${name}.tsx`);
+const PUBLIC_ROUTES = new Set([
+  "src/features/routes/LandingRoute.tsx",
+  "src/features/routes/LendingRoute.tsx",
+  "src/features/routes/PrintRoute.tsx",
+  "src/features/routes/SelfServiceRoute.tsx",
+  "src/features/routes/NotFoundRoute.tsx",
+  "src/features/routes/OfflineRoute.tsx"
+]);
+const STAFF_PAGES = new Set(ROUTES.filter((route) => !PUBLIC_ROUTES.has(route)));
+/** What a phone or a visitor loads: the main bundle, AppRouter, and public/Self-Service routes. */
+const PUBLIC = ["src/main.ts", "src/app/AppRouter.tsx", ...PUBLIC_ROUTES, "src/print-app.ts", "src/self-service-app.ts"];
 const reaches = (entry: string) => [...closureOf(graph, entry)];
 
 describe("the import graph this file reads", () => {
-  it("sees every page the router loads, and only those, as lazy imports of main.ts", () => {
+  it("sees every page the router loads, and only those, as lazy imports of AppRouter.tsx", () => {
     expect(ROUTES.length).toBeGreaterThanOrEqual(19);
-    expect([...graph.get("src/main.ts")!.lazy].sort()).toEqual([...new Set(ROUTES.map((route) => route.module))].sort());
-    expect(PUBLIC.sort()).toEqual(["src/main.ts", "src/print-app.ts", "src/self-service-app.ts"]);
+    expect([...graph.get("src/app/AppRouter.tsx")!.lazy].sort()).toEqual([...new Set(ROUTES)].sort());
   });
 });
 
@@ -44,10 +50,8 @@ describe("the staff shell (V1.16 MA2)", () => {
   it("only the Items page loads the Items screen (staff.ts); sign-in and every other staff page get the shell from staff-shell.ts", () => {
     const loaders = [...graph].filter(([, imports]) => imports.runtime.has("src/staff.ts") || imports.lazy.has("src/staff.ts"))
       .map(([file, imports]) => `${file} ${imports.runtime.has("src/staff.ts") ? "static" : "lazy"}`);
-    expect(loaders).toEqual(["src/main.ts lazy"]);
-    expect(ROUTES.filter((route) => route.module === "src/staff.ts").map((route) => route.path)).toEqual(["/staff/items"]);
-    expect(ROUTES.find((route) => route.path === "/staff")?.module).toBe("src/staff-shell.ts");
-    for (const page of STAFF_PAGES) if (page !== "src/staff.ts") expect(reaches(page), page).not.toContain("src/staff.ts");
+    expect(loaders).toEqual(["src/features/routes/ItemsRoute.tsx static"]);
+    for (const page of STAFF_PAGES) if (page !== "src/features/routes/ItemsRoute.tsx") expect(reaches(page), page).not.toContain("src/staff.ts");
   });
 
   it("the shell keeps one copy of its state: the search shortcut and the attention numbers", () => {
@@ -61,7 +65,7 @@ describe("the staff shell (V1.16 MA2)", () => {
 });
 
 /** The modules every environment may load: rules and data with no DOM, D1, R2, bindings or secrets (spec, M0 baseline). */
-const SHARED = ["ai-review-types", "catalog-draft", "catalog-policy", "catalogue-suggest", "directory-policy", "duplicates", "homespace-policy", "item-icons", "item-knowledge", "kit-policy", "location-tree", "printing-policy", "relation-policy", "search"].map((name) => `src/${name}.ts`);
+const SHARED = ["ai-review-types", "catalog-draft", "catalog-policy", "catalogue-suggest", "directory-policy", "duplicates", "homespace-policy", "item-icons", "item-knowledge", "kit-policy", "location-tree", "printing-policy", "relation-policy", "search", "team-workspace-policy"].map((name) => `src/${name}.ts`);
 /** Everything `entry` can load, at once or on demand. */
 const everything = (entry: string) => {
   const seen = new Set<string>();

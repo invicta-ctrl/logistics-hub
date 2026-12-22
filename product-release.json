@@ -1,11 +1,12 @@
 {
-  "version": "V2.2.1",
-  "sourceCommit": "5bdc8639d466d7100def435e9cfde5fff63769c1",
-  "record": "docs/road-to-v2/releases/v2.2.1.md",
+  "version": "V2.2.2",
+  "sourceCommit": "1c0c2c917e04e528f5883bb31e7f030f46730ce4",
+  "record": "docs/road-to-v2/releases/v2.2.2.md",
   "changes": [
-    "Fixes primary and danger button text contrast on React staff pages by layering base element resets (with 44 px coarse-pointer touch targets).",
-    "Adds self-service profile photo upload on My account, tunes 3D USC ID spring speed with parallel scan loading, and adds a draggable resizable sidebar with full brand visibility.",
-    "Maximizes the Home workspace grid, upgrades skeleton loaders to match actual layouts, and overhauls Administration with department grouping, concise copy, and enforced pagination.",
-    "Splits standalone React mounting from router bundles, batches Team Workspace D1 queries, and adds conditional caching for Homespace preferences."
+    "Refactors all 25 routes onto React Router 8 with lazy code splitting and deferred landing hydration while preserving public bundle isolation.",
+    "Fixes 3D USC ID viewer back-face rendering and preloads self-access ID metadata and front scans.",
+    "Overhauls Homespace cards into single-button tiles and upgrades Personalize with live preview, auto-save, Theme/Layout/Density previews, and drag-and-drop widgets.",
+    "Adds Notion/AFFiNE-style team workspace customization, nested wiki pages with a block editor, edge caching for Worker assets and responses, and Lighthouse + Unlighthouse CI.",
+    "Hardens router stability, Team URLs/cycles, revision-keyed edge cache, bundle budgets, and deferred WebGL water for 0 ms blocking time and 97–98 Lighthouse perf."
   ]
 }

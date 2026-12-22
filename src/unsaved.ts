@@ -213,12 +213,15 @@ let held = false;
  * asked about; Discard then takes it again. Answers true when the router must ignore this event: the move being held, or the event
  * of putting it back.
  */
-export function holdMove(): boolean {
+export function holdMove(event?: PopStateEvent): boolean {
   const target = typeof history.state?.idx === "number" ? history.state.idx as number : null;
-  if (restoring) { restoring = false; if (target !== null) position = target; return true; }
+  // React Router also listens for popstate. A held move must not reach it, or
+  // the route unmounts and destroys the form before the person can answer.
+  if (restoring) { event?.stopImmediatePropagation(); restoring = false; if (target !== null) position = target; return true; }
   if (target === null) return false;
   const delta = target - position;
   if (!delta || !hasUnsaved()) { position = target; return false; }
+  event?.stopImmediatePropagation();
   restoring = true;
   history.go(-delta);
   if (held) return true;

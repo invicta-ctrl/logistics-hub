@@ -250,6 +250,10 @@ export function ownQuery(handler: () => void): void {
   queryOwner = handler;
   onLeave(() => { if (queryOwner === handler) queryOwner = null; });
 }
+/** Whether the current view owns its query string via `ownQuery`. */
+export function hasQueryOwner(): boolean {
+  return queryOwner !== null;
+}
 /** The router asks this first when only the query changed; false means "render the view". */
 export function handOverQuery(): boolean {
   if (!queryOwner) return false;
@@ -261,6 +265,12 @@ export function handOverQuery(): boolean {
  * Moves within the app. A move someone chose (a link, the rail, a row) asks first while something is unsaved; a redirect (`replace`)
  * never does: account redirects happen at sign-in, before any form, and an ended session asks in its own words (`expired`).
  */
+type RouterNavigate = (path: string, options?: { replace?: boolean; state?: object }) => void;
+let routerNavigate: RouterNavigate | null = null;
+export function setRouterNavigate(fn: RouterNavigate | null): void {
+  routerNavigate = fn;
+}
+
 export function navigate(path: string, replace = false, state: object = {}): void {
   if (!replace && hasUnsaved()) {
     void confirmDiscard().then((discard) => { if (discard) navigate(path, replace, state); });
@@ -268,6 +278,10 @@ export function navigate(path: string, replace = false, state: object = {}): voi
   }
   // A page replaced by itself (a saved profile, a revoked key) is drawn again: otherwise the router ignores an address it already shows.
   if (replace && path === window.location.pathname + window.location.search) shown.address = "";
+  if (routerNavigate) {
+    routerNavigate(path, { replace, state: entryState(state, replace) });
+    return;
+  }
   window.history[replace ? "replaceState" : "pushState"](entryState(state, replace), "", path);
   window.dispatchEvent(new PopStateEvent("popstate"));
 }
@@ -523,7 +537,7 @@ export function sheet(dialog: HTMLDialogElement, options: { dirty?: () => boolea
       intended = false;
       leaving = false;
       cleanupPending = true;
-      opener = document.activeElement as HTMLElement | null;
+      opener = origin instanceof HTMLElement ? origin : document.activeElement as HTMLElement | null;
       dialog.showModal();
       // The sheet takes focus itself rather than its close button, so no ring sits on the X before anyone uses the keyboard; Tab reaches it next.
       if (document.activeElement instanceof HTMLElement && document.activeElement.matches("[data-close]")) { dialog.tabIndex = -1; dialog.focus({ preventScroll: true }); }
@@ -692,7 +706,7 @@ export function slowNetwork(): boolean {
   return Boolean(conn?.saveData || conn?.effectiveType === "slow-2g" || conn?.effectiveType === "2g" || conn?.effectiveType === "3g");
 }
 
-const early = new Map<string, { at: number; answer: Promise<unknown> }>();
+const early = new Map<string, { at: number; path: string; answer: Promise<unknown> }>();
 const earlyLive = new Map<string, { at: number; etag: string; response: Promise<Response> }>();
 /** Starts an ETag-aware fetch early for a `live()` endpoint so route boot and data load run in parallel. */
 export function prefetchLive(url: string): void {
@@ -706,13 +720,13 @@ export function prefetch(url: string, essential = false): void {
   if (slowNetwork() && !essential) return;
   const answer = api(url);
   answer.catch(() => undefined);
-  early.set(url, { at: Date.now(), answer });
+  early.set(url, { at: Date.now(), path: window.location.pathname, answer });
 }
-/** The prefetched answer for `url`, once and only while it is fresh (ten seconds); `null` otherwise. */
+/** The prefetched answer for `url`, once and only while it is fresh (ten seconds) and matches the initiating pathname; `null` otherwise. */
 export function takePrefetched<T>(url: string): Promise<T> | null {
   const started = early.get(url);
   early.delete(url);
-  return started && Date.now() - started.at < 10_000 ? started.answer as Promise<T> : null;
+  return started && started.path === window.location.pathname && Date.now() - started.at < 10_000 ? started.answer as Promise<T> : null;
 }
 
 /** The build this page was loaded from (vite.config.ts writes it into the page); empty in development. */

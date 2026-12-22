@@ -8,7 +8,7 @@ import { classifyError, costLine, measuredD1, measuredR2, newRequestId, serverTi
 import { type AiRunner, MAX_PHOTO_BYTES, assistStatus, keepBoth, photoName, recheckCapturedPhoto, recheckWaiting, setAssist } from "./ambient-assist";
 import { applyConsolidation, consolidationOverview, recognizeItem } from "./assist-consolidate";
 import { getHomespacePrefs, saveHomespacePrefs } from "./homespace";
-import { createTeamEvent, createTeamTask, deleteTeamEvent, deleteTeamTask, teamOverview, updateTeamEvent, updateTeamTask } from "./team-workspace";
+import { createTeamEvent, createTeamPage, createTeamTask, deleteTeamEvent, deleteTeamPage, deleteTeamTask, getTeamWorkspaceSettings, listTeamPages, saveTeamWorkspaceSettings, teamOverview, updateTeamEvent, updateTeamPage, updateTeamTask } from "./team-workspace";
 import { attention, attentionSummary, reviewIdentity, reviewReturn, selfServiceToCheck } from "./attention";
 import { auditDetail, auditReview, auditState, finishAudit, itemFreshness, observe, resolveObservation, startAudit, updateAudit } from "./audits";
 import { bulkUpdate } from "./bulk";
@@ -127,6 +127,7 @@ const PRINT_OP_DETAIL_PATH = /^\/api\/staff\/operations\/printing\/(PRN-[0-9a-f-
 const PRINT_ACTION_PATH = /^\/api\/staff\/printing\/(PRN-[0-9a-f-]{36})\/(fulfillment|payments|corrections|retry-email|claim-photo)$/;
 const TEAM_TASK_PATH = /^\/api\/staff\/team\/tasks\/(TSK-[0-9a-f-]{36})$/;
 const TEAM_EVENT_PATH = /^\/api\/staff\/team\/events\/(EVT-[0-9a-f-]{36})$/;
+const TEAM_PAGE_PATH = /^\/api\/staff\/team\/pages\/(PAG-[0-9a-f-]{36})$/;
 /** One display, two small and two detail JPEGs, plus bounded form framing. */
 const MAX_PHOTO_BODY = 2_300_000;
 // Paths still usable while an account must replace a password someone else set.
@@ -639,6 +640,13 @@ async function staffApi(request: Request, env: Env, url: URL, ctx?: ExecutionCon
   const teamEvent = TEAM_EVENT_PATH.exec(path);
   if (teamEvent && method === "PATCH") return json(await updateTeamEvent(env.DB, account, teamEvent[1]!, await body()));
   if (teamEvent && method === "DELETE") return json(await deleteTeamEvent(env.DB, account, teamEvent[1]!));
+  if (path === "/api/staff/team/settings" && method === "GET") return json(await getTeamWorkspaceSettings(env.DB), 200, { "cache-control": "private, no-store" });
+  if (path === "/api/staff/team/settings" && method === "PUT") return json(await saveTeamWorkspaceSettings(env.DB, account, await body()));
+  if (path === "/api/staff/team/pages" && method === "GET") return json({ pages: await listTeamPages(env.DB) }, 200, { "cache-control": "private, no-store" });
+  if (path === "/api/staff/team/pages" && method === "POST") return json(await createTeamPage(env.DB, account, await body()), 201);
+  const teamPage = TEAM_PAGE_PATH.exec(path);
+  if (teamPage && method === "PATCH") return json(await updateTeamPage(env.DB, account, teamPage[1]!, await body()));
+  if (teamPage && method === "DELETE") return json(await deleteTeamPage(env.DB, account, teamPage[1]!));
   // Optional insights follow current records after each visit; nothing else waits on this read. Their windows move with the clock,
   // so the validator is the revision and the hour, like Attention's (V1.16.4 §4.8).
   if (path === "/api/staff/home/insights" && method === "GET") return revisioned(request, env.DB, () => insights(env.DB), hourSalt(), "private, no-store");
@@ -717,7 +725,7 @@ async function staffApi(request: Request, env: Env, url: URL, ctx?: ExecutionCon
   const relation = RELATION_PATH.exec(path);
   if (relation && !relation[2] && method === "POST") return json(await linkItems(env.DB, account, relation[1]!, await body()), 201);
   if (relation?.[2] && method === "DELETE") return json(await unlinkItems(env.DB, account, relation[1]!, relation[2]));
-  const known = match || keeping || relation || kit || kitMedia || template || session || media || reorder || loan || review || place || picture || resolving || check || settling || offerSession || printDetail || printAction || ownIdMediaMatch || teamTask || teamEvent || ["/api/staff/session", "/api/staff/inventory", "/api/staff/stock", "/api/staff/loans", "/api/staff/self-service", "/api/staff/self-service/records", "/api/staff/activity", "/api/staff/activity/export", "/api/staff/operations", "/api/staff/reorders", "/api/staff/attention", "/api/staff/attention/summary", "/api/staff/home", "/api/staff/home/preferences", "/api/staff/home/insights", "/api/staff/assist/consolidation", "/api/staff/assist/consolidation/apply", "/api/staff/assist/recognize", "/api/staff/team", "/api/staff/team/tasks", "/api/staff/team/events", "/api/staff/items", "/api/staff/items/bulk", "/api/staff/catalogue", "/api/staff/catalogue/offline", "/api/staff/catalogue/snapshot", "/api/staff/catalogue/sessions", "/api/staff/catalogue/photo-name", "/api/staff/audits", "/api/staff/student-directory/lookup", "/api/staff/locations", "/api/staff/search", "/api/staff/kits", "/api/staff/kit-recent", "/api/staff/kit-templates", "/api/staff/me", "/api/staff/me/password", "/api/staff/me/sessions/revoke", "/api/staff/me/recovery-key", "/api/staff/me/id"].includes(path);
+  const known = match || keeping || relation || kit || kitMedia || template || session || media || reorder || loan || review || place || picture || resolving || check || settling || offerSession || printDetail || printAction || ownIdMediaMatch || teamTask || teamEvent || teamPage || ["/api/staff/session", "/api/staff/inventory", "/api/staff/stock", "/api/staff/loans", "/api/staff/self-service", "/api/staff/self-service/records", "/api/staff/activity", "/api/staff/activity/export", "/api/staff/operations", "/api/staff/reorders", "/api/staff/attention", "/api/staff/attention/summary", "/api/staff/home", "/api/staff/home/preferences", "/api/staff/home/insights", "/api/staff/assist/consolidation", "/api/staff/assist/consolidation/apply", "/api/staff/assist/recognize", "/api/staff/team", "/api/staff/team/tasks", "/api/staff/team/events", "/api/staff/team/settings", "/api/staff/team/pages", "/api/staff/items", "/api/staff/items/bulk", "/api/staff/catalogue", "/api/staff/catalogue/offline", "/api/staff/catalogue/snapshot", "/api/staff/catalogue/sessions", "/api/staff/catalogue/photo-name", "/api/staff/audits", "/api/staff/student-directory/lookup", "/api/staff/locations", "/api/staff/search", "/api/staff/kits", "/api/staff/kit-recent", "/api/staff/kit-templates", "/api/staff/me", "/api/staff/me/password", "/api/staff/me/sessions/revoke", "/api/staff/me/recovery-key", "/api/staff/me/id"].includes(path);
   return json({ error: known ? "Method not allowed." : "Not found." }, known ? 405 : 404);
 }
 
@@ -791,10 +799,10 @@ async function route(request: Request, env: Env, url: URL, ctx?: ExecutionContex
   if (path === "/api/public/catalog") {
     // It says whether Self-Service is open (V1.16.8), so an item's sheet on the Lending Hub can offer to record it there.
     // The catalog and the setting are read together, not one after the other (V1.16.9): each D1 call is a round trip.
-    return request.method === "GET" ? revisioned(request, env.DB, async () => {
+    return request.method === "GET" ? revisionedEdgeCache(request, env.DB, ctx, 15, async () => {
       const [catalog, selfService] = await Promise.all([publicCatalog(env.DB), selfServiceState(env.DB)]);
       return { ...catalog, selfService };
-    }) : json({ error: "Method not allowed." }, 405, { allow: "GET" });
+    }, true) : json({ error: "Method not allowed." }, 405, { allow: "GET" });
   }
   const thumb = PUBLIC_THUMB_PATH.exec(path);
   if (thumb) {
@@ -820,7 +828,7 @@ async function route(request: Request, env: Env, url: URL, ctx?: ExecutionContex
   }
   if (path === "/api/public/printing/papers") {
     return request.method === "GET"
-      ? json({ papers: await listPrintPaperItems(env.DB) })
+      ? revisionedEdgeCache(request, env.DB, ctx, 30, async () => ({ papers: await listPrintPaperItems(env.DB) }), false)
       : json({ error: "Method not allowed." }, 405, { allow: "GET" });
   }
   if (path === "/api/public/printing/submit") {
@@ -916,6 +924,40 @@ function assetCaching(response: Response, path: string): Response {
   if (cacheControl) headers.set("cache-control", cacheControl);
   if (manifest) headers.set("content-type", "application/manifest+json");
   return new Response(response.body, { status: response.status, headers });
+}
+
+async function revisionedEdgeCache(
+  request: Request,
+  db: D1Database,
+  ctx: ExecutionContext | undefined,
+  ttlSeconds: number,
+  load: () => Promise<object>,
+  includeRevision: boolean
+): Promise<Response> {
+  const revision = await catalogRevision(db);
+  const etag = `"r${revision}"`;
+  const cacheControl = `public, max-age=0, s-maxage=${ttlSeconds}, stale-while-revalidate=${ttlSeconds * 2}`;
+  if (includeRevision && request.headers.get("If-None-Match")?.replace(/^W\//, "") === etag) {
+    return new Response(null, { status: 304, headers: { etag, "cache-control": cacheControl } });
+  }
+  const storage = (globalThis as { caches?: { default?: Cache } }).caches?.default;
+  const reqUrl = new URL(request.url);
+  const cacheKey = storage ? new Request(`${reqUrl.origin}${reqUrl.pathname}?__rev=${revision}`, { method: "GET" }) : null;
+  if (storage && cacheKey) {
+    const hit = await storage.match(cacheKey).catch(() => undefined);
+    if (hit) return hit;
+  }
+  const payload = includeRevision ? { revision, ...await load() } : await load();
+  const response = json(payload, 200, {
+    ...(includeRevision ? { etag } : {}),
+    "cache-control": cacheControl
+  });
+  if (storage && cacheKey && response.status === 200) {
+    const put = storage.put(cacheKey, response.clone()).catch(() => undefined);
+    if (ctx) ctx.waitUntil(put);
+    else await put;
+  }
+  return response;
 }
 
 export default {

@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import worker, { type Env } from "../src/worker";
 import { hashPassword } from "../src/session";
+import { parseTeamBlocks, parseTeamWorkspaceSettings } from "../src/team-workspace-policy";
 import { memoryR2, migratedD1 } from "./d1-sqlite";
 
 const origin = "https://hub.example.test";
@@ -137,5 +138,113 @@ describe("Personal Homespace & Shared DoL Team Workspace", () => {
     );
     expect(afterSave.status).toBe(200);
     expect(afterSave.headers.get("etag")).not.toBe(etag1);
+  });
+
+  it("manages shared Team workspace settings and Notion/AFFiNE-style nested pages & blocks", async () => {
+    expect((await as(officerCookie, "/api/staff/team/settings")).status).toBe(403);
+
+    const putSettings = await as(staffCookie, "/api/staff/team/settings", "PUT", {
+      title: "DoL Operations HQ",
+      tagline: "Shared SOPs & daily coordination",
+      icon: "📦",
+      coverStyle: "forest",
+      pinnedAnnouncement: "Count shelf B before 5 PM",
+      defaultTaskView: "board",
+      quickLinks: [{ id: "ql-1", label: "Loans", href: "/staff/loans" }],
+      visibleSections: ["members", "announcement", "pages", "tasks", "calendar"]
+    });
+    expect(putSettings.status).toBe(200);
+
+    const rootPageRes = await as(staffCookie, "/api/staff/team/pages", "POST", {
+      title: "Receiving SOP",
+      icon: "📋",
+      pinned: true,
+      blocks: [
+        { id: "b1", type: "heading1", text: "Intake Steps" },
+        { id: "b2", type: "todo", text: "Verify item count", checked: false }
+      ]
+    });
+    expect(rootPageRes.status).toBe(201);
+    const rootPage = await rootPageRes.json() as { id: string };
+
+    const childPageRes = await as(staffCookie, "/api/staff/team/pages", "POST", {
+      title: "Damage Escalation",
+      parentId: rootPage.id,
+      blocks: [{ id: "b3", type: "callout", text: "Log in Attention immediately" }]
+    });
+    expect(childPageRes.status).toBe(201);
+    const childPage = await childPageRes.json() as { id: string };
+
+    const patchRes = await as(staffCookie, `/api/staff/team/pages/${rootPage.id}`, "PATCH", {
+      title: "Receiving & Intake SOP",
+      blocks: [
+        { id: "b1", type: "heading1", text: "Intake Steps" },
+        { id: "b2", type: "todo", text: "Verify item count", checked: true }
+      ]
+    });
+    expect(patchRes.status).toBe(200);
+
+    const overviewRes = await as(staffCookie, "/api/staff/team");
+    expect(overviewRes.status).toBe(200);
+    const overview = await overviewRes.json() as {
+      settings: { title: string; coverStyle: string; defaultTaskView: string };
+      pages: Array<{ id: string; parentId: string | null; title: string; pinned: boolean; blocks: Array<{ checked?: boolean }> }>;
+    };
+    expect(overview.settings.title).toBe("DoL Operations HQ");
+    expect(overview.settings.coverStyle).toBe("forest");
+    expect(overview.settings.defaultTaskView).toBe("board");
+    expect(overview.pages).toHaveLength(2);
+    const updatedRoot = overview.pages.find((p) => p.id === rootPage.id)!;
+    expect(updatedRoot.title).toBe("Receiving & Intake SOP");
+    expect(updatedRoot.pinned).toBe(true);
+    expect(updatedRoot.blocks[1]?.checked).toBe(true);
+    expect(overview.pages.find((p) => p.id === childPage.id)?.parentId).toBe(rootPage.id);
+
+    // Deleting root archives both root and its child page.
+    expect((await as(staffCookie, `/api/staff/team/pages/${rootPage.id}`, "DELETE")).status).toBe(200);
+    const listAfter = await (await as(staffCookie, "/api/staff/team/pages")).json() as { pages: unknown[] };
+    expect(listAfter.pages).toHaveLength(0);
+  });
+
+  it("includes team_pages widget in default Homespace preferences", async () => {
+    const defRes = await as(staffCookie, "/api/staff/home/preferences");
+    const defData = await defRes.json() as { prefs: { widgets: Array<{ id: string; visible: boolean }> } };
+    expect(defData.prefs.widgets.some((w) => w.id === "team_pages" && w.visible)).toBe(true);
+  });
+
+  it("rejects unsafe link URLs in Team workspace policy parsers", () => {
+    const blocks = parseTeamBlocks([
+      { id: "ok", type: "link", text: "Items", href: "/staff/items" },
+      { id: "bad-proto", type: "link", text: "Bad", href: "//evil.example/phish" },
+      { id: "bad-js", type: "link", text: "JS", href: "javascript:alert(1)" }
+    ]);
+    expect(blocks[0]?.href).toBe("/staff/items");
+    expect(blocks[1]?.href).toBeUndefined();
+    expect(blocks[2]?.href).toBeUndefined();
+
+    const settings = parseTeamWorkspaceSettings({
+      quickLinks: [
+        { id: "ok", label: "Loans", href: "/staff/loans" },
+        { id: "bad-prefix", label: "Evil", href: "/staff-evil" },
+        { id: "bad-proto", label: "Proto", href: "//evil.example" }
+      ]
+    });
+    expect(settings.quickLinks).toEqual([{ id: "ok", label: "Loans", href: "/staff/loans" }]);
+  });
+
+  it("prevents parent cycles, rejects missing parents, and archives descendants recursively", async () => {
+    const a = await (await as(staffCookie, "/api/staff/team/pages", "POST", { title: "Root A" })).json() as { id: string };
+    const b = await (await as(staffCookie, "/api/staff/team/pages", "POST", { title: "Child B", parentId: a.id })).json() as { id: string };
+    const c = await (await as(staffCookie, "/api/staff/team/pages", "POST", { title: "Grandchild C", parentId: b.id })).json() as { id: string };
+
+    // Cycle A -> B -> A must be rejected.
+    expect((await as(staffCookie, `/api/staff/team/pages/${a.id}`, "PATCH", { parentId: b.id })).status).toBe(400);
+    // Missing parent must be rejected.
+    expect((await as(staffCookie, `/api/staff/team/pages/${a.id}`, "PATCH", { parentId: "PAG-00000000-0000-4000-8000-000000000000" })).status).toBe(400);
+    // Archiving A must archive B and C recursively.
+    expect((await as(staffCookie, `/api/staff/team/pages/${a.id}`, "DELETE")).status).toBe(200);
+    const listAfter = await (await as(staffCookie, "/api/staff/team/pages")).json() as { pages: Array<{ id: string }> };
+    expect(listAfter.pages.map((p) => p.id)).toEqual([]);
+    expect(c.id).toBeTruthy();
   });
 });
