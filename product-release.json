@@ -1,10 +1,10 @@
 {
   "version": "V2.2.5",
-  "sourceCommit": "060103ec6a04abf05b0402d25309ea2492217dbd",
+  "sourceCommit": "655e3ea1f6770ba2ff81f57822fd9a95d89c3f5e",
   "record": "docs/road-to-v2/releases/v2.2.5.md",
   "changes": [
     "Upgrades Smart Assist to classify items fully, detect gradual use versus whole-unit use, and let staff edit and apply overrides with audit logging.",
-    "Adds seventeen additive database composite indexes and expands safe edge and static asset caching without caching private data.",
+    "Adds sixteen additive database composite indexes and expands safe edge and static asset caching without caching private data.",
     "Removes six verified unused exports across core source modules while preserving all active routes, scripts, and governance contracts.",
     "Updates core technical guides and documentation maps to match the current architecture, testing gates, and caching boundaries."
   ]
