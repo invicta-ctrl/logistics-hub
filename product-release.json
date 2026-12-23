@@ -7,7 +7,6 @@
     "Upgrades dark mode text, border, surface, badge, and event chip contrast across both internal Staff and external Self-Service views.",
     "Keeps dismissed Smart Assist suggestions accessible under a Dismissed tab with restore controls, plus Select all and multi-select bulk apply.",
     "Makes Stock rows clickable in place to open the item stock sheet directly without switching to All items, removing row-level Use and More actions clutter.",
-    "Separates Home (Personal workspace with Personal calendar) and Team (Shared calendar linking events, tasks, loans, and checks), drops redundant quick links, and adds dashboards.",
-    "Hardens CI with private 5-run Lighthouse reports, aligned Unlighthouse budgets, fail-closed preview checks, per-chunk asset budgets, Worker dry-run, and D1 query-plan guards."
+    "Separates Home and Team workspaces with linked calendars, adds dashboards, and hardens CI with 5-run private Lighthouse, asset budgets, and D1 query-plan guards."
   ]
 }

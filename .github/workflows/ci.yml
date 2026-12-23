@@ -92,14 +92,16 @@ jobs:
           REGRESSION: ${{ needs.regression.result }}
           READINESS: ${{ needs.readiness.result }}
         run: |
-          {
-            echo "### CI Gate Summary (\`${GITHUB_SHA}\`)"
-            echo ""
-            echo "| Gate | Result |"
-            echo "| --- | --- |"
-            echo "| Regression suite (unit, D1 query plans, budgets, Worker dry-run, browser E2E) | \`$REGRESSION\` |"
-            echo "| Release readiness (governance, docs, lint, typecheck, licenses, audit) | \`$READINESS\` |"
-          } >> "$GITHUB_STEP_SUMMARY"
+          if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
+            {
+              echo "### CI Gate Summary (\`${GITHUB_SHA:-local}\`)"
+              echo ""
+              echo "| Gate | Result |"
+              echo "| --- | --- |"
+              echo "| Regression suite (unit, D1 query plans, budgets, Worker dry-run, browser E2E) | \`$REGRESSION\` |"
+              echo "| Release readiness (governance, docs, lint, typecheck, licenses, audit) | \`$READINESS\` |"
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi
           printf 'Regression: %s\nRelease readiness: %s\n' "$REGRESSION" "$READINESS"
           if [ "$REGRESSION" != "success" ] || [ "$READINESS" != "success" ]; then
             exit 1
