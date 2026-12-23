@@ -306,7 +306,7 @@ input[type=checkbox], input[type=radio] { width: 1rem; height: 1rem; margin: 0; 
 .select-field { flex: 0 1 13rem; min-width: 0; }
 .select-field--narrow { flex-basis: 10rem; }
 .select-field select.is-set { border-color: var(--brand); background-color: var(--brand-tint); color: var(--brand-hover); font-weight: 500; }
-.switch { position: relative; display: inline-flex; min-height: 2.5rem; align-items: center; gap: var(--space-3); font-size: var(--text-base); cursor: pointer; user-select: none; }
+.switch { position: relative; display: inline-flex; max-width: 100%; min-height: 2.5rem; align-items: center; gap: var(--space-3); font-size: var(--text-base); cursor: pointer; user-select: none; }
 /* The real checkbox covers the whole control, so every click and tap lands on it. */
 .switch input { position: absolute; inset: 0; z-index: 1; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
 .switch__track { position: relative; width: 2.25rem; height: 1.25rem; flex: none; border-radius: var(--radius-pill); background: var(--line-field); transition: background-color var(--dur-2); }
@@ -532,13 +532,13 @@ input[type=checkbox], input[type=radio] { width: 1rem; height: 1rem; margin: 0; 
 .page-intro .live-status { min-width: 0; padding: var(--space-1) var(--space-3); border: 1px solid var(--on-dark-line); border-radius: var(--radius-pill); color: var(--on-dark-2); }
 .page-intro .live-status[data-state="updated"] { color: var(--ok-on-dark); }
 .filterbar { display: block; position: sticky; top: 0; z-index: 20; border-bottom: 1px solid var(--line); background: var(--bg); }
-.filterbar__inner { container-type: inline-size; display: grid; gap: var(--space-3); padding-block: var(--space-4); }
-.filterbar__row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3) var(--space-5); }
+.filterbar__inner { container-type: inline-size; display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-3); padding-block: var(--space-4); }
+.filterbar__row { display: flex; min-width: 0; flex-wrap: wrap; align-items: center; gap: var(--space-3) var(--space-5); }
 .filterbar .search-field input { min-height: var(--target); }
 /* On a phone the search takes its own row; beside the switch it cut its placeholder short. */
 @media (max-width: 760px) { .filterbar__row .search-field { flex-basis: 100%; } }
-.sort-toggle { display: inline-flex; padding: .1875rem; border: 1px solid var(--line); border-radius: var(--radius); background: var(--subtle); }
-.sort-toggle button { white-space: nowrap; min-height: 2rem; padding: var(--space-1) var(--space-3); border: 0; border-radius: var(--radius); background: none; color: var(--text-2); font-size: var(--text-sm); font-weight: 500; transition: background-color var(--dur-2), color var(--dur-2), box-shadow var(--dur-2); }
+.sort-toggle { display: inline-flex; max-width: 100%; flex-wrap: wrap; padding: .1875rem; border: 1px solid var(--line); border-radius: var(--radius); background: var(--subtle); }
+.sort-toggle button { max-width: 100%; white-space: nowrap; min-height: 2rem; padding: var(--space-1) var(--space-3); border: 0; border-radius: var(--radius); background: none; color: var(--text-2); font-size: var(--text-sm); font-weight: 500; transition: background-color var(--dur-2), color var(--dur-2), box-shadow var(--dur-2); }
 .sort-toggle button:hover { color: var(--text); }
 /* The chosen segment is a solid brand fill, so what is selected reads from across the room (white on #7a1419 is 10.8:1). */
 .sort-toggle button[aria-pressed="true"] { background: var(--brand); color: var(--on-brand); }

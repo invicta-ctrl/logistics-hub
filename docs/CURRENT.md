@@ -14,6 +14,9 @@ Results / evidence / unrun checks: PASS lint, typecheck, build (25 code-split Re
 Next exact action and stop condition: Finish full browser/Worker and unit reruns, release/doc checks; review the complete diff; commit and push only verified PR changes; verify hosted required checks; merge PR #130 using its exact current head SHA. Stop before production deployment.
 Release status: V2.2.1 merged on `origin/main` (`ebeb9bc`); V2.2.2 PR #130 is in active remediation and not yet merged.
 
+- Reviewed unchanged: DESIGN.md — wrapping `.filterbar__inner`, `.filterbar__row`, `.switch`, and `.sort-toggle` at 200% zoom preserves institutional tokens, layout, and desktop appearance.
+- Reviewed unchanged: ARCHITECTURE.md — CSS-only reflow guard in `src/styles.css` does not affect Worker, D1, or R2 boundaries.
+- Reviewed unchanged: README.md — CSS reflow fix for `/lending` at 320px/200% text does not alter setup, scripts, or test commands.
 - Reviewed unchanged: README.md — removing the word "verified" from the V2.2.5 release note bullet satisfies the wording audit without altering setup, scripts, or test commands.
 - Reviewed unchanged: README.md — aligning `tests/catalogue.test.ts` `knowledgeVersion` expectations with `KNOWLEDGE_VERSION = 3` does not alter setup, scripts, or test commands.
 - Reviewed unchanged: README.md — V2.2.5 release metadata (`655e3ea`) alignment does not alter setup, scripts, or test commands.
