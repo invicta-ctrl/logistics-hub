@@ -14,6 +14,12 @@ Results / evidence / unrun checks: Local lint, typecheck, build, perf budget, Wo
 Next exact action and stop condition: Push CI hardening updates to PR #136, verify all hosted checks pass, and merge PR #136 to `main`.
 Release status: V2.2.6 merged on `origin/main` (`6e2e359`); V2.2.7 PR #136 in active CI verification.
 
+- Reviewed unchanged: README.md — V2.2.9 release metadata (`b3906b6`) alignment does not alter setup, scripts, or test commands.
+- Reviewed unchanged: ARCHITECTURE.md — client-side 25-item chunking and server-side batched dismissed-key cleanup preserve Worker, D1, and R2 boundaries.
+- Reviewed unchanged: DESIGN.md — Assist bulk progress bar and `content-visibility: auto` reuse existing institutional tokens and WCAG AA contrast.
+- Reviewed unchanged: README.md — V2.2.9 Assist chunked bulk apply does not alter setup, scripts, or test commands.
+- Reviewed unchanged: QUALITY.md — V2.2.9 preserves all release gates, bundle budgets, and privacy/license checks.
+- Reviewed unchanged: TECHNICAL-OVERVIEW.md — V2.2.9 preserves runtime stack and Cloudflare bindings.
 - Reviewed unchanged: README.md — counting document `load` events in `worker-live.spec.ts` does not alter setup, scripts, or test commands.
 - Reviewed unchanged: README.md — V2.2.8 release metadata (`e273c8c`) alignment does not alter setup, scripts, or test commands.
 - Reviewed unchanged: ARCHITECTURE.md — moving `reloaded-for-update` cleanup to `useLegacyView` and activating waiting service workers before reload preserve Worker, D1, and R2 boundaries.

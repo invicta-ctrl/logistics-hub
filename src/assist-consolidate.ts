@@ -650,10 +650,11 @@ export async function applyConsolidation(db: D1Database, actor: Actor, input: un
   if (type === "APPLY_BATCH") {
     const rawItems = Array.isArray(body.items) ? body.items : null;
     if (!rawItems || !rawItems.length) throw new InputError(400, "No suggestions selected.");
-    if (rawItems.length > 50) throw new InputError(400, "Select up to 50 suggestions at a time.");
+    if (rawItems.length > 50) throw new InputError(400, "Each batch chunk supports up to 50 suggestions.");
     let applied = 0;
     let failed = 0;
     const errors: Array<{ id: string; message: string }> = [];
+    const clearDismissedIds: string[] = [];
     for (const item of rawItems) {
       const rec = asPlainObject(item);
       const itemId = typeof rec?.id === "string" ? rec.id : "";
@@ -665,14 +666,21 @@ export async function applyConsolidation(db: D1Database, actor: Actor, input: un
       }
       try {
         await applyConsolidation(db, actor, rec);
-        if (itemId && itemType !== "DISMISS") {
-          await db.prepare("DELETE FROM system_settings WHERE key = ?").bind(DISMISSED_PREFIX + itemId).run();
+        if (itemId && itemType !== "DISMISS" && itemType !== "RESTORE" && itemType !== "RESTORE_ALL") {
+          clearDismissedIds.push(itemId);
         }
         applied += 1;
       } catch (err) {
         failed += 1;
         errors.push({ id: itemId, message: err instanceof Error ? err.message : "Failed to apply." });
       }
+    }
+    if (clearDismissedIds.length) {
+      await db.batch(
+        clearDismissedIds.map((itemId) =>
+          db.prepare("DELETE FROM system_settings WHERE key = ?").bind(DISMISSED_PREFIX + itemId)
+        )
+      );
     }
     return { ok: true, applied, failed, errors };
   }
