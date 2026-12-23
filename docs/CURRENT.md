@@ -14,6 +14,7 @@ Results / evidence / unrun checks: Local lint, typecheck, build, perf budget, Wo
 Next exact action and stop condition: Push CI hardening updates to PR #136, verify all hosted checks pass, and merge PR #136 to `main`.
 Release status: V2.2.6 merged on `origin/main` (`6e2e359`); V2.2.7 PR #136 in active CI verification.
 
+- Reviewed unchanged: README.md — V2.2.7 release metadata (`2be7ed5`) alignment does not alter setup, scripts, or test commands.
 - Reviewed unchanged: QUALITY.md — CI hardening adds deterministic asset budgets, 5-run private Lighthouse artifacts, aligned Unlighthouse Best Practices (90), Worker dry-run, and D1 query-plan checks within the existing release-gate contract.
 - Reviewed unchanged: README.md — adding `--strictPort` to `preview` and expanding CI guardrails do not alter local setup or test commands.
 - Reviewed unchanged: TECHNICAL-OVERVIEW.md — CI workflow hardening does not alter runtime stack or Cloudflare bindings.
