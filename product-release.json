@@ -1,12 +1,10 @@
 {
-  "version": "V2.2.7",
-  "sourceCommit": "2be7ed53af7ef17b2040eacd6f1555b4e5b9fcfd",
-  "record": "docs/road-to-v2/releases/v2.2.7.md",
+  "version": "V2.2.8",
+  "sourceCommit": "e273c8cbf647fe2c992f6080d28b6a8978c6d691",
+  "record": "docs/road-to-v2/releases/v2.2.8.md",
   "changes": [
-    "Fixes Self-Service hero backdrop clipping, edge fade reach, mobile spacing, and full-width bottom status cards with clearer data hierarchy across desktop and mobile.",
-    "Upgrades dark mode text, border, surface, badge, and event chip contrast across both internal Staff and external Self-Service views.",
-    "Keeps dismissed Smart Assist suggestions accessible under a Dismissed tab with restore controls, plus Select all and multi-select bulk apply.",
-    "Makes Stock rows clickable in place to open the item stock sheet directly without switching to All items, removing row-level Use and More actions clutter.",
-    "Separates Home and Team workspaces with linked calendars, adds dashboards, and hardens CI with 5-run private Lighthouse, asset budgets, and D1 query-plan guards."
+    "Stops the mobile blinking reload loop after deployments by clearing the reload guard only after a route mounts cleanly and adding a 30-second reload cooldown.",
+    "Activates any waiting service worker before reloading on a stale route chunk so mobile devices immediately switch to the latest build.",
+    "Adds a Worker browser regression test confirming permanently failing route chunks trigger at most one reload and never loop."
   ]
 }

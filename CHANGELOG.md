@@ -2,6 +2,16 @@
 
 A concise index of what changed in each product version/revision and accepted specification amendment. It complements, but does not replace, the authoritative accepted specifications, `docs/PRODUCT_VERSION_GOVERNANCE.md`, and detailed per-version release records. Entries here never independently prove a release was deployed.
 
+## V2.2.8 — Fix Mobile Post-Deploy Reload Loop
+
+[Release record](docs/road-to-v2/releases/v2.2.8.md) · V2.2.8 hotfix (`e273c8c`) on `fix/v228-mobile-reload-loop`.
+
+### What's new
+
+- Stops the mobile blinking reload loop after deployments by clearing the reload guard only after a route mounts cleanly and adding a 30-second reload cooldown.
+- Activates any waiting service worker before reloading on a stale route chunk so mobile devices immediately switch to the latest build.
+- Adds a Worker browser regression test confirming permanently failing route chunks trigger at most one reload and never loop.
+
 ## V2.2.7 — Self-Service Hierarchy, Dark Mode Contrast, Assist Bulk Apply, Clickable Stock & Unified Calendars
 
 [Release record](docs/road-to-v2/releases/v2.2.7.md) · V2.2.7 candidate (`2be7ed5`) on `feat/v227-ui-hierarchy-darkmode-workspaces`.

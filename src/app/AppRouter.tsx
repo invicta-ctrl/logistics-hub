@@ -80,6 +80,45 @@ function showNextPage(path: string): void {
   tabs.insertAdjacentHTML("afterend", sectionSkeleton.value);
 }
 
+const RELOAD_GUARD_KEY = "reloaded-for-update";
+const RELOAD_COOLDOWN_KEY = "reloaded-for-update-at";
+const RELOAD_COOLDOWN_MS = 30_000;
+
+function canReloadForUpdate(): boolean {
+  try {
+    if (sessionStorage.getItem(RELOAD_GUARD_KEY)) return false;
+    const last = Number(sessionStorage.getItem(RELOAD_COOLDOWN_KEY) ?? "0");
+    if (Number.isFinite(last) && last > 0 && Date.now() - last < RELOAD_COOLDOWN_MS) return false;
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+async function activateWaitingWorker(): Promise<void> {
+  if (!("serviceWorker" in navigator)) return;
+  try {
+    const reg = await navigator.serviceWorker.getRegistration();
+    if (!reg) return;
+    if (reg.waiting) {
+      reg.waiting.postMessage({ type: "SKIP_WAITING" });
+      await new Promise((resolve) => setTimeout(resolve, 150));
+      return;
+    }
+    await Promise.race([
+      reg.update().catch(() => undefined),
+      new Promise((resolve) => setTimeout(resolve, 1500))
+    ]);
+    const refreshed = await navigator.serviceWorker.getRegistration();
+    if (refreshed?.waiting) {
+      refreshed.waiting.postMessage({ type: "SKIP_WAITING" });
+      await new Promise((resolve) => setTimeout(resolve, 150));
+    }
+  } catch {
+    // Ignore service worker update errors; proceed with reload fallback.
+  }
+}
+
 class RouteErrorBoundary extends React.Component<{ children: React.ReactNode }, { failed: boolean }> {
   state = { failed: false };
 
@@ -89,11 +128,17 @@ class RouteErrorBoundary extends React.Component<{ children: React.ReactNode }, 
 
   componentDidCatch() {
     if (!document.querySelector("#app")) return;
-    if (navigator.onLine) {
+    if (navigator.onLine && canReloadForUpdate()) {
       void fetch("/", { cache: "no-store", signal: AbortSignal.timeout(5_000) })
-        .then((res) => {
-          if (res.ok && document.querySelector("#app") && !sessionStorage.getItem("reloaded-for-update")) {
-            sessionStorage.setItem("reloaded-for-update", "1");
+        .then(async (res) => {
+          if (res.ok && document.querySelector("#app") && canReloadForUpdate()) {
+            try {
+              sessionStorage.setItem(RELOAD_GUARD_KEY, "1");
+              sessionStorage.setItem(RELOAD_COOLDOWN_KEY, String(Date.now()));
+            } catch {
+              return;
+            }
+            await activateWaitingWorker();
             window.location.reload();
           }
         })
@@ -181,7 +226,6 @@ function RouterController({ onReady }: { onReady?: () => void }) {
       window.location.reload();
       return;
     }
-    sessionStorage.removeItem("reloaded-for-update");
 
     if (first && rawPath.startsWith("/staff/") && !app.childElementCount) {
       mount(app, staffPlaceholder);

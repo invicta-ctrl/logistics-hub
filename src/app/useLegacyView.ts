@@ -25,10 +25,16 @@ function flushFocusMove(): void {
  * Runs a page view initializer inside a React Router route component and
  * cleans up registered `onLeave` listeners when React Router unmounts the route.
  */
-export function useLegacyView(run: () => void | Promise<void>, initialPaintedPath?: string): void {
+export function useLegacyView(
+  run: () => void | Promise<void>,
+  initialPaintedPath?: string,
+  clearReloadGuard = true
+): void {
   const runRef = React.useRef(run);
   runRef.current = run;
   const paintedRef = React.useRef(initialPaintedPath);
+  const clearGuardRef = React.useRef(clearReloadGuard);
+  clearGuardRef.current = clearReloadGuard;
   React.useEffect(() => {
     let active = true;
     const alreadyPainted = paintedRef.current ? consumeInitialPainted(paintedRef.current) : false;
@@ -37,12 +43,18 @@ export function useLegacyView(run: () => void | Promise<void>, initialPaintedPat
       leave();
       Promise.resolve(runRef.current())
         .then(() => {
-          if (active) flushFocusMove();
+          if (!active) return;
+          if (clearGuardRef.current) {
+            try { sessionStorage.removeItem("reloaded-for-update"); } catch { /* ignore storage errors */ }
+          }
+          flushFocusMove();
         })
         .catch((err) => {
           if (!active) return;
           console.error(err);
         });
+    } else if (clearGuardRef.current) {
+      try { sessionStorage.removeItem("reloaded-for-update"); } catch { /* ignore storage errors */ }
     }
     return () => {
       active = false;
