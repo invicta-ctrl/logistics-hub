@@ -1,0 +1,20 @@
+{
+  "id": "/print",
+  "name": "Logistics Hub Printing",
+  "short_name": "DoL Print",
+  "description": "Send documents to the HAU USC Department of Logistics printing desk, track pages, and confirm claims.",
+  "lang": "en",
+  "start_url": "/print",
+  "scope": "/print",
+  "display": "standalone",
+  "background_color": "#faf9f7",
+  "theme_color": "#6f0b17",
+  "icons": [
+    { "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "New printing request", "short_name": "Print", "url": "/print", "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }] }
+  ]
+}

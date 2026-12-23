@@ -107,9 +107,16 @@
   "public/manifest.webmanifest": {
     "status": "approved",
     "license": "MIT",
-    "sha256": "5a8751806b9ffbe1bc19f5fc58944d26ca61ceb8617d56aeee1323696d4b950f",
+    "sha256": "930136576d0f8c4134c4622a6203f5f9852d7e1147619acae3958d239834236a",
     "evidence": "Repository-authored application configuration/code; root LICENSE (MIT); inspected exact current file.",
     "reason": "First-party application software."
+  },
+  "public/print.webmanifest": {
+    "status": "approved",
+    "license": "MIT",
+    "sha256": "1e77382d1b2bf57bc5ab2e3436ffff315fc9533cd331c37a9c042f018d8eebb3",
+    "evidence": "Repository-authored application configuration/code; root LICENSE (MIT); inspected exact current file.",
+    "reason": "First-party application software for the standalone Printing web app."
   },
   "public/qr/logistics-self-service.png": {
     "status": "approved",

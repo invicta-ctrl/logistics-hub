@@ -2,6 +2,17 @@
 
 A concise index of what changed in each product version/revision and accepted specification amendment. It complements, but does not replace, the authoritative accepted specifications, `docs/PRODUCT_VERSION_GOVERNANCE.md`, and detailed per-version release records. Entries here never independently prove a release was deployed.
 
+## V2.2.6 — Guided Printing and Self-Service Onboarding & Dual Web Apps
+
+[Release record](docs/road-to-v2/releases/v2.2.6.md) · V2.2.6 candidate on `feat/v226-duolingo-onboarding-dual-pwa`.
+
+### What's new
+
+- Turns printing into a five-step guided flow with a progress bar, remembered details, file drop zone, page stepper, and edit links before sending.
+- Ships a standalone printing web app with its own manifest, offline page cache, install prompt, and shortcut from the borrowing web app.
+- Adds a dismissible four-step guided tour and cross-app printing link to Self-Service without blocking item links or search.
+- Adds a live progress bar inside borrow, take, use, and return sheets so people can see how many steps remain before review.
+
 ## V2.2.5 — Smart Assist Classification, Cleanup, Indexing, Caching & Docs
 
 [Release record](docs/road-to-v2/releases/v2.2.5.md) · V2.2.5 candidate (`5d55104`) on `feat/v225-smart-assist-cleanup-cache-docs`.

@@ -207,7 +207,7 @@ function refreshRegions(): void {
   const groups = region("groups");
   if (groups) mount(groups, groupsSection());
   const status = region("status");
-  if (status) mount(status, html`${readinessCard()}${installCard()}`);
+  if (status) mount(status, html`${readinessCard()}${installCard()}${printingAppCard()}`);
   if (view === "activity") { renderActivity(); return; }
   const rows = region("rows");
   if (rows && view === "get") mount(rows, listRows());
@@ -312,6 +312,115 @@ function groupsSection(): Html {
     </section>`)}`;
 }
 
+const TOUR_SEEN_KEY = "lh:ss:tour-seen";
+const tourSeen = (): boolean => {
+  try { return localStorage.getItem(TOUR_SEEN_KEY) === "1"; } catch { return false; }
+};
+const markTourSeen = (): void => {
+  try { localStorage.setItem(TOUR_SEEN_KEY, "1"); } catch { /* ignore storage errors */ }
+};
+
+function tourBanner(): Html {
+  if (tourSeen()) return html``;
+  return html`<aside class="ss-tour-banner" data-region="tour-banner" aria-label="Quick guide">
+      <div class="ss-tour-banner__copy">
+        <strong>New to Self-Service?</strong>
+        <span>Take a quick 30-second tour of borrowing, offline use, and printing.</span>
+      </div>
+      <div class="ss-tour-banner__actions">
+        <button type="button" class="button button--primary button--sm" data-tour-open>Start tour</button>
+        <button type="button" class="button button--ghost button--sm" data-tour-dismiss>Dismiss</button>
+      </div>
+    </aside>`;
+}
+
+function printingAppCard(): Html {
+  return html`<div class="ss-companion" role="region" aria-label="Printing web app">
+      <span class="ss-companion__icon" aria-hidden="true">${icon("document")}</span>
+      <div class="ss-companion__copy">
+        <strong>Need printing?</strong>
+        <span>Send files, track pages, and install the Printing web app.</span>
+      </div>
+      <div class="ss-companion__actions">
+        <a class="button button--secondary button--sm" href="/print">Open printing</a>
+        <button type="button" class="button button--ghost button--sm" data-tour-open>Quick guide</button>
+      </div>
+    </div>`;
+}
+
+function openTour(): void {
+  if (document.querySelector("dialog.ss-tour")) return;
+  const dialog = document.createElement("dialog");
+  dialog.className = "sheet ss-sheet ss-tour";
+  dialog.setAttribute("aria-labelledby", "ss-tour-title");
+  document.body.append(dialog);
+  let tourStep = 0;
+  const total = 4;
+  const steps = () => [
+    {
+      title: "Find or scan what you need",
+      body: "Use the search bar or tap Borrow, Take, Return, or My activity. Every item shows live availability and where to look.",
+      glyph: "search" as const,
+      extra: html``
+    },
+    {
+      title: "Snap a quick photo and confirm",
+      body: "Each request takes about 15 seconds. It saves safely on your phone first and syncs automatically once you are back online.",
+      glyph: "camera" as const,
+      extra: html``
+    },
+    {
+      title: "Install as an app",
+      body: "Save Self-Service on your Home screen so it opens fast and keeps recording even when the office internet is down.",
+      glyph: "install" as const,
+      extra: canPromptInstall()
+        ? html`<button type="button" class="button button--secondary button--block" data-tour-install>${icon("install")}Install Self-Service</button>`
+        : html`<p class="ss-fine">Tip: open your browser menu and choose Add to Home screen or Install app.</p>`
+    },
+    {
+      title: "Need to print something?",
+      body: "Switch anytime to our Printing web app to upload files, track pages printed, and confirm claims.",
+      glyph: "document" as const,
+      extra: html`<a class="button button--secondary button--block" href="/print" data-tour-print>Open printing web app</a>`
+    }
+  ];
+  const draw = () => {
+    const current = steps()[tourStep]!;
+    const pct = Math.round(((tourStep + 1) / total) * 100);
+    mount(dialog, html`<header class="sheet__header">
+        <div><p class="sheet__kicker">Quick guide · Step ${tourStep + 1} of ${total}</p><h2 id="ss-tour-title">${current.title}</h2></div>
+        <button class="icon-button" type="button" aria-label="Close" data-close>${icon("close")}</button>
+      </header>
+      <div class="sheet__body ss-tour__body">
+        <div class="ss-duo-progress" aria-hidden="true"><div class="ss-duo-progress__track"><div class="ss-duo-progress__fill" style="width:${pct}%"></div></div></div>
+        <div class="ss-tour__card">
+          <span class="ss-tour__icon" aria-hidden="true">${icon(current.glyph)}</span>
+          <p>${current.body}</p>
+          ${current.extra}
+        </div>
+        <div class="ss-tour__nav">
+          ${tourStep > 0
+            ? html`<button type="button" class="button button--secondary" data-tour-prev>Back</button>`
+            : html`<button type="button" class="button button--ghost" data-tour-skip>Skip</button>`}
+          ${tourStep < total - 1
+            ? html`<button type="button" class="button button--primary" data-tour-next>Next</button>`
+            : html`<button type="button" class="button button--primary" data-tour-finish>Got it</button>`}
+        </div>
+      </div>`);
+  };
+  const control = sheet(dialog, { onClose: () => { markTourSeen(); document.querySelector("[data-region='tour-banner']")?.remove(); queueMicrotask(() => dialog.remove()); } });
+  dialog.addEventListener("click", (event) => {
+    const target = event.target as HTMLElement;
+    if (target.closest("[data-tour-prev]") && tourStep > 0) { tourStep -= 1; draw(); return; }
+    if (target.closest("[data-tour-next]") && tourStep < total - 1) { tourStep += 1; draw(); return; }
+    if (target.closest("[data-tour-skip]") || target.closest("[data-tour-finish]")) { control.close(true); return; }
+    if (target.closest("[data-tour-install]")) { void promptInstall().then(() => draw()); return; }
+    if (target.closest("[data-tour-print]")) { markTourSeen(); control.close(true); }
+  });
+  draw();
+  control.open();
+}
+
 function renderHome(): void {
   const screen = region("screen");
   if (!screen) return;
@@ -328,8 +437,9 @@ function renderHome(): void {
       <ul class="ss-results" data-region="results" hidden></ul>
       <div class="ss-home__body" data-region="body">
         <nav class="ss-tiles" aria-label="Borrow, take, return and activity" data-region="tiles">${homeTiles()}</nav>
+        ${tourBanner()}
         <div class="ss-groups" data-region="groups">${groupsSection()}</div>
-        <div class="ss-status" data-region="status">${readinessCard()}${installCard()}</div>
+        <div class="ss-status" data-region="status">${readinessCard()}${installCard()}${printingAppCard()}</div>
       </div>
     </div>`);
 }
@@ -660,9 +770,15 @@ const step = (kind: "what" | "who" | "photo", title: string, body: Html) =>
 const whoStep = (nameLabel: string, borrower?: LocalEvent["person"]) => step("who", "Who you are", identityBlock(nameLabel, borrower));
 const photoStep = (field: Html) => step("photo", "A photo", field);
 
+const sheetProgress = () => html`<div class="ss-duo-progress" data-form-progress>
+    <div class="ss-duo-progress__track" role="progressbar" aria-label="Form progress" aria-valuemin="0" aria-valuemax="4" aria-valuenow="0"><div class="ss-duo-progress__fill" style="width:0%"></div></div>
+    <span class="ss-duo-progress__label">0 of 4 done</span>
+  </div>`;
+
 function takeSheet(item: CatalogItem): Html {
   return sheetFrame(`Take · ${categoryName(item.category)}`, item.name, html`
     <form class="form ss-form" data-form="TAKE" novalidate>
+      ${sheetProgress()}
       ${step("what", "Amount", quantityField())}
       ${whoStep("Your full name")}
       ${photoStep(holdingPhoto())}
@@ -676,6 +792,7 @@ function takeSheet(item: CatalogItem): Html {
 function useSheet(item: CatalogItem): Html {
   return sheetFrame(`Use · ${categoryName(item.category)}`, item.name, html`
     <form class="form ss-form" data-form="USE" novalidate>
+      ${sheetProgress()}
       ${whoStep("Your full name")}
       ${photoStep(holdingPhoto())}
       ${privacyBlock()}
@@ -692,6 +809,7 @@ function borrowSheet(item: CatalogItem): Html {
   const day = (date: Date) => DAY.format(date);
   return sheetFrame(`Borrow · ${categoryName(item.category)}`, item.name, html`
     <form class="form ss-form" data-form="BORROW" novalidate>
+      ${sheetProgress()}
       ${step("what", "About the loan", html`${uscOnly ? html`<input type="hidden" name="purpose" value="USC" /><p class="callout">${icon("info")}<span>Lent for USC use only. Say what it's for.</span></p>`
         : html`<fieldset class="ss-question"><legend class="ss-legend">What is it for?</legend><div class="segmented segmented--2">
           <label><input type="radio" name="purpose" value="INDIVIDUAL" checked /><span>Individual use</span></label><label><input type="radio" name="purpose" value="USC" /><span>USC use</span></label></div></fieldset>`}
@@ -716,6 +834,7 @@ const loanKnown = (loan: LocalEvent) => Boolean(loan.person.name) && SELF_SERVIC
 function returnSheet(loan: LocalEvent): Html {
   return sheetFrame(`Borrowed ${when(loan.occurredAt)}`, `Return ${loan.itemName}${loan.quantity > 1 ? ` ×${loan.quantity}` : ""}`, html`
     <form class="form ss-form" data-form="RETURN" novalidate>
+      ${sheetProgress()}
       ${step("what", "Condition", html`<fieldset class="ss-question"><legend class="ss-legend">How is it?</legend><div class="segmented ss-condition">
         <label><input type="radio" name="outcome" value="RETURNED" checked /><span>Good</span></label><label><input type="radio" name="outcome" value="DAMAGED" /><span>Damaged</span></label><label><input type="radio" name="outcome" value="LOST" /><span>Lost</span></label>
       </div></fieldset>
@@ -924,11 +1043,35 @@ function bindForm(form: HTMLFormElement, item: CatalogItem | undefined, loan: Lo
 
   /** Keeps the form's dependent parts (labels, hints, optional fields) in step with its input. */
   const consent = form.querySelector<HTMLInputElement>("#ss-consent")!;
+  const updateProgress = () => {
+    const progress = form.querySelector<HTMLElement>("[data-form-progress]");
+    if (!progress) return;
+    const identityHidden = Boolean(form.querySelector<HTMLElement>("[data-identity-fields]")?.hidden);
+    const nameVal = (form.querySelector<HTMLInputElement>("#ss-name")?.value ?? "").trim().replace(/\s+/g, " ");
+    const idVal = normalizeStudentId(form.querySelector<HTMLInputElement>("#ss-student")?.value ?? "");
+    const reasonVal = (form.querySelector<HTMLTextAreaElement>("#ss-reason")?.value ?? "").trim();
+    const outcomeVal = form.querySelector<HTMLInputElement>("input[name=outcome]:checked")?.value ?? "RETURNED";
+    const noteVal = (form.querySelector<HTMLTextAreaElement>("#ss-note")?.value ?? "").trim();
+    const detailsOk = type === "BORROW" ? Boolean(reasonVal) : type === "RETURN" ? (outcomeVal === "RETURNED" || Boolean(noteVal)) : true;
+    const whoOk = identityHidden || (nameVal.split(" ").length >= 2 && SELF_SERVICE_STUDENT_ID.test(idVal));
+    const photoOk = Boolean(photo);
+    const consentOk = consent.checked;
+    const done = [detailsOk, whoOk, photoOk, consentOk].filter(Boolean).length;
+    const bar = progress.querySelector<HTMLElement>("[role='progressbar']");
+    const fill = progress.querySelector<HTMLElement>(".ss-duo-progress__fill");
+    const label = progress.querySelector<HTMLElement>(".ss-duo-progress__label");
+    bar?.setAttribute("aria-valuenow", String(done));
+    if (fill) fill.style.width = `${Math.round((done / 4) * 100)}%`;
+    if (label) {
+      label.textContent = done === 4 ? "All set — ready to review" : done === 3 ? "3 of 4 done — almost there" : `${done} of 4 done`;
+    }
+  };
   const updateConsent = () => {
     // Only how it looks: the button stays pressable, and pressing it names what is missing (aria-disabled would say it cannot be pressed).
     submit.toggleAttribute("data-waiting", !consent.checked);
     if (consent.checked) submit.removeAttribute("aria-describedby");
     else submit.setAttribute("aria-describedby", "ss-consent-needed");
+    updateProgress();
   };
   const updateFields = () => {
     updateConsent();
@@ -984,7 +1127,7 @@ function bindForm(form: HTMLFormElement, item: CatalogItem | undefined, loan: Lo
       setMessage(alert, "Consent not given, so this can't be sent. Logistics staff can help you at the office.");
     }
     if (target.closest("[data-pick]")) form.querySelector<HTMLInputElement>("#ss-photo")?.click();
-    if (target.closest("[data-clear-photo]")) { photo = null; photoUrl = null; showPhoto(null); }
+    if (target.closest("[data-clear-photo]")) { photo = null; photoUrl = null; showPhoto(null); updateProgress(); }
   });
 
   const photoBox = form.querySelector<HTMLElement>("[data-photo]");
@@ -1004,10 +1147,12 @@ function bindForm(form: HTMLFormElement, item: CatalogItem | undefined, loan: Lo
         photo = await shrinkPhoto(chosen, SELF_SERVICE_LIMITS.photoBytes, SELF_SERVICE_LIMITS.photoEdge, SELF_SERVICE_LIMITS.photoQuality);
         photoUrl = await dataUrl(photo);
         showPhoto(photoUrl);
+        updateProgress();
       } catch (error) {
         photo = null;
         photoUrl = null;
         showPhoto(null);
+        updateProgress();
         setMessage(alert, error instanceof Error ? error.message : "This photo could not be read.");
       } finally {
         preparing = null;
@@ -1237,6 +1382,8 @@ export async function selfService(): Promise<void> {
     if (target.closest("[data-done]")) { closeAnd(goHome); return; }
     // "Take something else" starts again from the list.
     if (target.closest("[data-again]")) { closeAnd(() => go({ screen: "get", item: null, loan: null, group: null }, true)); return; }
+    if (target.closest("[data-tour-open]")) { openTour(); return; }
+    if (target.closest("[data-tour-dismiss]")) { markTourSeen(); document.querySelector("[data-region='tour-banner']")?.remove(); return; }
     if (target.closest("[data-install]")) { void promptInstall().then((accepted) => { if (accepted) renderScreen(); }); return; }
     if (target.closest("[data-apply-update]")) { applyUpdate(); return; }
     if (target.closest("[data-sync]")) { void runSync(true).then(() => poll()); return; }

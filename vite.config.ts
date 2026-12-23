@@ -4,16 +4,16 @@ import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
 import { build, defineConfig, type Plugin, type Rollup } from "vite";
 
-/** The two apps' pages: Self-Service and the staff workspace share index.html; the Catalog has its own, so it installs as itself. */
-const PAGES = ["index.html", "staff/catalogue.html"];
+/** The three apps' pages: Self-Service and the staff workspace share index.html; the Catalog and Printing each have their own, so each installs as itself. */
+const PAGES = ["index.html", "print.html", "staff/catalogue.html"];
 
 /** Files the app needs offline that come from public/ rather than the bundle. */
-const PUBLIC_SHELL = ["/manifest.webmanifest", "/icons/icon-192.png", "/icons/icon-512.png", "/icons/maskable-512.png", "/touch-icon.png", "/brand/dol-mark.png", "/brand/hau-usc-crest.webp", "/brand/hau-campus-dusk.webp", "/theme-boot.js"];
+const PUBLIC_SHELL = ["/manifest.webmanifest", "/print", "/print.webmanifest", "/icons/icon-192.png", "/icons/icon-512.png", "/icons/maskable-512.png", "/touch-icon.png", "/brand/dol-mark.png", "/brand/hau-usc-crest.webp", "/brand/hau-campus-dusk.webp", "/theme-boot.js"];
 /** The Catalog app's own page (staff/catalogue.html, served at /staff/catalogue), manifest and icons, saved with the Catalogue's screens. */
 const CATALOGUE_SHELL = ["/staff/catalogue", "/catalogue.webmanifest", "/icons/catalog-192.png", "/icons/catalog-512.png", "/icons/catalog-maskable-512.png", "/icons/catalog-touch-icon.png"];
 
 /** Lazy screens every installed device saves to open offline. The other staff tools always need a connection and are not saved. */
-const OFFLINE_SCREENS = new Set(["SelfServiceRoute", "self-service-app", "AppRouter", "OfflineRoute"]);
+const OFFLINE_SCREENS = new Set(["SelfServiceRoute", "self-service-app", "print-app", "AppRouter", "OfflineRoute"]);
 /** The Catalogue's screens: saved only on a device where staff turned offline cataloguing on (sw.ts). */
 const CATALOGUE_SCREENS = new Set(["CatalogueRoute", "catalogue-workspace"]);
 

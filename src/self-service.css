@@ -654,7 +654,159 @@
 @media (prefers-reduced-motion: reduce) {
   .ss-tile,
   .ss-card,
-  .ss-row {
+  .ss-row,
+  .ss-duo-progress__fill {
     transition: none;
   }
+}
+
+/* V2.2.6 — Duolingo-style onboarding tour, companion card, and live sheet progress bar */
+.ss-tour-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: .75rem 1rem;
+  margin-top: .5rem;
+  padding: .875rem 1rem;
+  border: 2px solid var(--accent-line);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  box-shadow: 0 3px 0 color-mix(in srgb, var(--accent-line) 28%, transparent);
+}
+
+.ss-tour-banner__copy {
+  display: grid;
+  flex: 1 1 12rem;
+  min-width: 0;
+  gap: .125rem;
+}
+
+.ss-tour-banner__copy strong {
+  font-size: var(--text-base);
+  font-weight: 600;
+}
+
+.ss-tour-banner__copy span {
+  color: var(--text-2);
+  font-size: var(--text-sm);
+}
+
+.ss-tour-banner__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .5rem;
+}
+
+.ss-companion {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .75rem 1rem;
+  padding: .875rem 1rem;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+}
+
+.ss-companion__icon {
+  display: grid;
+  width: 2.5rem;
+  height: 2.5rem;
+  flex: none;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--brand-tint);
+  color: var(--accent);
+}
+
+.ss-companion__copy {
+  display: grid;
+  flex: 1 1 11rem;
+  min-width: 0;
+  gap: .125rem;
+}
+
+.ss-companion__copy strong {
+  font-size: var(--text-base);
+  font-weight: 600;
+}
+
+.ss-companion__copy span {
+  color: var(--text-2);
+  font-size: var(--text-sm);
+}
+
+.ss-companion__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .5rem;
+}
+
+.ss-duo-progress {
+  display: grid;
+  gap: .375rem;
+}
+
+.ss-duo-progress__track {
+  height: .625rem;
+  overflow: hidden;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--subtle);
+}
+
+.ss-duo-progress__fill {
+  height: 100%;
+  border-radius: 999px;
+  background: var(--primary);
+  transition: width 260ms cubic-bezier(.2, .8, .2, 1);
+}
+
+.ss-duo-progress__label {
+  color: var(--text-2);
+  font-size: var(--text-xs);
+  font-weight: 600;
+}
+
+.ss-tour__body {
+  display: grid;
+  gap: 1rem;
+}
+
+.ss-tour__card {
+  display: grid;
+  justify-items: start;
+  gap: .75rem;
+  padding: 1.125rem;
+  border: 2px solid var(--line-strong);
+  border-radius: var(--radius-lg);
+  background: var(--subtle);
+}
+
+.ss-tour__icon {
+  display: grid;
+  width: 2.75rem;
+  height: 2.75rem;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--brand-tint);
+  color: var(--accent);
+}
+
+.ss-tour__card p {
+  margin: 0;
+  color: var(--text-2);
+  font-size: var(--text-base);
+}
+
+.ss-tour__nav {
+  display: flex;
+  justify-content: space-between;
+  gap: .75rem;
+}
+
+.ss-tour__nav .button--primary {
+  min-width: 7rem;
 }

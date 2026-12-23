@@ -24,8 +24,10 @@ type SyncEvent = ExtendableEvent & { tag: string };
 
 const SHELL = `logistics-shell-${__BUILD__.version}`;
 const MEDIA = "logistics-media";
-/** The page every route but the Catalogue is rendered from in the browser. */
+/** The page every route but the Catalogue and Printing is rendered from in the browser. */
 const PAGE = "/";
+/** The Printing app's own page (it links Printing's manifest), precached with the shared shell. */
+const PRINT = "/print";
 /** The Catalog's own page (it links the Catalog's manifest), saved with the Catalogue's screens. */
 const CATALOGUE = "/staff/catalogue";
 const precached = new Set([...__BUILD__.files, ...__BUILD__.catalogue]);
@@ -103,11 +105,12 @@ const MAX_MEDIA_ENTRIES = 120;
 async function page(request: Request, url: URL): Promise<Response> {
   const cached = await caches.match(PAGE, { cacheName: SHELL });
   if (url.pathname.startsWith("/self-service")) return cached ?? fetch(request);
+  const printPage = url.pathname === PRINT ? await caches.match(PRINT, { cacheName: SHELL }) : undefined;
   const catalogue = url.pathname === CATALOGUE ? await caches.match(CATALOGUE, { cacheName: SHELL }) : undefined;
   // On a device that catalogues offline, the Catalogue opens from what it saved, so a shelf with no signal still works.
   if (catalogue && await catalogueKept()) return catalogue;
   // The original request keeps the browser's own redirect handling (the Worker may redirect to sign-in).
-  const fallback = catalogue ?? cached;
+  const fallback = printPage ?? catalogue ?? cached;
   try {
     if (!fallback) return await fetch(request);
     return await Promise.race([

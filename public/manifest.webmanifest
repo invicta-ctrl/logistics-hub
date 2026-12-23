@@ -17,6 +17,7 @@
   "shortcuts": [
     { "name": "Get an item", "short_name": "Get item", "url": "/self-service?do=get", "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }] },
     { "name": "Return something", "short_name": "Return", "url": "/self-service?do=return", "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }] },
-    { "name": "My activity", "url": "/self-service?do=activity", "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }] }
+    { "name": "My activity", "url": "/self-service?do=activity", "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }] },
+    { "name": "Printing", "short_name": "Print", "url": "/print", "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }] }
   ]
 }

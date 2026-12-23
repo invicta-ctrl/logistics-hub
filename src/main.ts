@@ -105,7 +105,7 @@ if (initialPath === "/") {
   void import("./public-landing").then(({ landing }) => landing());
 } else if (initialPath === "/lending") {
   void import("./public").then(({ lending }) => lending());
-} else if (initialPath === "/print") {
+} else if (initialPath === "/print" || initialPath === "/print.html") {
   void import("./print-app").then(({ printingPage }) => printingPage());
 } else {
   void ensureRouter();

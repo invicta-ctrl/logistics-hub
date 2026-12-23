@@ -13,24 +13,48 @@ async function signInOwner(page: import("@playwright/test").Page) {
 }
 
 test.describe("Printing system & Unified Operations Tracking", () => {
-  test("public /print submission, retry on failed email, and /staff/operations payments & balances", async ({ page }) => {
+  test("public /print guided submission, PWA manifest, retry on failed email, and /staff/operations payments & balances", async ({ page }) => {
+    // 0. Verify /print ships its own installable web app manifest
+    const printHtml = await (await page.request.get("/print")).text();
+    expect(printHtml).toContain('rel="manifest" href="/print.webmanifest"');
+    const manifestRes = await page.request.get("/print.webmanifest");
+    expect(manifestRes.status()).toBe(200);
+    const manifest = await manifestRes.json() as { id?: string; start_url?: string; display?: string };
+    expect(manifest).toMatchObject({ id: "/print", start_url: "/print", display: "standalone" });
+
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto("/print");
     await expect(page.getByRole("heading", { name: "Printing submission" })).toBeVisible();
 
+    // Step 1 of 5: Purpose (Personal use selected by default)
+    await expect(page.locator(".duo-progress__label")).toHaveText("Step 1 of 5");
+    await page.getByRole("button", { name: "Continue" }).click();
+
+    // Step 2 of 5: Identity
+    await expect(page.locator(".duo-progress__label")).toHaveText("Step 2 of 5");
     await page.getByLabel("Full name").fill("Elena Cruz");
     await page.getByLabel("Student ID number").fill("20241234");
-    await page.getByText("Full-coloured print").click();
-    await page.getByLabel("Number of pages").fill("3");
-    await expect(page.locator("#print-estimate-value")).toHaveText("₱21");
-    await expect(page.locator("#print-summary-slot")).toContainText("Full-coloured print");
+    await page.getByRole("button", { name: "Continue" }).click();
 
-    // 1. Trigger simulated email failure first via __fail_email__ filename, then test retry
+    // Step 3 of 5: Files & pages (trigger simulated email failure via __fail_email__)
+    await expect(page.locator(".duo-progress__label")).toHaveText("Step 3 of 5");
     await page.locator("#print-file").setInputFiles({
       name: "slides__fail_email__.pdf",
       mimeType: "application/pdf",
       buffer: PDF_BYTES
     });
+    await page.getByLabel("Number of pages").fill("3");
+    await page.getByRole("button", { name: "Continue" }).click();
+
+    // Step 4 of 5: Print style & paper
+    await expect(page.locator(".duo-progress__label")).toHaveText("Step 4 of 5");
+    await page.getByText("Full-coloured print").click();
+    await expect(page.locator("#print-estimate-value")).toHaveText("₱21");
+    await page.getByRole("button", { name: "Continue" }).click();
+
+    // Step 5 of 5: Review & send
+    await expect(page.locator(".duo-progress__label")).toHaveText("Step 5 of 5");
+    await expect(page.locator("#print-summary-slot")).toContainText("Full-coloured print");
     await expect(page.locator("#print-summary-slot")).toContainText("slides__fail_email__.pdf");
     await page.getByRole("button", { name: "Send for printing" }).click();
 
@@ -38,14 +62,19 @@ test.describe("Printing system & Unified Operations Tracking", () => {
     const retryBtn = page.getByRole("button", { name: "Retry email delivery" });
     await expect(retryBtn).toBeVisible();
 
-    // 2. Remove the failed file, submit a clean file and verify confirmed receipt
-    await page.getByRole("button", { name: "Retry email delivery" }).waitFor();
+    // 2. Jump back to Files step, remove the failed file, attach a clean file, and submit confirmed receipt
+    await page.getByRole("button", { name: "Change files" }).click();
+    await expect(page.locator(".duo-progress__label")).toHaveText("Step 3 of 5");
     await page.getByRole("button", { name: "Remove slides__fail_email__.pdf" }).click();
     await page.locator("#print-file").setInputFiles({
       name: "slides.pdf",
       mimeType: "application/pdf",
       buffer: PDF_BYTES
     });
+    await page.getByRole("button", { name: "Continue" }).click();
+    await expect(page.locator(".duo-progress__label")).toHaveText("Step 4 of 5");
+    await page.getByRole("button", { name: "Continue" }).click();
+    await expect(page.locator(".duo-progress__label")).toHaveText("Step 5 of 5");
     await page.getByRole("button", { name: "Send for printing" }).click();
     await expect(page.getByRole("heading", { name: "Sent to printing desk" })).toBeVisible();
     await expect(page.locator(".print-status")).toContainText("PR-");

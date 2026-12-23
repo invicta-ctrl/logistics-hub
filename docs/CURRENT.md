@@ -14,6 +14,11 @@ Results / evidence / unrun checks: PASS lint, typecheck, build (25 code-split Re
 Next exact action and stop condition: Finish full browser/Worker and unit reruns, release/doc checks; review the complete diff; commit and push only verified PR changes; verify hosted required checks; merge PR #130 using its exact current head SHA. Stop before production deployment.
 Release status: V2.2.1 merged on `origin/main` (`ebeb9bc`); V2.2.2 PR #130 is in active remediation and not yet merged.
 
+- Reviewed unchanged: ARCHITECTURE.md — adding `print.html`, `public/print.webmanifest`, `OFFLINE_SCREENS` `print-app`, and `/print` offline fallback mirrors the existing Catalogue web app pattern without changing Worker, D1, or R2 boundaries.
+- Reviewed unchanged: DESIGN.md — Duolingo-style progressive step cards, animated progress bars, and guided tour dialog reuse existing institutional tokens, WCAG AA contrast, and reduced-motion rules.
+- Reviewed unchanged: README.md — guided onboarding flows and the standalone Printing web app do not alter installation, setup, scripts, or test commands.
+- Reviewed unchanged: QUALITY.md — V2.2.6 keeps all release gates, license checks (with `public/print.webmanifest` and updated `public/manifest.webmanifest` hashes), privacy scans, and security boundaries intact.
+- Reviewed unchanged: TECHNICAL-OVERVIEW.md — V2.2.6 adds `print.html` and `public/print.webmanifest` using the existing Vite multi-entry and service-worker pattern; runtime stack and Cloudflare bindings remain unchanged.
 - Reviewed unchanged: README.md — V2.2.5 release metadata (`5d55104`) alignment does not alter setup, scripts, or test commands.
 - Reviewed unchanged: DESIGN.md — wrapping `.filterbar__inner`, `.filterbar__row`, `.switch`, and `.sort-toggle` at 200% zoom preserves institutional tokens, layout, and desktop appearance.
 - Reviewed unchanged: ARCHITECTURE.md — CSS-only reflow guard in `src/styles.css` does not affect Worker, D1, or R2 boundaries.

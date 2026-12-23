@@ -1,0 +1,23 @@
+<!doctype html>
+<!-- The Printing web app's own page, served at /print: its manifest and icon are here from the first byte, so installing it gives DoL Print. -->
+<html lang="en" data-app="print">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>Printing · HAU USC Logistics</title>
+    <meta name="description" content="Send documents to the HAU USC Department of Logistics printing desk, track pages, and confirm claims." />
+    <meta name="theme-color" content="#6f0b17" />
+    <meta name="color-scheme" content="light" />
+    <script src="/theme-boot.js"></script>
+    <meta name="apple-mobile-web-app-title" content="DoL Print" />
+    <link rel="icon" type="image/png" href="/brand/dol-mark.png" />
+    <link rel="apple-touch-icon" href="/touch-icon.png" />
+    <link rel="manifest" href="/print.webmanifest" />
+  </head>
+  <body>
+    <a class="skip-link" href="#main-content">Skip to content</a>
+    <div id="app"></div>
+    <noscript>Printing needs JavaScript enabled.</noscript>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
