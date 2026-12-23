@@ -4,7 +4,7 @@ A concise index of what changed in each product version/revision and accepted sp
 
 ## V2.2.5 — Smart Assist Classification, Cleanup, Indexing, Caching & Docs
 
-[Release record](docs/road-to-v2/releases/v2.2.5.md) · V2.2.5 candidate (`655e3ea`) on `feat/v225-smart-assist-cleanup-cache-docs` (fix: `/lending` filterbar reflow at 320px/200% text).
+[Release record](docs/road-to-v2/releases/v2.2.5.md) · V2.2.5 candidate (`5d55104`) on `feat/v225-smart-assist-cleanup-cache-docs`.
 
 ### What's new
 

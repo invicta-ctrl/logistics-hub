@@ -1,6 +1,6 @@
 {
   "version": "V2.2.5",
-  "sourceCommit": "655e3ea1f6770ba2ff81f57822fd9a95d89c3f5e",
+  "sourceCommit": "5d55104a6cb7f4eb4c7db2e3696a2526882b4312",
   "record": "docs/road-to-v2/releases/v2.2.5.md",
   "changes": [
     "Upgrades Smart Assist to classify items fully, detect gradual use versus whole-unit use, and let staff edit and apply overrides with audit logging.",
