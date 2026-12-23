@@ -10,7 +10,7 @@ A concise index of what changed in each product version/revision and accepted sp
 
 - Upgrades Smart Assist to classify items fully, detect gradual use versus whole-unit use, and let staff edit and apply overrides with audit logging.
 - Adds sixteen additive database composite indexes and expands safe edge and static asset caching without caching private data.
-- Removes six verified unused exports across core source modules while preserving all active routes, scripts, and governance contracts.
+- Removes six unused exports across core source modules while preserving all active routes, scripts, and governance contracts.
 - Updates core technical guides and documentation maps to match the current architecture, testing gates, and caching boundaries.
 
 ## V2.2.4 — Homespace Live Styling, 3D Card Speed & Parallel Diagnostics

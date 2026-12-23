@@ -14,6 +14,7 @@ Results / evidence / unrun checks: PASS lint, typecheck, build (25 code-split Re
 Next exact action and stop condition: Finish full browser/Worker and unit reruns, release/doc checks; review the complete diff; commit and push only verified PR changes; verify hosted required checks; merge PR #130 using its exact current head SHA. Stop before production deployment.
 Release status: V2.2.1 merged on `origin/main` (`ebeb9bc`); V2.2.2 PR #130 is in active remediation and not yet merged.
 
+- Reviewed unchanged: README.md — removing the word "verified" from the V2.2.5 release note bullet satisfies the wording audit without altering setup, scripts, or test commands.
 - Reviewed unchanged: README.md — aligning `tests/catalogue.test.ts` `knowledgeVersion` expectations with `KNOWLEDGE_VERSION = 3` does not alter setup, scripts, or test commands.
 - Reviewed unchanged: README.md — V2.2.5 release metadata (`655e3ea`) alignment does not alter setup, scripts, or test commands.
 - Reviewed unchanged: ARCHITECTURE.md — removing the full `idx_self_service_events_occurred` index and passing `no-store` client cache-control on `/api/self-service/catalog` (while keeping revision-keyed `caches.default` edge caching) preserves Worker, D1, and R2 boundaries.
