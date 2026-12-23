@@ -60,12 +60,16 @@ const DOMAIN_LABELS: Record<Domain, string> = {
   DISMISSED: "Dismissed"
 };
 
+const BATCH_CHUNK_SIZE = 25;
+
 export function AssistPage() {
   const [domain, setDomain] = React.useState<Domain>("ALL");
   const [data, setData] = React.useState<ConsolidationAnswer | null>(null);
   const statusRef = React.useRef<HTMLParagraphElement | null>(null);
   const [busyId, setBusyId] = React.useState<string | null>(null);
   const [batchBusy, setBatchBusy] = React.useState(false);
+  const [batchProgress, setBatchProgress] = React.useState<{ mode: "apply" | "dismiss" | "restore"; done: number; total: number } | null>(null);
+  const cancelBatchRef = React.useRef(false);
   const [selectedIds, setSelectedIds] = React.useState<Set<string>>(() => new Set());
   const [editingId, setEditingId] = React.useState<string | null>(null);
   const [draft, setDraft] = React.useState<EditDraft>({});
@@ -192,27 +196,64 @@ export function AssistPage() {
   async function handleBatchAction(mode: "apply" | "dismiss" | "restore") {
     const targets = visible.filter((c) => selectedIds.has(c.id) && (mode !== "apply" || c.action.type !== "REVIEW_ITEM"));
     if (!targets.length) return;
+    cancelBatchRef.current = false;
     setBatchBusy(true);
+    setBatchProgress({ mode, done: 0, total: targets.length });
+    let totalApplied = 0;
+    let totalFailed = 0;
+    let processed = 0;
+    let stoppedEarly = false;
     try {
-      const items = targets.map((c) =>
-        mode === "dismiss"
-          ? { type: "DISMISS", id: c.id }
-          : mode === "restore"
-          ? { type: "RESTORE", id: c.id }
-          : { type: c.action.type, id: c.id, payload: c.action.payload }
-      );
-      const res = await api<{ applied: number; failed: number }>("/api/staff/assist/consolidation/apply", {
-        method: "POST",
-        body: JSON.stringify({ type: "APPLY_BATCH", items })
-      });
-      setSelectedIds(new Set());
+      for (let i = 0; i < targets.length; i += BATCH_CHUNK_SIZE) {
+        if (cancelBatchRef.current) {
+          stoppedEarly = true;
+          break;
+        }
+        const slice = targets.slice(i, i + BATCH_CHUNK_SIZE);
+        const items = slice.map((c) =>
+          mode === "dismiss"
+            ? { type: "DISMISS", id: c.id }
+            : mode === "restore"
+            ? { type: "RESTORE", id: c.id }
+            : { type: c.action.type, id: c.id, payload: c.action.payload }
+        );
+        const res = await api<{ applied: number; failed: number }>("/api/staff/assist/consolidation/apply", {
+          method: "POST",
+          body: JSON.stringify({ type: "APPLY_BATCH", items })
+        });
+        totalApplied += res.applied;
+        totalFailed += res.failed;
+        processed += slice.length;
+        setBatchProgress({ mode, done: processed, total: targets.length });
+        const chunkIds = new Set(slice.map((c) => c.id));
+        setSelectedIds((prev) => {
+          const next = new Set(prev);
+          for (const id of chunkIds) next.delete(id);
+          return next;
+        });
+      }
       const verb = mode === "dismiss" ? "dismissed" : mode === "restore" ? "restored" : "applied";
-      toast(res.failed ? `${res.applied} ${verb}, ${res.failed} could not be updated.` : `${res.applied} ${res.applied === 1 ? "suggestion" : "suggestions"} ${verb}.`);
+      if (stoppedEarly) {
+        toast(`Stopped after ${totalApplied} ${verb}. Remaining items stay selected.`);
+      } else if (totalFailed) {
+        toast(`${totalApplied} ${verb}, ${totalFailed} could not be updated.`);
+      } else {
+        toast(`${totalApplied} ${totalApplied === 1 ? "suggestion" : "suggestions"} ${verb}.`);
+      }
       await pollRef.current?.refresh();
     } catch (err) {
-      toast(failure(err), "error");
+      const verb = mode === "dismiss" ? "dismissed" : mode === "restore" ? "restored" : "applied";
+      toast(
+        totalApplied > 0
+          ? `${totalApplied} ${verb} before error: ${failure(err)}`
+          : failure(err),
+        "error"
+      );
+      if (totalApplied > 0) await pollRef.current?.refresh();
     } finally {
+      cancelBatchRef.current = false;
       setBatchBusy(false);
+      setBatchProgress(null);
     }
   }
 
@@ -376,67 +417,105 @@ export function AssistPage() {
         </div>
 
         {data && selectableVisible.length > 0 ? (
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-surface px-3.5 py-2.5">
-            <label className="inline-flex cursor-pointer items-center gap-2.5 text-xs font-medium text-ink">
-              <input
-                type="checkbox"
-                className="h-4 w-4 rounded border-border-strong accent-brand cursor-pointer"
-                checked={allSelected}
-                onChange={toggleSelectAll}
-              />
-              <span>
-                Select all ({selectableVisible.length})
-              </span>
-              {selectedInView.length > 0 ? (
-                <span className="rounded-full bg-brand-tint px-2 py-0.5 text-[11px] font-semibold tabular-nums text-brand">
-                  {selectedInView.length} selected
+          <div className="space-y-2.5 rounded-xl border border-border bg-surface px-3.5 py-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <label className="inline-flex cursor-pointer items-center gap-2.5 text-xs font-medium text-ink">
+                <input
+                  type="checkbox"
+                  className="h-4 w-4 rounded border-border-strong accent-brand cursor-pointer"
+                  checked={allSelected}
+                  disabled={batchBusy}
+                  onChange={toggleSelectAll}
+                />
+                <span>
+                  Select all ({selectableVisible.length})
                 </span>
-              ) : null}
-            </label>
-            <div className="flex flex-wrap items-center gap-2">
-              {applicableSelectedCount > 0 ? (
-                <Button
-                  variant="primary"
-                  size="sm"
-                  disabled={batchBusy}
-                  onClick={() => void handleBatchAction("apply")}
-                >
-                  <Check className="h-3.5 w-3.5" />
-                  Apply selected ({applicableSelectedCount})
-                </Button>
-              ) : null}
-              {selectedInView.length > 0 && domain === "DISMISSED" ? (
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  disabled={batchBusy}
-                  onClick={() => void handleBatchAction("restore")}
-                >
-                  <RotateCcw className="h-3.5 w-3.5" />
-                  Restore selected ({selectedInView.length})
-                </Button>
-              ) : null}
-              {selectedInView.length > 0 && domain !== "DISMISSED" ? (
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  disabled={batchBusy}
-                  onClick={() => void handleBatchAction("dismiss")}
-                >
-                  Dismiss selected
-                </Button>
-              ) : null}
-              {selectedInView.length > 0 ? (
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  disabled={batchBusy}
-                  onClick={() => setSelectedIds(new Set())}
-                >
-                  Clear
-                </Button>
-              ) : null}
+                {selectedInView.length > 0 ? (
+                  <span className="rounded-full bg-brand-tint px-2 py-0.5 text-[11px] font-semibold tabular-nums text-brand">
+                    {selectedInView.length} selected
+                  </span>
+                ) : null}
+              </label>
+              <div className="flex flex-wrap items-center gap-2">
+                {batchProgress ? (
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => { cancelBatchRef.current = true; }}
+                  >
+                    Stop
+                  </Button>
+                ) : (
+                  <>
+                    {applicableSelectedCount > 0 ? (
+                      <Button
+                        variant="primary"
+                        size="sm"
+                        disabled={batchBusy}
+                        onClick={() => void handleBatchAction("apply")}
+                      >
+                        <Check className="h-3.5 w-3.5" />
+                        Apply selected ({applicableSelectedCount})
+                      </Button>
+                    ) : null}
+                    {selectedInView.length > 0 && domain === "DISMISSED" ? (
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        disabled={batchBusy}
+                        onClick={() => void handleBatchAction("restore")}
+                      >
+                        <RotateCcw className="h-3.5 w-3.5" />
+                        Restore selected ({selectedInView.length})
+                      </Button>
+                    ) : null}
+                    {selectedInView.length > 0 && domain !== "DISMISSED" ? (
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        disabled={batchBusy}
+                        onClick={() => void handleBatchAction("dismiss")}
+                      >
+                        Dismiss selected
+                      </Button>
+                    ) : null}
+                    {selectedInView.length > 0 ? (
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        disabled={batchBusy}
+                        onClick={() => setSelectedIds(new Set())}
+                      >
+                        Clear
+                      </Button>
+                    ) : null}
+                  </>
+                )}
+              </div>
             </div>
+            {batchProgress ? (
+              <div className="space-y-1" role="status" aria-live="polite">
+                <div className="flex items-center justify-between text-xs text-muted">
+                  <span>
+                    {batchProgress.mode === "dismiss"
+                      ? "Dismissing"
+                      : batchProgress.mode === "restore"
+                      ? "Restoring"
+                      : "Applying"}{" "}
+                    in safe batches of {BATCH_CHUNK_SIZE}…
+                  </span>
+                  <span className="font-semibold tabular-nums text-ink">
+                    {batchProgress.done} / {batchProgress.total}
+                  </span>
+                </div>
+                <div className="h-1.5 w-full overflow-hidden rounded-full bg-subtle" aria-hidden="true">
+                  <div
+                    className="h-full rounded-full bg-brand transition-[width] duration-200"
+                    style={{ width: `${Math.max(4, Math.round((batchProgress.done / batchProgress.total) * 100))}%` }}
+                  />
+                </div>
+              </div>
+            ) : null}
           </div>
         ) : null}
 
@@ -486,6 +565,7 @@ export function AssistPage() {
               return (
                 <Card
                   key={card.id}
+                  style={{ contentVisibility: "auto", containIntrinsicSize: "auto 128px" }}
                   className={`flex flex-col gap-3 p-4 transition-colors ${isSelected ? "border-brand bg-brand-tint/35" : ""}`}
                 >
                   <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">

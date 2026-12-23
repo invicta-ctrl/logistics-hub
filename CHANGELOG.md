@@ -2,6 +2,16 @@
 
 A concise index of what changed in each product version/revision and accepted specification amendment. It complements, but does not replace, the authoritative accepted specifications, `docs/PRODUCT_VERSION_GOVERNANCE.md`, and detailed per-version release records. Entries here never independently prove a release was deployed.
 
+## V2.2.9 — Chunked Smart Assist Bulk Apply with Live Progress
+
+[Release record](docs/road-to-v2/releases/v2.2.9.md) · V2.2.9 candidate on `fix/v229-assist-chunked-bulk-apply`.
+
+### What's new
+
+- Allows selecting and applying any number of Smart Assist suggestions at once by automatically processing sequential 25-item chunks within Worker and D1 limits.
+- Adds a live progress bar with a Stop button so staff can pause cleanly between chunks while completed items stay saved and unselected.
+- Batches dismissed-key cleanup on the server and adds `content-visibility: auto` to Assist cards so hundreds of items scroll smoothly without lag.
+
 ## V2.2.8 — Fix Mobile Post-Deploy Reload Loop
 
 [Release record](docs/road-to-v2/releases/v2.2.8.md) · V2.2.8 hotfix (`e273c8c`) on `fix/v228-mobile-reload-loop`.
