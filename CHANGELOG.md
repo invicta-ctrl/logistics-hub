@@ -10,7 +10,7 @@ A concise index of what changed in each product version/revision and accepted sp
 
 - Stops the mobile blinking reload loop after deployments by clearing the reload guard only after a route mounts cleanly and adding a 30-second reload cooldown.
 - Activates any waiting service worker before reloading on a stale route chunk so mobile devices immediately switch to the latest build.
-- Adds a Worker browser regression test confirming permanently failing route chunks reload at most once and never loop.
+- Adds a Worker browser regression test confirming permanently failing route chunks trigger at most one reload and never loop.
 
 ## V2.2.7 — Self-Service Hierarchy, Dark Mode Contrast, Assist Bulk Apply, Clickable Stock & Unified Calendars
 
