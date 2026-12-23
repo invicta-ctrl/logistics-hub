@@ -300,7 +300,7 @@ export function printingPage(): void {
       <div class="print-install__row">
         <img src="/icons/icon-192.png" alt="" width="40" height="40" />
         <div class="print-install__copy">
-          <strong>Install DoL Print</strong>
+          <strong>Install printing app</strong>
           <span>Save this printing web app on your device for faster access.</span>
         </div>
         ${canInstall

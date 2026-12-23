@@ -14,6 +14,9 @@ Results / evidence / unrun checks: PASS lint, typecheck, build (25 code-split Re
 Next exact action and stop condition: Finish full browser/Worker and unit reruns, release/doc checks; review the complete diff; commit and push only verified PR changes; verify hosted required checks; merge PR #130 using its exact current head SHA. Stop before production deployment.
 Release status: V2.2.1 merged on `origin/main` (`ebeb9bc`); V2.2.2 PR #130 is in active remediation and not yet merged.
 
+- Reviewed unchanged: DESIGN.md — sentence-case `"Install printing app"` label fixes the wording audit without changing visual layout or tokens.
+- Reviewed unchanged: ARCHITECTURE.md — removing the out-of-scope `/print` shortcut from `public/manifest.webmanifest` keeps both manifests strictly scoped to their own paths without affecting Worker, D1, or R2 boundaries.
+- Reviewed unchanged: README.md — PR #135 wording and manifest scope fixes do not alter setup, scripts, or test commands.
 - Reviewed unchanged: README.md — V2.2.6 release metadata (`57d7f09`) alignment does not alter setup, scripts, or test commands.
 - Reviewed unchanged: ARCHITECTURE.md — adding `print.html`, `public/print.webmanifest`, `OFFLINE_SCREENS` `print-app`, and `/print` offline fallback mirrors the existing Catalogue web app pattern without changing Worker, D1, or R2 boundaries.
 - Reviewed unchanged: DESIGN.md — Duolingo-style progressive step cards, animated progress bars, and guided tour dialog reuse existing institutional tokens, WCAG AA contrast, and reduced-motion rules.

@@ -9,7 +9,7 @@ A concise index of what changed in each product version/revision and accepted sp
 ### What's new
 
 - Turns printing into a five-step guided flow with a progress bar, remembered details, file drop zone, page stepper, and edit links before sending.
-- Ships a standalone printing web app with its own manifest, offline page cache, install prompt, and shortcut from the borrowing web app.
+- Ships a standalone printing web app with its own manifest, offline page cache, install prompt, and links between the borrowing and printing apps.
 - Adds a dismissible four-step guided tour and cross-app printing link to Self-Service without blocking item links or search.
 - Adds a live progress bar inside borrow, take, use, and return sheets so people can see how many steps remain before review.
 

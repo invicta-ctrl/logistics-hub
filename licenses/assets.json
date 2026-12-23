@@ -107,7 +107,7 @@
   "public/manifest.webmanifest": {
     "status": "approved",
     "license": "MIT",
-    "sha256": "930136576d0f8c4134c4622a6203f5f9852d7e1147619acae3958d239834236a",
+    "sha256": "5a8751806b9ffbe1bc19f5fc58944d26ca61ceb8617d56aeee1323696d4b950f",
     "evidence": "Repository-authored application configuration/code; root LICENSE (MIT); inspected exact current file.",
     "reason": "First-party application software."
   },
