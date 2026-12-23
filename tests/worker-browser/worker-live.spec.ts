@@ -70,6 +70,22 @@ test("failed staff bundle reloads once when the server is reachable", async ({ b
   } finally { await context.close(); }
 });
 
+test("permanently failing staff bundle reloads at most once and never loops", async ({ browser, baseURL }) => {
+  const context = await browser.newContext({ serviceWorkers: "block", baseURL });
+  const page = await context.newPage();
+  try {
+    let navigations = 0;
+    page.on("framenavigated", (frame) => { if (frame === page.mainFrame()) navigations += 1; });
+    await page.route("**/assets/StaffLoginRoute-*.js", (route) => route.abort("failed"));
+    await page.goto("/staff");
+    await expect(page.getByRole("heading", { name: "This page needs a connection" })).toBeVisible();
+    await page.waitForTimeout(1200);
+    // Initial navigation + at most one update reload; never an infinite blinking loop.
+    expect(navigations).toBeLessThanOrEqual(2);
+    expect(await page.evaluate(() => sessionStorage.getItem("reloaded-for-update"))).toBe("1");
+  } finally { await context.close(); }
+});
+
 test("staff pages and every staff write reject anonymous and cross-site callers", async ({ page, request, baseURL }) => {
   await page.goto("/staff/items");
   await expect(page).toHaveURL(/\/staff$/);
