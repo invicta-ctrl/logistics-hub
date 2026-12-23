@@ -1,5 +1,5 @@
 import * as React from "react";
-import { Camera, Check, Pencil, Sparkles, ArrowRight } from "lucide-react";
+import { Camera, Check, Pencil, RotateCcw, Sparkles, ArrowRight } from "lucide-react";
 import { Badge } from "../../components/ui/badge";
 import { Button } from "../../components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "../../components/ui/card";
@@ -8,11 +8,11 @@ import { Skeleton } from "../../components/ui/skeleton";
 import { TabsList, TabsTrigger } from "../../components/ui/tabs";
 import { api, expired, failure, live, navigate, shrinkPhoto, toast } from "../../ui";
 
-type Domain = "ALL" | "CATALOG" | "SELF_SERVICE" | "LOANS" | "PRINTING";
+type Domain = "ALL" | "CATALOG" | "SELF_SERVICE" | "LOANS" | "PRINTING" | "DISMISSED";
 
 type ConsolidationCard = {
   id: string;
-  domain: Exclude<Domain, "ALL">;
+  domain: Exclude<Domain, "ALL" | "DISMISSED">;
   kind: string;
   title: string;
   summary: string;
@@ -25,9 +25,10 @@ type ConsolidationCard = {
 };
 
 type ConsolidationAnswer = {
-  counts: { total: number; catalog: number; selfService: number; loans: number; printing: number };
+  counts: { total: number; catalog: number; selfService: number; loans: number; printing: number; dismissed?: number };
   categories?: string[];
   cards: ConsolidationCard[];
+  dismissedCards?: ConsolidationCard[];
 };
 
 type EditDraft = {
@@ -55,7 +56,8 @@ const DOMAIN_LABELS: Record<Domain, string> = {
   CATALOG: "Catalog",
   SELF_SERVICE: "Self-Service",
   LOANS: "Loans",
-  PRINTING: "Printing"
+  PRINTING: "Printing",
+  DISMISSED: "Dismissed"
 };
 
 export function AssistPage() {
@@ -63,6 +65,8 @@ export function AssistPage() {
   const [data, setData] = React.useState<ConsolidationAnswer | null>(null);
   const statusRef = React.useRef<HTMLParagraphElement | null>(null);
   const [busyId, setBusyId] = React.useState<string | null>(null);
+  const [batchBusy, setBatchBusy] = React.useState(false);
+  const [selectedIds, setSelectedIds] = React.useState<Set<string>>(() => new Set());
   const [editingId, setEditingId] = React.useState<string | null>(null);
   const [draft, setDraft] = React.useState<EditDraft>({});
   const [editError, setEditError] = React.useState<string | null>(null);
@@ -132,23 +136,35 @@ export function AssistPage() {
     setEditingId(card.id);
   }
 
-  async function handleCard(card: ConsolidationCard, dismiss: boolean, overrides?: EditDraft) {
+  async function handleCard(card: ConsolidationCard, mode: "apply" | "dismiss" | "restore", overrides?: EditDraft) {
     setBusyId(card.id);
     setEditError(null);
     try {
-      if (dismiss) {
+      if (mode === "dismiss") {
         await api("/api/staff/assist/consolidation/apply", { method: "POST", body: JSON.stringify({ type: "DISMISS", id: card.id }) });
-        toast("Suggestion dismissed.");
+        toast("Suggestion dismissed. You can restore it anytime under Dismissed.");
+      } else if (mode === "restore") {
+        await api("/api/staff/assist/consolidation/apply", { method: "POST", body: JSON.stringify({ type: "RESTORE", id: card.id }) });
+        toast("Suggestion restored.");
       } else {
         const body: Record<string, unknown> = { type: card.action.type, id: card.id, payload: card.action.payload };
         if (overrides) body.overrides = overrides;
         await api("/api/staff/assist/consolidation/apply", { method: "POST", body: JSON.stringify(body) });
+        if (domain === "DISMISSED") {
+          await api("/api/staff/assist/consolidation/apply", { method: "POST", body: JSON.stringify({ type: "RESTORE", id: card.id }) }).catch(() => undefined);
+        }
         toast(overrides ? "Updated and applied." : "Consolidated.");
       }
       if (editingId === card.id) {
         setEditingId(null);
         setDraft({});
       }
+      setSelectedIds((prev) => {
+        if (!prev.has(card.id)) return prev;
+        const next = new Set(prev);
+        next.delete(card.id);
+        return next;
+      });
       await pollRef.current?.refresh();
     } catch (err) {
       const msg = failure(err);
@@ -159,17 +175,96 @@ export function AssistPage() {
     }
   }
 
+  async function handleRestoreAll() {
+    setBatchBusy(true);
+    try {
+      await api("/api/staff/assist/consolidation/apply", { method: "POST", body: JSON.stringify({ type: "RESTORE_ALL" }) });
+      setSelectedIds(new Set());
+      toast("All dismissed suggestions restored.");
+      await pollRef.current?.refresh();
+    } catch (err) {
+      toast(failure(err), "error");
+    } finally {
+      setBatchBusy(false);
+    }
+  }
+
+  async function handleBatchAction(mode: "apply" | "dismiss" | "restore") {
+    const targets = visible.filter((c) => selectedIds.has(c.id) && (mode !== "apply" || c.action.type !== "REVIEW_ITEM"));
+    if (!targets.length) return;
+    setBatchBusy(true);
+    try {
+      const items = targets.map((c) =>
+        mode === "dismiss"
+          ? { type: "DISMISS", id: c.id }
+          : mode === "restore"
+          ? { type: "RESTORE", id: c.id }
+          : { type: c.action.type, id: c.id, payload: c.action.payload }
+      );
+      const res = await api<{ applied: number; failed: number }>("/api/staff/assist/consolidation/apply", {
+        method: "POST",
+        body: JSON.stringify({ type: "APPLY_BATCH", items })
+      });
+      setSelectedIds(new Set());
+      const verb = mode === "dismiss" ? "dismissed" : mode === "restore" ? "restored" : "applied";
+      toast(res.failed ? `${res.applied} ${verb}, ${res.failed} could not be updated.` : `${res.applied} ${res.applied === 1 ? "suggestion" : "suggestions"} ${verb}.`);
+      await pollRef.current?.refresh();
+    } catch (err) {
+      toast(failure(err), "error");
+    } finally {
+      setBatchBusy(false);
+    }
+  }
+
   const categories = data?.categories ?? [];
 
-  const counts = data?.counts ?? { total: 0, catalog: 0, selfService: 0, loans: 0, printing: 0 };
+  const counts = data?.counts ?? { total: 0, catalog: 0, selfService: 0, loans: 0, printing: 0, dismissed: 0 };
+  const dismissedList = data?.dismissedCards ?? [];
+  const dismissedCount = counts.dismissed ?? dismissedList.length;
   const countMap: Record<Domain, number> = {
     ALL: counts.total,
     CATALOG: counts.catalog,
     SELF_SERVICE: counts.selfService,
     LOANS: counts.loans,
-    PRINTING: counts.printing
+    PRINTING: counts.printing,
+    DISMISSED: dismissedCount
   };
-  const visible = data ? (domain === "ALL" ? data.cards : data.cards.filter((c) => c.domain === domain)) : [];
+  const visible = data
+    ? domain === "DISMISSED"
+      ? dismissedList
+      : domain === "ALL"
+      ? data.cards
+      : data.cards.filter((c) => c.domain === domain)
+    : [];
+  const selectableVisible = visible.filter((c) => domain === "DISMISSED" || c.action.type !== "REVIEW_ITEM");
+  const selectedInView = selectableVisible.filter((c) => selectedIds.has(c.id));
+  const allSelected = selectableVisible.length > 0 && selectedInView.length === selectableVisible.length;
+  const applicableSelectedCount = selectedInView.filter((c) => c.action.type !== "REVIEW_ITEM").length;
+
+  function toggleCardSelection(id: string) {
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  }
+
+  function toggleSelectAll() {
+    if (allSelected) {
+      setSelectedIds((prev) => {
+        const next = new Set(prev);
+        for (const c of selectableVisible) next.delete(c.id);
+        return next;
+      });
+    } else {
+      setSelectedIds((prev) => {
+        const next = new Set(prev);
+        for (const c of selectableVisible) next.add(c.id);
+        return next;
+      });
+    }
+  }
 
   return (
     <div className="space-y-6">
@@ -263,14 +358,87 @@ export function AssistPage() {
       </Card>
 
       <div className="space-y-3">
-        <TabsList aria-label="Filter suggestions">
-          {(Object.keys(DOMAIN_LABELS) as Domain[]).map((d) => (
-            <TabsTrigger key={d} active={domain === d} onClick={() => setDomain(d)}>
-              {DOMAIN_LABELS[d]}
-              <span className="rounded-full bg-paper px-1.5 py-0.2 text-[11px] tabular-nums text-muted">{countMap[d]}</span>
-            </TabsTrigger>
-          ))}
-        </TabsList>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <TabsList aria-label="Filter suggestions">
+            {(Object.keys(DOMAIN_LABELS) as Domain[]).map((d) => (
+              <TabsTrigger key={d} active={domain === d} onClick={() => setDomain(d)}>
+                {DOMAIN_LABELS[d]}
+                <span className="rounded-full bg-paper px-1.5 py-0.2 text-[11px] tabular-nums text-muted">{countMap[d]}</span>
+              </TabsTrigger>
+            ))}
+          </TabsList>
+          {domain === "DISMISSED" && dismissedCount > 0 ? (
+            <Button variant="secondary" size="sm" disabled={batchBusy} onClick={() => void handleRestoreAll()}>
+              <RotateCcw className="h-3.5 w-3.5" />
+              Restore all ({dismissedCount})
+            </Button>
+          ) : null}
+        </div>
+
+        {data && selectableVisible.length > 0 ? (
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-surface px-3.5 py-2.5">
+            <label className="inline-flex cursor-pointer items-center gap-2.5 text-xs font-medium text-ink">
+              <input
+                type="checkbox"
+                className="h-4 w-4 rounded border-border-strong accent-brand cursor-pointer"
+                checked={allSelected}
+                onChange={toggleSelectAll}
+              />
+              <span>
+                Select all ({selectableVisible.length})
+              </span>
+              {selectedInView.length > 0 ? (
+                <span className="rounded-full bg-brand-tint px-2 py-0.5 text-[11px] font-semibold tabular-nums text-brand">
+                  {selectedInView.length} selected
+                </span>
+              ) : null}
+            </label>
+            <div className="flex flex-wrap items-center gap-2">
+              {applicableSelectedCount > 0 ? (
+                <Button
+                  variant="primary"
+                  size="sm"
+                  disabled={batchBusy}
+                  onClick={() => void handleBatchAction("apply")}
+                >
+                  <Check className="h-3.5 w-3.5" />
+                  Apply selected ({applicableSelectedCount})
+                </Button>
+              ) : null}
+              {selectedInView.length > 0 && domain === "DISMISSED" ? (
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  disabled={batchBusy}
+                  onClick={() => void handleBatchAction("restore")}
+                >
+                  <RotateCcw className="h-3.5 w-3.5" />
+                  Restore selected ({selectedInView.length})
+                </Button>
+              ) : null}
+              {selectedInView.length > 0 && domain !== "DISMISSED" ? (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  disabled={batchBusy}
+                  onClick={() => void handleBatchAction("dismiss")}
+                >
+                  Dismiss selected
+                </Button>
+              ) : null}
+              {selectedInView.length > 0 ? (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  disabled={batchBusy}
+                  onClick={() => setSelectedIds(new Set())}
+                >
+                  Clear
+                </Button>
+              ) : null}
+            </div>
+          </div>
+        ) : null}
 
         {!data ? (
           <div className="space-y-2.5" aria-hidden="true">
@@ -291,8 +459,14 @@ export function AssistPage() {
           </div>
         ) : !visible.length ? (
           <Card className="p-8 text-center">
-            <p className="text-sm font-medium text-ink">Nothing to consolidate here</p>
-            <p className="mt-1 text-xs text-muted">No pending duplicates, mismatched categories, or unlinked records in this view.</p>
+            <p className="text-sm font-medium text-ink">
+              {domain === "DISMISSED" ? "No dismissed suggestions" : "Nothing to consolidate here"}
+            </p>
+            <p className="mt-1 text-xs text-muted">
+              {domain === "DISMISSED"
+                ? "Suggestions you dismiss stay accessible here so you can restore or apply them later."
+                : "No pending duplicates, mismatched categories, or unlinked records in this view."}
+            </p>
           </Card>
         ) : (
           <div className="grid gap-2.5">
@@ -306,23 +480,40 @@ export function AssistPage() {
             {visible.map((card) => {
               const isEditing = editingId === card.id;
               const canEdit = EDITABLE_ACTIONS.has(card.action.type);
-              const isBusy = busyId === card.id;
+              const isBusy = busyId === card.id || batchBusy;
+              const isSelectable = domain === "DISMISSED" || card.action.type !== "REVIEW_ITEM";
+              const isSelected = selectedIds.has(card.id);
               return (
-                <Card key={card.id} className="flex flex-col gap-3 p-4">
+                <Card
+                  key={card.id}
+                  className={`flex flex-col gap-3 p-4 transition-colors ${isSelected ? "border-brand bg-brand-tint/35" : ""}`}
+                >
                   <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
-                    <div className="min-w-0 space-y-1.5">
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        <Badge>{DOMAIN_LABELS[card.domain]}</Badge>
-                        <Badge variant={card.confidence === "HIGH" ? "ok" : "brand"}>
-                          {card.confidence === "HIGH" ? "High match" : "Suggested"}
-                        </Badge>
-                      </div>
-                      <h3 className="text-sm font-semibold text-ink">{card.title}</h3>
-                      <p className="text-xs text-muted">{card.summary}</p>
-                      <div className="flex flex-wrap items-center gap-2 text-xs">
-                        <span className="rounded-md bg-subtle px-2 py-0.5 text-muted">{card.observed}</span>
-                        <ArrowRight className="h-3.5 w-3.5 text-faint" />
-                        <span className="rounded-md bg-ok-tint px-2 py-0.5 font-medium text-ok">{card.suggested}</span>
+                    <div className="flex min-w-0 items-start gap-3">
+                      {isSelectable ? (
+                        <input
+                          type="checkbox"
+                          aria-label={`Select ${card.title}`}
+                          checked={isSelected}
+                          onChange={() => toggleCardSelection(card.id)}
+                          className="mt-1 h-4 w-4 shrink-0 rounded border-border-strong accent-brand cursor-pointer"
+                        />
+                      ) : null}
+                      <div className="min-w-0 space-y-1.5">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <Badge>{DOMAIN_LABELS[card.domain]}</Badge>
+                          <Badge variant={card.confidence === "HIGH" ? "ok" : "brand"}>
+                            {card.confidence === "HIGH" ? "High match" : "Suggested"}
+                          </Badge>
+                          {domain === "DISMISSED" ? <Badge variant="warn">Dismissed</Badge> : null}
+                        </div>
+                        <h3 className="text-sm font-semibold text-ink">{card.title}</h3>
+                        <p className="text-xs text-muted">{card.summary}</p>
+                        <div className="flex flex-wrap items-center gap-2 text-xs">
+                          <span className="rounded-md bg-subtle px-2 py-0.5 text-muted">{card.observed}</span>
+                          <ArrowRight className="h-3.5 w-3.5 text-faint" />
+                          <span className="rounded-md bg-ok-tint px-2 py-0.5 font-medium text-ok">{card.suggested}</span>
+                        </div>
                       </div>
                     </div>
                     <div className="flex shrink-0 flex-wrap items-center gap-2">
@@ -340,7 +531,7 @@ export function AssistPage() {
                               variant="primary"
                               size="sm"
                               disabled={isBusy}
-                              onClick={() => void handleCard(card, false)}
+                              onClick={() => void handleCard(card, "apply")}
                             >
                               <Check className="h-3.5 w-3.5" />
                               Apply
@@ -360,14 +551,26 @@ export function AssistPage() {
                           ) : null}
                         </>
                       )}
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        disabled={isBusy}
-                        onClick={() => void handleCard(card, true)}
-                      >
-                        Dismiss
-                      </Button>
+                      {domain === "DISMISSED" ? (
+                        <Button
+                          variant="secondary"
+                          size="sm"
+                          disabled={isBusy}
+                          onClick={() => void handleCard(card, "restore")}
+                        >
+                          <RotateCcw className="h-3.5 w-3.5" />
+                          Restore
+                        </Button>
+                      ) : (
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          disabled={isBusy}
+                          onClick={() => void handleCard(card, "dismiss")}
+                        >
+                          Dismiss
+                        </Button>
+                      )}
                     </div>
                   </div>
 
@@ -389,21 +592,21 @@ export function AssistPage() {
                             setEditError("Enter a unit (e.g. piece, bottle, ream).");
                             return;
                           }
-                          void handleCard(card, false, { category, itemType, consumptionMode, unit });
+                          void handleCard(card, "apply", { category, itemType, consumptionMode, unit });
                         } else if (card.action.type === "NORMALIZE_CATEGORY") {
                           const to = (draft.to ?? "").trim();
                           if (!to || to.toUpperCase() === "UNSORTED") {
                             setEditError("Enter a valid target category.");
                             return;
                           }
-                          void handleCard(card, false, { to });
+                          void handleCard(card, "apply", { to });
                         } else if (card.action.type === "CONFIRM_SS_IDENTITY") {
                           const resolvedName = (draft.resolvedName ?? "").trim();
                           if (!resolvedName) {
                             setEditError("Enter the confirmed person name.");
                             return;
                           }
-                          void handleCard(card, false, { resolvedName });
+                          void handleCard(card, "apply", { resolvedName });
                         }
                       }}
                     >

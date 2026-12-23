@@ -309,4 +309,60 @@ describe("Overhauled Ambient Assist & Cross-Form Consolidation", () => {
       overrides: "invalid"
     })).status).toBe(400);
   });
+
+  it("keeps dismissed suggestions accessible via dismissedCards and supports RESTORE, RESTORE_ALL, and APPLY_BATCH", async () => {
+    const before = await (await as("/api/staff/assist/consolidation")).json() as {
+      counts: { total: number; dismissed: number };
+      cards: Array<{ id: string; action: { type: string; payload: Record<string, unknown> } }>;
+      dismissedCards: Array<{ id: string }>;
+    };
+    const applicable = before.cards.filter((c) => c.action.type !== "REVIEW_ITEM");
+    expect(applicable.length).toBeGreaterThanOrEqual(2);
+
+    const first = applicable[0]!;
+    const second = applicable[1]!;
+
+    // Dismiss first card -> moves to dismissedCards
+    expect((await as("/api/staff/assist/consolidation/apply", "POST", { type: "DISMISS", id: first.id })).status).toBe(200);
+    const afterDismiss = await (await as("/api/staff/assist/consolidation")).json() as {
+      counts: { total: number; dismissed: number };
+      cards: Array<{ id: string }>;
+      dismissedCards: Array<{ id: string }>;
+    };
+    expect(afterDismiss.cards.some((c) => c.id === first.id)).toBe(false);
+    expect(afterDismiss.dismissedCards.some((c) => c.id === first.id)).toBe(true);
+    expect(afterDismiss.counts.dismissed).toBeGreaterThanOrEqual(1);
+
+    // Restore first card -> reappears in active cards
+    expect((await as("/api/staff/assist/consolidation/apply", "POST", { type: "RESTORE", id: first.id })).status).toBe(200);
+    const afterRestore = await (await as("/api/staff/assist/consolidation")).json() as {
+      cards: Array<{ id: string }>;
+      dismissedCards: Array<{ id: string }>;
+    };
+    expect(afterRestore.cards.some((c) => c.id === first.id)).toBe(true);
+    expect(afterRestore.dismissedCards.some((c) => c.id === first.id)).toBe(false);
+
+    // Dismiss both, then RESTORE_ALL
+    await as("/api/staff/assist/consolidation/apply", "POST", { type: "DISMISS", id: first.id });
+    await as("/api/staff/assist/consolidation/apply", "POST", { type: "DISMISS", id: second.id });
+    const restoreAllRes = await as("/api/staff/assist/consolidation/apply", "POST", { type: "RESTORE_ALL" });
+    expect(restoreAllRes.status).toBe(200);
+    const afterRestoreAll = await (await as("/api/staff/assist/consolidation")).json() as {
+      counts: { dismissed: number };
+      dismissedCards: Array<{ id: string }>;
+    };
+    expect(afterRestoreAll.counts.dismissed).toBe(0);
+    expect(afterRestoreAll.dismissedCards).toHaveLength(0);
+
+    // APPLY_BATCH applies multiple selected cards in one request
+    const batchRes = await as("/api/staff/assist/consolidation/apply", "POST", {
+      type: "APPLY_BATCH",
+      items: [
+        { type: first.action.type, id: first.id, payload: first.action.payload },
+        { type: second.action.type, id: second.id, payload: second.action.payload }
+      ]
+    });
+    expect(batchRes.status).toBe(200);
+    expect(await batchRes.json()).toMatchObject({ ok: true, applied: 2, failed: 0 });
+  });
 });

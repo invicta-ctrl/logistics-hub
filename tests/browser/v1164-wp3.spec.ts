@@ -249,13 +249,14 @@ test("Stock opens on Low & out of stock, and Pantry shows minimum, shortage, 30 
   await expect(views.first()).toHaveAttribute("aria-pressed", "true");
   await page.locator("#stock-views").getByRole("button", { name: /^Pantry/ }).click();
   const table = page.locator("table.data-table--pantry");
-  await expect(table.locator("thead th")).toHaveText(["Item", "On hand", "Minimum", "Shortage", "Used, 30 days", "Expiry", "Actions"]);
+  await expect(table.locator("thead th")).toHaveText(["Item", "On hand", "Minimum", "Shortage", "Used, 30 days", "Expiry"]);
   const row = table.locator("tr[data-key=ITM-0001]");
   await expect(row.locator(".col-level")).toContainText("3");
   await expect(row.locator(".col-short")).toContainText("2 short");
   await expect(row.locator(".col-used")).toContainText("5");
-  await row.getByRole("button", { name: "More actions for Sample marker" }).click();
-  await expect(row.getByRole("button", { name: "Count", exact: true })).toBeVisible();
+  await row.click();
+  await expect(page.locator("#record-sheet")).toBeVisible();
+  await expect(page.locator("#record-card").getByRole("button", { name: "Count", exact: true })).toBeVisible();
 });
 
 test.describe("the sheet's pictures (§4.4)", () => {

@@ -14,6 +14,11 @@ Results / evidence / unrun checks: PASS lint, typecheck, build (25 code-split Re
 Next exact action and stop condition: Finish full browser/Worker and unit reruns, release/doc checks; review the complete diff; commit and push only verified PR changes; verify hosted required checks; merge PR #130 using its exact current head SHA. Stop before production deployment.
 Release status: V2.2.1 merged on `origin/main` (`ebeb9bc`); V2.2.2 PR #130 is in active remediation and not yet merged.
 
+- Reviewed unchanged: README.md — V2.2.7 UI hierarchy, dark mode contrast, Assist bulk apply, Stock in-place rows, and Home/Team workspace separation do not alter setup, scripts, or test commands.
+- Reviewed unchanged: ARCHITECTURE.md — V2.2.7 adds RESTORE, RESTORE_ALL, and APPLY_BATCH inside existing Smart Assist consolidation routes without altering Worker, D1, or R2 boundaries.
+- Reviewed unchanged: DESIGN.md — V2.2.7 refines Self-Service backdrop framing, dark mode WCAG AA tokens, clickable Stock rows, and Stripe/Linear Home and Team dashboards using existing institutional tokens.
+- Reviewed unchanged: QUALITY.md — V2.2.7 preserves all release gates, bundle budgets, license checks, privacy scans, and Playwright coverage.
+- Reviewed unchanged: TECHNICAL-OVERVIEW.md — V2.2.7 preserves the React 19, React Router 8, Tailwind CSS, and Cloudflare Workers/D1/R2 runtime stack.
 - Reviewed unchanged: README.md — V2.2.6 release metadata (`89dbe5f`) alignment does not alter setup, scripts, or test commands.
 - Reviewed unchanged: DESIGN.md — sentence-case `"Install printing app"` label fixes the wording audit without changing visual layout or tokens.
 - Reviewed unchanged: ARCHITECTURE.md — removing the out-of-scope `/print` shortcut from `public/manifest.webmanifest` keeps both manifests strictly scoped to their own paths without affecting Worker, D1, or R2 boundaries.

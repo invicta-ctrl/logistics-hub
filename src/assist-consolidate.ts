@@ -461,6 +461,11 @@ export async function consolidationOverview(db: D1Database) {
   for (const st of students) studentBySid.set(st.studentId.trim().toUpperCase(), st.fullName);
 
   const cards: ConsolidationItem[] = [];
+  const dismissedCards: ConsolidationItem[] = [];
+  const pushCard = (card: ConsolidationItem) => {
+    if (dismissed.has(card.id)) dismissedCards.push(card);
+    else cards.push(card);
+  };
 
   // 1. Category normalization clusters (e.g. "Office supply" vs "Office Supplies")
   const catBuckets = new Map<string, Map<string, number>>();
@@ -477,8 +482,7 @@ export async function consolidationOverview(db: D1Database) {
     const canonical = sorted[0]![0];
     for (const [variant, count] of sorted.slice(1)) {
       const id = `cat:${variant}->${canonical}`;
-      if (dismissed.has(id)) continue;
-      cards.push({
+      pushCard({
         id,
         domain: "CATALOG",
         kind: "CATEGORY_CLUSTER",
@@ -498,12 +502,11 @@ export async function consolidationOverview(db: D1Database) {
   const classified = items.filter((i) => i.category !== UNSORTED_CATEGORY && i.itemType !== "NEEDS_REVIEW" && i.needsReview === 0);
   for (const item of items) {
     const id = `defaults:${item.id}`;
-    if (dismissed.has(id)) continue;
     const rec = inferClassification(item, classified, categories, getUsage(item.id));
     if (!rec) continue;
     const observedCategory = item.category === UNSORTED_CATEGORY ? "Unsorted" : item.category;
     const observedMode = item.itemType === "NEEDS_REVIEW" ? "Unclassified" : formatModeLabel(item.itemType, item.consumptionMode);
-    cards.push({
+    pushCard({
       id,
       domain: "CATALOG",
       kind: "ITEM_DEFAULTS",
@@ -538,8 +541,7 @@ export async function consolidationOverview(db: D1Database) {
     const match = staffBySid.get(sid) ?? staffByName.get(normalizeIdentity(job.personName));
     if (!match) continue;
     const id = `print:${job.id}`;
-    if (dismissed.has(id)) continue;
-    cards.push({
+    pushCard({
       id,
       domain: "PRINTING",
       kind: "PRINT_DIRECTORY",
@@ -561,8 +563,7 @@ export async function consolidationOverview(db: D1Database) {
     const resolvedName = staffMatch?.fullName ?? studentName;
     if (!resolvedName) continue;
     const id = `ss:${ev.id}`;
-    if (dismissed.has(id)) continue;
-    cards.push({
+    pushCard({
       id,
       domain: "SELF_SERVICE",
       kind: "SS_IDENTITY",
@@ -583,8 +584,7 @@ export async function consolidationOverview(db: D1Database) {
     const match = staffBySid.get(sid)?.fullName ?? studentBySid.get(sid);
     if (!match || normalizeIdentity(match) === normalizeIdentity(loan.borrowerName)) continue;
     const id = `loan:${loan.id}`;
-    if (dismissed.has(id)) continue;
-    cards.push({
+    pushCard({
       id,
       domain: "LOANS",
       kind: "LOAN_IDENTITY",
@@ -604,10 +604,12 @@ export async function consolidationOverview(db: D1Database) {
       catalog: cards.filter((c) => c.domain === "CATALOG").length,
       selfService: cards.filter((c) => c.domain === "SELF_SERVICE").length,
       loans: cards.filter((c) => c.domain === "LOANS").length,
-      printing: cards.filter((c) => c.domain === "PRINTING").length
+      printing: cards.filter((c) => c.domain === "PRINTING").length,
+      dismissed: dismissedCards.length
     },
     categories,
-    cards
+    cards,
+    dismissedCards
   };
 }
 
@@ -632,6 +634,47 @@ export async function applyConsolidation(db: D1Database, actor: Actor, input: un
     await db.prepare("INSERT OR REPLACE INTO system_settings(key, value, updated_at, updated_by) VALUES(?, '1', ?, ?)")
       .bind(DISMISSED_PREFIX + id, now, actor.accountId).run();
     return { ok: true, applied: 0 };
+  }
+
+  if (type === "RESTORE") {
+    if (!id) throw new InputError(400, "Missing suggestion id.");
+    await db.prepare("DELETE FROM system_settings WHERE key = ?").bind(DISMISSED_PREFIX + id).run();
+    return { ok: true, restored: 1 };
+  }
+
+  if (type === "RESTORE_ALL") {
+    const res = await db.prepare("DELETE FROM system_settings WHERE key LIKE ?").bind(`${DISMISSED_PREFIX}%`).run();
+    return { ok: true, restored: res?.meta.changes ?? 0 };
+  }
+
+  if (type === "APPLY_BATCH") {
+    const rawItems = Array.isArray(body.items) ? body.items : null;
+    if (!rawItems || !rawItems.length) throw new InputError(400, "No suggestions selected.");
+    if (rawItems.length > 50) throw new InputError(400, "Select up to 50 suggestions at a time.");
+    let applied = 0;
+    let failed = 0;
+    const errors: Array<{ id: string; message: string }> = [];
+    for (const item of rawItems) {
+      const rec = asPlainObject(item);
+      const itemId = typeof rec?.id === "string" ? rec.id : "";
+      const itemType = typeof rec?.type === "string" ? rec.type : "";
+      if (!rec || !itemType || itemType === "APPLY_BATCH" || itemType === "REVIEW_ITEM") {
+        failed += 1;
+        errors.push({ id: itemId, message: "Unsupported batch action." });
+        continue;
+      }
+      try {
+        await applyConsolidation(db, actor, rec);
+        if (itemId && itemType !== "DISMISS") {
+          await db.prepare("DELETE FROM system_settings WHERE key = ?").bind(DISMISSED_PREFIX + itemId).run();
+        }
+        applied += 1;
+      } catch (err) {
+        failed += 1;
+        errors.push({ id: itemId, message: err instanceof Error ? err.message : "Failed to apply." });
+      }
+    }
+    return { ok: true, applied, failed, errors };
   }
 
   if (type === "NORMALIZE_CATEGORY") {

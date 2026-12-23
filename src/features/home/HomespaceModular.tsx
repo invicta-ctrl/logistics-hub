@@ -4,7 +4,6 @@ import {
   ArrowUp,
   Check,
   ChevronRight,
-  FileText,
   GripVertical,
   IdCard,
   RotateCcw,
@@ -25,7 +24,6 @@ import {
   HOMESPACE_THEME_META,
   HOMESPACE_WIDGETS,
   type HomespacePrefs,
-  QUICK_SHORTCUTS,
   defaultHomespacePrefs,
   parseHomespacePrefs
 } from "../../homespace-policy";
@@ -34,13 +32,13 @@ import { api, expired, failure, formatDate, live, navigate, toast } from "../../
 import { trackEdits } from "../../unsaved";
 
 type HomeTeamData = {
-  tasks: Array<{ id: string; title: string; status: string; dueDate: string | null; assigneeName: string | null }>;
+  tasks: Array<{ id: string; title: string; status: string; dueDate: string | null; assigneeId?: string | null; assigneeName: string | null }>;
   events: Array<{ id: string; title: string; eventDate: string; startTime: string | null }>;
   pages?: Array<{ id: string; title: string; icon: string | null; pinned: boolean; updatedAt: string }>;
 };
 
 type SaveState = "idle" | "saving" | "saved" | "error";
-type PersonalizeTab = "appearance" | "widgets" | "shortcuts";
+type PersonalizeTab = "appearance" | "widgets";
 
 const HOMESPACE_PRESETS: Array<{
   id: string;
@@ -120,11 +118,15 @@ function ThemePreview({ mood }: { mood: HomespacePrefs["mood"] }) {
 export function HomespaceModular({
   session,
   todayStr,
-  onPrefsApplied
+  onPrefsApplied,
+  onOpenPersonalCalendar,
+  onPersonalTasksLoaded
 }: {
   session: Session;
   todayStr: string;
   onPrefsApplied: (prefs: HomespacePrefs) => void;
+  onOpenPersonalCalendar?: () => void;
+  onPersonalTasksLoaded?: (tasks: Array<{ id: string; title: string; status: string; dueDate: string | null }>) => void;
 }) {
   const [prefs, setPrefs] = React.useState<HomespacePrefs>(() => defaultHomespacePrefs());
   const [team, setTeam] = React.useState<HomeTeamData | null>(null);
@@ -167,7 +169,11 @@ export function HomespaceModular({
     const teamPoll = live<HomeTeamData>("/api/staff/team", {
       interval: 60_000,
       onData: (res) => {
-        if (res?.tasks) setTeam(res);
+        if (res?.tasks) {
+          setTeam(res);
+          const mine = res.tasks.filter((t) => t.assigneeId === session.id);
+          onPersonalTasksLoaded?.(mine);
+        }
       },
       onError: (err) => {
         if (err.status === 401) expired();
@@ -298,8 +304,8 @@ export function HomespaceModular({
     prefs.layout === "focus"
       ? "grid-cols-1"
       : prefs.layout === "dense"
-      ? "grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-2.5"
-      : "grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-3";
+      ? "grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5"
+      : "grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3";
 
   const compactCardClass = prefs.density === "compact" ? "p-3" : "";
   const compactHeadClass = prefs.density === "compact" ? "p-0 pb-2" : undefined;
@@ -309,52 +315,26 @@ export function HomespaceModular({
   for (const w of prefs.widgets) {
     if (!w.visible) continue;
     if (w.id === "quick_actions") {
-      const pins = prefs.shortcuts
-        .map((id) => QUICK_SHORTCUTS.find((s) => s.id === id))
-        .filter((x): x is NonNullable<typeof x> => Boolean(x));
-      if (pins.length) {
-        cards.push(
-          <Card key="quick_actions" className={`home-widget-enter ${compactCardClass}`}>
-            <CardHeader className={compactHeadClass}>
-              <CardTitle>Pinned shortcuts</CardTitle>
-              <button
-                type="button"
-                onClick={() => navigate("/staff/team")}
-                className="inline-flex items-center justify-center text-xs font-medium text-brand hover:underline cursor-pointer"
-              >
-                Team
-              </button>
-            </CardHeader>
-            <CardContent className={compactBodyClass}>
-              <div className="flex flex-wrap gap-1.5">
-                {pins.map((p) => (
-                  <Button key={p.id} size="sm" onClick={() => navigate(p.href)}>
-                    {p.label}
-                  </Button>
-                ))}
-              </div>
-            </CardContent>
-          </Card>
-        );
-      }
+      /* Redundant with the left navigation rail; omitted from Personal workspace. */
+      continue;
     } else if (w.id === "team_tasks" && team) {
-      const openTasks = team.tasks.filter((t) => t.status !== "DONE").slice(0, 4);
+      const myTasks = team.tasks.filter((t) => t.status !== "DONE" && t.assigneeId === session.id).slice(0, 4);
       cards.push(
         <Card key="team_tasks" className={`home-widget-enter ${compactCardClass}`}>
           <CardHeader className={compactHeadClass}>
-            <CardTitle>Team tasks</CardTitle>
+            <CardTitle>My tasks</CardTitle>
             <button
               type="button"
               onClick={() => navigate("/staff/team")}
               className="inline-flex items-center justify-center text-xs font-medium text-brand hover:underline cursor-pointer"
             >
-              Open all
+              Team board
             </button>
           </CardHeader>
           <CardContent className={compactBodyClass}>
-            {openTasks.length ? (
+            {myTasks.length ? (
               <ul className="grid gap-1.5">
-                {openTasks.map((t) => (
+                {myTasks.map((t) => (
                   <li key={t.id} className="flex items-center gap-2 text-xs">
                     <button
                       type="button"
@@ -366,84 +346,52 @@ export function HomespaceModular({
                     </button>
                     <span className="truncate">
                       <strong className="text-ink">{t.title}</strong>
-                      {t.assigneeName ? ` · ${t.assigneeName}` : ""}
                       {t.dueDate ? ` · ${formatDate(t.dueDate)}` : ""}
                     </span>
                   </li>
                 ))}
               </ul>
             ) : (
-              <p className="text-xs text-muted">All team tasks done.</p>
+              <p className="text-xs text-muted">No open tasks assigned to you.</p>
             )}
           </CardContent>
         </Card>
       );
     } else if (w.id === "team_calendar" && team) {
-      const upcoming = team.events.filter((e) => e.eventDate >= todayStr).slice(0, 4);
+      const myDated = team.tasks
+        .filter((t) => t.status !== "DONE" && t.assigneeId === session.id && t.dueDate && t.dueDate >= todayStr)
+        .sort((a, b) => (a.dueDate ?? "").localeCompare(b.dueDate ?? ""))
+        .slice(0, 4);
       cards.push(
         <Card key="team_calendar" className={`home-widget-enter ${compactCardClass}`}>
           <CardHeader className={compactHeadClass}>
-            <CardTitle>Team schedule</CardTitle>
+            <CardTitle>Personal schedule</CardTitle>
             <button
               type="button"
-              onClick={() => navigate("/staff/team")}
+              onClick={() => (onOpenPersonalCalendar ? onOpenPersonalCalendar() : navigate("/staff/home?view=calendar"))}
               className="inline-flex items-center justify-center text-xs font-medium text-brand hover:underline cursor-pointer"
             >
-              Calendar
+              Personal calendar
             </button>
           </CardHeader>
           <CardContent className={compactBodyClass}>
-            {upcoming.length ? (
+            {myDated.length ? (
               <ul className="grid gap-1.5 text-xs">
-                {upcoming.map((e) => (
-                  <li key={e.id} className="truncate">
-                    <strong className="text-ink">{formatDate(e.eventDate)}</strong> · {e.title}
-                    {e.startTime ? ` (${e.startTime})` : ""}
+                {myDated.map((t) => (
+                  <li key={t.id} className="truncate">
+                    <strong className="text-ink tabular-nums">{formatDate(t.dueDate!)}</strong> · {t.title}
                   </li>
                 ))}
               </ul>
             ) : (
-              <p className="text-xs text-muted">No upcoming events.</p>
+              <p className="text-xs text-muted">No personal due dates ahead.</p>
             )}
           </CardContent>
         </Card>
       );
-    } else if (w.id === "team_pages" && team?.pages?.length) {
-      const pinnedPages = team.pages.filter((p) => p.pinned).slice(0, 4);
-      if (pinnedPages.length) {
-        cards.push(
-          <Card key="team_pages" className={`home-widget-enter ${compactCardClass}`}>
-            <CardHeader className={compactHeadClass}>
-              <CardTitle>Pinned team pages</CardTitle>
-              <button
-                type="button"
-                onClick={() => navigate("/staff/team")}
-                className="inline-flex items-center justify-center text-xs font-medium text-brand hover:underline cursor-pointer"
-              >
-                Workspace
-              </button>
-            </CardHeader>
-            <CardContent className={compactBodyClass}>
-              <ul className="grid gap-1">
-                {pinnedPages.map((page) => (
-                  <li key={page.id}>
-                    <button
-                      type="button"
-                      onClick={() => navigate(`/staff/team?page=${encodeURIComponent(page.id)}`)}
-                      className="flex w-full items-center gap-2 rounded-md px-1.5 py-1 text-left text-xs font-medium text-ink hover:bg-hover cursor-pointer"
-                    >
-                      <span className="shrink-0 text-sm" aria-hidden="true">
-                        {page.icon || <FileText className="h-3.5 w-3.5 text-muted" />}
-                      </span>
-                      <span className="truncate">{page.title}</span>
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            </CardContent>
-          </Card>
-        );
-      }
+    } else if (w.id === "team_pages") {
+      /* Shared team wiki pages live in the Team workspace. */
+      continue;
     } else if (w.id === "my_id" && session.directory) {
       cards.push(
         <button
@@ -559,10 +507,7 @@ export function HomespaceModular({
               Appearance
             </TabsTrigger>
             <TabsTrigger active={personalizeTab === "widgets"} onClick={() => setPersonalizeTab("widgets")}>
-              Widgets ({prefs.widgets.filter((w) => w.visible).length}/{prefs.widgets.length})
-            </TabsTrigger>
-            <TabsTrigger active={personalizeTab === "shortcuts"} onClick={() => setPersonalizeTab("shortcuts")}>
-              Shortcuts ({prefs.shortcuts.length})
+              Widgets ({prefs.widgets.filter((w) => w.visible && w.id !== "quick_actions" && w.id !== "team_pages").length}/{prefs.widgets.filter((w) => w.id !== "quick_actions" && w.id !== "team_pages").length})
             </TabsTrigger>
           </TabsList>
 
@@ -724,6 +669,7 @@ export function HomespaceModular({
               </div>
               <div className="divide-y divide-border rounded-xl border border-border bg-paper px-3">
                 {prefs.widgets.map((w, idx) => {
+                  if (w.id === "quick_actions" || w.id === "team_pages") return null;
                   const meta = HOMESPACE_WIDGETS.find((x) => x.id === w.id)!;
                   const isDragging = dragIndex === idx;
                   const isDropTarget = dropIndex === idx && dragIndex !== idx;
@@ -799,39 +745,6 @@ export function HomespaceModular({
                         </Button>
                       </div>
                     </div>
-                  );
-                })}
-              </div>
-            </div>
-          ) : null}
-
-          {personalizeTab === "shortcuts" ? (
-            <div className="space-y-3">
-              <div>
-                <p className="text-xs font-semibold text-ink">Pinned shortcuts</p>
-                <p className="mt-0.5 text-[11px] text-muted">Choose quick-jump links displayed in your Pinned shortcuts widget.</p>
-              </div>
-              <div className="flex flex-wrap gap-2">
-                {QUICK_SHORTCUTS.map((s) => {
-                  const pinned = prefs.shortcuts.includes(s.id);
-                  return (
-                    <button
-                      key={s.id}
-                      type="button"
-                      aria-pressed={pinned}
-                      onClick={() => {
-                        const next = pinned ? prefs.shortcuts.filter((x) => x !== s.id) : [...prefs.shortcuts, s.id];
-                        updatePrefsLive({ ...prefs, shortcuts: next });
-                      }}
-                      className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
-                        pinned
-                          ? "border-brand bg-brand text-on-brand"
-                          : "border-border-strong bg-surface text-muted hover:text-ink"
-                      }`}
-                    >
-                      {pinned ? <Check className="h-3 w-3" aria-hidden="true" /> : null}
-                      {s.label}
-                    </button>
                   );
                 })}
               </div>

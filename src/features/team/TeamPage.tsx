@@ -104,6 +104,22 @@ type TeamAnswer = {
 
 type TaskFilter = "ALL" | "MINE" | "OPEN" | "DONE";
 
+type TeamCheck = {
+  id: string;
+  place: string | null;
+  status: string;
+  expected: number;
+  startedAt: string;
+  updatedAt: string;
+};
+
+type TeamAttentionSummary = {
+  urgentCount: number;
+  datedEntries: Array<{ key: string; title: string; source: string; urgency: string; why: string; since: string; href: string }>;
+};
+
+type CalendarFilter = "ALL" | "EVENTS" | "TASKS" | "LOANS" | "CHECKS";
+
 const ISO_TODAY = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Manila" }).format(new Date());
 const MONTH_FMT = new Intl.DateTimeFormat("en-PH", { month: "long", year: "numeric", timeZone: "Asia/Manila" });
 const NEXT_STATUS: Record<TeamTask["status"], TeamTask["status"]> = { OPEN: "IN_PROGRESS", IN_PROGRESS: "DONE", DONE: "OPEN" };
@@ -111,7 +127,7 @@ const STATUS_LABEL: Record<TeamTask["status"], string> = { OPEN: "Open", IN_PROG
 
 const COVER_CLASSES: Record<TeamCoverStyle, string> = {
   maroon: "bg-gradient-to-r from-[#5a1419] via-[#7a1d24] to-[#9a3412] text-white",
-  "warm-paper": "bg-gradient-to-r from-[#ede6dc] via-[#f5f0e8] to-[#e6ddd0] text-ink border border-border",
+  "warm-paper": "bg-gradient-to-r from-[#ede6dc] via-[#f5f0e8] to-[#e6ddd0] dark:from-[#2b201c] dark:via-[#241b18] dark:to-[#1e1715] text-ink border border-border",
   forest: "bg-gradient-to-r from-[#18452c] via-[#1f5c3a] to-[#2e734c] text-white",
   slate: "bg-gradient-to-r from-[#1e293b] via-[#334155] to-[#475569] text-white",
   minimal: "bg-surface border border-border text-ink"
@@ -134,6 +150,9 @@ export function TeamPage({ session }: { session: Session }) {
   const [taskView, setTaskView] = React.useState<TeamTaskView>("list");
   const [currentMonth, setCurrentMonth] = React.useState(today.slice(0, 7));
   const [selectedDay, setSelectedDay] = React.useState(today);
+  const [calFilter, setCalFilter] = React.useState<CalendarFilter>("ALL");
+  const [teamChecks, setTeamChecks] = React.useState<TeamCheck[]>([]);
+  const [teamAttention, setTeamAttention] = React.useState<TeamAttentionSummary>({ urgentCount: 0, datedEntries: [] });
 
   const [settings, setSettings] = React.useState<TeamWorkspaceSettings>(() => defaultTeamWorkspaceSettings());
   const [customizeOpen, setCustomizeOpen] = React.useState(false);
@@ -190,6 +209,23 @@ export function TeamPage({ session }: { session: Session }) {
       }
     });
     pollRef.current = poll;
+    void api<{ checks?: TeamCheck[] }>("/api/staff/home")
+      .then((res) => {
+        if (res?.checks) setTeamChecks(res.checks);
+      })
+      .catch(() => undefined);
+    void api<{
+      groups?: Array<{ byUrgency: { NOW: number; SOON: number } }>;
+      entries?: Array<{ key: string; title: string; source: string; urgency: string; why: string; since?: string | null; href: string }>;
+    }>("/api/staff/attention")
+      .then((res) => {
+        const urgentCount = (res?.groups ?? []).reduce((sum, g) => sum + (g.byUrgency?.NOW ?? 0) + (g.byUrgency?.SOON ?? 0), 0);
+        const datedEntries = (res?.entries ?? [])
+          .filter((e): e is typeof e & { since: string } => Boolean(e.since && /^\d{4}-\d{2}-\d{2}/.test(e.since)))
+          .map((e) => ({ ...e, since: e.since.slice(0, 10) }));
+        setTeamAttention({ urgentCount, datedEntries });
+      })
+      .catch(() => undefined);
     return () => {
       if (settingsTimerRef.current !== null) window.clearTimeout(settingsTimerRef.current);
       if (pageTimerRef.current !== null) window.clearTimeout(pageTimerRef.current);
@@ -442,6 +478,40 @@ export function TeamPage({ session }: { session: Session }) {
   }
 
   const openCount = data?.tasks.filter((t) => t.status !== "DONE").length ?? 0;
+  const doneCount = data?.tasks.filter((t) => t.status === "DONE").length ?? 0;
+  const totalTasks = data?.tasks.length ?? 0;
+  const completionPct = totalTasks ? Math.round((doneCount / totalTasks) * 100) : 100;
+  const urgentTaskCount = data?.tasks.filter((t) => t.status !== "DONE" && t.priority === "URGENT").length ?? 0;
+
+  const weekEnd = React.useMemo(() => {
+    const d = new Date(`${today}T12:00:00Z`);
+    d.setUTCDate(d.getUTCDate() + 7);
+    return d.toISOString().slice(0, 10);
+  }, [today]);
+
+  const upcoming7DaysCount = React.useMemo(() => {
+    const evs = (data?.events ?? []).filter((e) => {
+      const end = e.endDate && e.endDate > e.eventDate ? e.endDate : e.eventDate;
+      return end >= today && e.eventDate <= weekEnd;
+    }).length;
+    const tasksDue = (data?.tasks ?? []).filter((t) => t.status !== "DONE" && t.dueDate && t.dueDate >= today && t.dueDate <= weekEnd).length;
+    const loansDue = (data?.linkedLoans ?? []).filter((l) => l.returnBy.slice(0, 10) >= today && l.returnBy.slice(0, 10) <= weekEnd).length;
+    return evs + tasksDue + loansDue;
+  }, [data, today, weekEnd]);
+
+  const memberWorkload = React.useMemo(() => {
+    const counts = new Map<string, { name: string; open: number }>();
+    for (const t of data?.tasks ?? []) {
+      if (t.status === "DONE") continue;
+      const key = t.assigneeId ?? "__unassigned";
+      const name = t.assigneeName ?? "Unassigned";
+      const cur = counts.get(key) ?? { name, open: 0 };
+      cur.open += 1;
+      counts.set(key, cur);
+    }
+    return [...counts.values()].sort((a, b) => b.open - a.open).slice(0, 5);
+  }, [data]);
+
   const visibleTasks = (data?.tasks ?? []).filter((t) => {
     if (filter === "MINE") return t.assigneeId === session.id && t.status !== "DONE";
     if (filter === "OPEN") return t.status !== "DONE";
@@ -458,10 +528,21 @@ export function TeamPage({ session }: { session: Session }) {
   };
   const taskDays = new Set(data?.tasks.filter((t) => t.status !== "DONE" && t.dueDate).map((t) => t.dueDate!) ?? []);
   const loanDays = new Set(data?.linkedLoans.map((l) => l.returnBy.slice(0, 10)) ?? []);
+  const checkDays = new Set([
+    ...teamChecks.map((c) => (c.updatedAt || c.startedAt).slice(0, 10)),
+    ...teamAttention.datedEntries.map((e) => e.since)
+  ]);
 
-  const dayEvents = (data?.events ?? []).filter((e) => eventOccursOnDay(e, selectedDay));
-  const dayTasks = (data?.tasks ?? []).filter((t) => t.dueDate === selectedDay && t.status !== "DONE");
-  const dayLoans = (data?.linkedLoans ?? []).filter((l) => l.returnBy.slice(0, 10) === selectedDay);
+  const showEvents = calFilter === "ALL" || calFilter === "EVENTS";
+  const showTasks = calFilter === "ALL" || calFilter === "TASKS";
+  const showLoans = calFilter === "ALL" || calFilter === "LOANS";
+  const showChecks = calFilter === "ALL" || calFilter === "CHECKS";
+
+  const dayEvents = showEvents ? (data?.events ?? []).filter((e) => eventOccursOnDay(e, selectedDay)) : [];
+  const dayTasks = showTasks ? (data?.tasks ?? []).filter((t) => t.dueDate === selectedDay && t.status !== "DONE") : [];
+  const dayLoans = showLoans ? (data?.linkedLoans ?? []).filter((l) => l.returnBy.slice(0, 10) === selectedDay) : [];
+  const dayChecks = showChecks ? teamChecks.filter((c) => (c.updatedAt || c.startedAt).slice(0, 10) === selectedDay) : [];
+  const dayAttn = showChecks ? teamAttention.datedEntries.filter((e) => e.since === selectedDay) : [];
 
   const shiftMonth = (delta: number) => {
     const next = new Date(Date.UTC(year, month - 1 + delta, 1));
@@ -523,16 +604,6 @@ export function TeamPage({ session }: { session: Session }) {
         </div>
       ) : null}
 
-      {hasSection("quickLinks") && settings.quickLinks.length ? (
-        <div className="flex flex-wrap items-center gap-2" aria-label="Workspace quick links">
-          {settings.quickLinks.map((ql) => (
-            <Button key={ql.id} type="button" variant="secondary" size="sm" onClick={() => navigate(ql.href)}>
-              {ql.label}
-            </Button>
-          ))}
-        </div>
-      ) : null}
-
       <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[240px_minmax(0,1fr)]">
         <PageTree
           pages={pages}
@@ -557,6 +628,78 @@ export function TeamPage({ session }: { session: Session }) {
           />
         ) : (
           <div className="space-y-5 min-w-0">
+            <section aria-label="Team operational dashboard" className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+              <div className="rounded-xl border border-border bg-surface p-3.5">
+                <p className="text-[11px] font-semibold uppercase tracking-wider text-faint">Task completion</p>
+                <div className="mt-1 flex items-baseline justify-between gap-2">
+                  <span className="text-2xl font-semibold tracking-tight tabular-nums text-ink">{completionPct}%</span>
+                  <span className="text-xs tabular-nums text-muted">
+                    {doneCount}/{totalTasks} done
+                  </span>
+                </div>
+                <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-subtle" aria-hidden="true">
+                  <div className="h-full rounded-full bg-ok transition-all" style={{ width: `${completionPct}%` }} />
+                </div>
+                <p className="mt-1.5 text-[11px] text-muted">
+                  {openCount} open{urgentTaskCount ? ` · ${urgentTaskCount} urgent` : ""}
+                </p>
+              </div>
+              <div className="rounded-xl border border-border bg-surface p-3.5">
+                <p className="text-[11px] font-semibold uppercase tracking-wider text-faint">Next 7 days</p>
+                <p className="mt-1 text-2xl font-semibold tracking-tight tabular-nums text-ink">{upcoming7DaysCount}</p>
+                <p className="mt-1 text-[11px] text-muted">Shared events, tasks due &amp; returns</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => navigate("/staff/attention")}
+                className={`rounded-xl border p-3.5 text-left transition-colors cursor-pointer ${
+                  teamAttention.urgentCount > 0
+                    ? "border-brand/35 bg-brand-tint/45 hover:bg-brand-tint/65"
+                    : "border-border bg-surface hover:bg-hover"
+                }`}
+              >
+                <p className="text-[11px] font-semibold uppercase tracking-wider text-faint">Shared queue</p>
+                <p className={`mt-1 text-2xl font-semibold tracking-tight tabular-nums ${teamAttention.urgentCount > 0 ? "text-brand" : "text-ink"}`}>
+                  {teamAttention.urgentCount}
+                </p>
+                <p className="mt-1 text-[11px] text-muted">
+                  {teamChecks.length ? `${teamChecks.length} active place ${teamChecks.length === 1 ? "check" : "checks"}` : "Urgent items waiting on DoL"}
+                </p>
+              </button>
+              <div className="rounded-xl border border-border bg-surface p-3.5">
+                <p className="text-[11px] font-semibold uppercase tracking-wider text-faint">Team &amp; docs</p>
+                <p className="mt-1 text-2xl font-semibold tracking-tight tabular-nums text-ink">{data?.members.length ?? 0}</p>
+                <p className="mt-1 text-[11px] text-muted">
+                  Active DoL members · {pages.length} shared {pages.length === 1 ? "page" : "pages"}
+                </p>
+              </div>
+            </section>
+
+            {memberWorkload.length > 0 ? (
+              <div className="rounded-xl border border-border bg-surface px-4 py-3">
+                <div className="flex flex-wrap items-center justify-between gap-2 pb-2">
+                  <p className="text-xs font-semibold text-ink">Open task workload</p>
+                  <span className="text-[11px] tabular-nums text-muted">{openCount} active across team</span>
+                </div>
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-5">
+                  {memberWorkload.map((entry) => {
+                    const pct = openCount ? Math.max(8, Math.round((entry.open / openCount) * 100)) : 0;
+                    return (
+                      <div key={entry.name} className="space-y-1">
+                        <div className="flex items-center justify-between gap-2 text-xs">
+                          <span className="truncate font-medium text-ink">{entry.name}</span>
+                          <span className="tabular-nums text-muted">{entry.open}</span>
+                        </div>
+                        <div className="h-1.5 w-full overflow-hidden rounded-full bg-subtle" aria-hidden="true">
+                          <div className="h-full rounded-full bg-brand/75" style={{ width: `${pct}%` }} />
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            ) : null}
+
             {hasSection("members") ? (
               data ? (
                 <div className="flex flex-wrap items-center gap-2" aria-label="Department of Logistics team">
@@ -783,20 +926,50 @@ export function TeamPage({ session }: { session: Session }) {
               ) : null}
 
               {hasSection("calendar") ? (
-                <Card>
-                  <CardHeader>
-                    <CardTitle>Shared calendar</CardTitle>
+                <Card id="calendar">
+                  <CardHeader className="flex-wrap gap-2">
+                    <div>
+                      <CardTitle>Shared calendar</CardTitle>
+                      <p className="mt-0.5 text-xs text-muted">Unified team events, due tasks, loan returns &amp; place checks</p>
+                    </div>
                     <div className="flex items-center gap-1">
+                      <Button variant="ghost" size="sm" onClick={() => { setCurrentMonth(today.slice(0, 7)); setSelectedDay(today); }}>
+                        Today
+                      </Button>
                       <Button variant="ghost" size="icon" onClick={() => shiftMonth(-1)} aria-label="Previous month">
                         <ChevronLeft className="h-4 w-4" />
                       </Button>
-                      <span className="min-w-32 text-center text-xs font-semibold text-ink">{MONTH_FMT.format(firstDay)}</span>
+                      <span className="min-w-28 text-center text-xs font-semibold text-ink">{MONTH_FMT.format(firstDay)}</span>
                       <Button variant="ghost" size="icon" onClick={() => shiftMonth(1)} aria-label="Next month">
                         <ChevronRight className="h-4 w-4" />
                       </Button>
                     </div>
                   </CardHeader>
                   <CardContent className="space-y-4">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <TabsList aria-label="Filter shared calendar">
+                        {(
+                          [
+                            ["ALL", "All"],
+                            ["EVENTS", "Events"],
+                            ["TASKS", "Tasks"],
+                            ["LOANS", "Loans"],
+                            ["CHECKS", "Checks"]
+                          ] as const
+                        ).map(([key, label]) => (
+                          <TabsTrigger key={key} active={calFilter === key} onClick={() => setCalFilter(key)}>
+                            {label}
+                          </TabsTrigger>
+                        ))}
+                      </TabsList>
+                      <button
+                        type="button"
+                        onClick={() => navigate("/staff/home?view=calendar")}
+                        className="text-xs font-medium text-brand hover:underline cursor-pointer"
+                      >
+                        Personal calendar
+                      </button>
+                    </div>
                     <div className="grid grid-cols-7 gap-1">
                       {["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((d) => (
                         <div key={d} className="pb-1 text-center text-[11px] font-semibold text-faint">
@@ -808,7 +981,8 @@ export function TeamPage({ session }: { session: Session }) {
                         const iso = d.toISOString().slice(0, 10);
                         const outside = iso.slice(0, 7) !== currentMonth;
                         const selected = iso === selectedDay;
-                        const cellEvents = (data?.events ?? []).filter((e) => eventOccursOnDay(e, iso));
+                        const isToday = iso === today;
+                        const cellEvents = showEvents ? (data?.events ?? []).filter((e) => eventOccursOnDay(e, iso)) : [];
                         return (
                           <button
                             key={iso}
@@ -817,6 +991,8 @@ export function TeamPage({ session }: { session: Session }) {
                             className={`grid min-h-12 content-between rounded-lg border p-1 text-left text-xs tabular-nums transition-colors cursor-pointer ${
                               selected
                                 ? "border-brand bg-brand-tint text-brand font-semibold"
+                                : isToday
+                                ? "border-brand/60 bg-surface text-ink font-semibold"
                                 : "border-border bg-paper text-ink hover:border-border-strong hover:bg-surface"
                             } ${outside ? "opacity-45" : ""}`}
                           >
@@ -835,8 +1011,9 @@ export function TeamPage({ session }: { session: Session }) {
                               })}
                               <span className="flex flex-wrap gap-0.5">
                                 {cellEvents.length > 2 ? <span className="text-[9px] leading-none text-muted">+{cellEvents.length - 2}</span> : null}
-                                {taskDays.has(iso) ? <span className="h-1.5 w-1.5 rounded-full bg-gold" title="Task due" /> : null}
-                                {loanDays.has(iso) ? <span className="h-1.5 w-1.5 rounded-full bg-ok" title="Loan return" /> : null}
+                                {showTasks && taskDays.has(iso) ? <span className="h-1.5 w-1.5 rounded-full bg-gold" title="Task due" /> : null}
+                                {showLoans && loanDays.has(iso) ? <span className="h-1.5 w-1.5 rounded-full bg-ok" title="Loan return" /> : null}
+                                {showChecks && checkDays.has(iso) ? <span className="h-1.5 w-1.5 rounded-full bg-bad" title="Place check or attention item" /> : null}
                               </span>
                             </span>
                           </button>
@@ -856,7 +1033,7 @@ export function TeamPage({ session }: { session: Session }) {
                           Event on this day
                         </Button>
                       </div>
-                      {!dayEvents.length && !dayTasks.length && !dayLoans.length ? (
+                      {!dayEvents.length && !dayTasks.length && !dayLoans.length && !dayChecks.length && !dayAttn.length ? (
                         <p className="text-xs text-muted">Nothing scheduled for this day.</p>
                       ) : (
                         <div className="grid gap-1.5">
@@ -923,6 +1100,34 @@ export function TeamPage({ session }: { session: Session }) {
                                 className="text-xs font-medium text-brand hover:underline cursor-pointer"
                               >
                                 Loans
+                              </button>
+                            </div>
+                          ))}
+                          {dayChecks.map((chk) => (
+                            <div key={chk.id} className="flex items-center justify-between gap-2 rounded-lg bg-subtle px-2.5 py-1.5 text-xs">
+                              <span>
+                                Place check: <strong className="text-ink">{chk.place ?? "A place"}</strong> ({chk.expected} expected)
+                              </span>
+                              <button
+                                type="button"
+                                onClick={() => navigate(`/staff/locations?check=${encodeURIComponent(chk.id)}`)}
+                                className="text-xs font-medium text-brand hover:underline cursor-pointer"
+                              >
+                                Resume
+                              </button>
+                            </div>
+                          ))}
+                          {dayAttn.map((entry) => (
+                            <div key={entry.key} className="flex items-center justify-between gap-2 rounded-lg bg-subtle px-2.5 py-1.5 text-xs">
+                              <span className="min-w-0 truncate">
+                                <strong className="text-ink">{entry.title}</strong> · {entry.why}
+                              </span>
+                              <button
+                                type="button"
+                                onClick={() => navigate(entry.href)}
+                                className="shrink-0 text-xs font-medium text-brand hover:underline cursor-pointer"
+                              >
+                                Open
                               </button>
                             </div>
                           ))}
@@ -1037,7 +1242,7 @@ export function TeamPage({ session }: { session: Session }) {
           <div className="space-y-2">
             <p className="text-xs font-semibold text-ink">Visible sections</p>
             <div className="divide-y divide-border rounded-xl border border-border bg-paper px-3">
-              {TEAM_SECTIONS.map((sec) => {
+              {TEAM_SECTIONS.filter((sec) => sec !== "quickLinks").map((sec) => {
                 const visible = settings.visibleSections.includes(sec);
                 return (
                   <div key={sec} className="flex items-center justify-between py-2">

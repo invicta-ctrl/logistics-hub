@@ -2,6 +2,18 @@
 
 A concise index of what changed in each product version/revision and accepted specification amendment. It complements, but does not replace, the authoritative accepted specifications, `docs/PRODUCT_VERSION_GOVERNANCE.md`, and detailed per-version release records. Entries here never independently prove a release was deployed.
 
+## V2.2.7 — Self-Service Hierarchy, Dark Mode Contrast, Assist Bulk Apply, Clickable Stock & Unified Calendars
+
+[Release record](docs/road-to-v2/releases/v2.2.7.md) · V2.2.7 candidate on `feat/v227-ui-hierarchy-darkmode-workspaces`.
+
+### What's new
+
+- Fixes Self-Service hero backdrop clipping, mobile spacing, and full-width bottom status cards with clearer data hierarchy across desktop and mobile.
+- Upgrades dark mode text, border, surface, badge, and event chip contrast across both internal Staff and external Self-Service views.
+- Keeps dismissed Smart Assist suggestions accessible under a Dismissed tab with restore controls, plus Select all and multi-select bulk apply.
+- Makes Stock rows clickable in place to open the item stock sheet directly without switching to All items, removing row-level Use and More actions clutter.
+- Separates Home (Personal workspace with Personal calendar) and Team (Shared calendar linking events, tasks, loans, and checks), drops redundant quick links, and adds dashboards.
+
 ## V2.2.6 — Guided Printing and Self-Service Onboarding & Dual Web Apps
 
 [Release record](docs/road-to-v2/releases/v2.2.6.md) · V2.2.6 candidate (`89dbe5f`) on `feat/v226-duolingo-onboarding-dual-pwa`.

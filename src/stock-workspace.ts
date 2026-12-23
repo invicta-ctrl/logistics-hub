@@ -8,7 +8,7 @@ import { UP_TO_ITEMS, loadSession, markCurrent, shell } from "./staff-shell";
 import { itemVisual } from "./item-visual";
 import {
   type Html, api, categoryName, emptyState, expired, failure, formatDate, formatDateTime, formatTime, html, icon, label, live, mount,
-  bindRowActionMenus, formatQuantity, itemThumbnailUrl, officeDay, onLeave, plural, preservingFocus, rowActionMenu, sheet as createSheet, sheetContent, toast, units, working, writeParams
+  formatQuantity, itemThumbnailUrl, officeDay, onLeave, plural, preservingFocus, sheet as createSheet, sheetContent, toast, units, working, writeParams
 } from "./ui";
 
 type StockItem = {
@@ -75,7 +75,7 @@ const placeOf = (item: { locationId: string | null }) => (item.locationId ? plac
  * A row's item: its list thumbnail (or its icon), then its name, linked to its sheet. The thumbnail is All items' own (item-photo.ts rowThumb):
  * the same size and address, named by the item's last change, so a picture already seen there is not fetched again (V1.16.7).
  */
-const itemCell = (item: VisualItem & { id: string; locationId?: string | null; updatedAt?: string | null }) => html`<td class="col-item col-item--thumb">${itemVisual(item, (id) => itemThumbnailUrl(id, "staff", "thumb", item.updatedAt ?? null), "thumb")}<a class="row-link" href="/staff/items?item=${item.id}" data-route>${item.name}</a><span class="cell-sub"><span class="mono">${item.id}</span>${item.locationId !== undefined ? html` · ${placeOf({ locationId: item.locationId })}` : ""}</span></td>`;
+const itemCell = (item: VisualItem & { id: string; locationId?: string | null; updatedAt?: string | null }) => html`<td class="col-item col-item--thumb">${itemVisual(item, (id) => itemThumbnailUrl(id, "staff", "thumb", item.updatedAt ?? null), "thumb")}<button type="button" class="row-link row-link--button" data-open-stock="${item.id}">${item.name}</button><span class="cell-sub"><span class="mono">${item.id}</span>${item.locationId !== undefined ? html` · ${placeOf({ locationId: item.locationId })}` : ""}</span></td>`;
 const qtyCell = (onHand: number | null, unit: string, item?: StockItem) => html`<td class="col-qty">${onHand === null ? html`<span class="muted">Not available</span>` : html`<span class="qty">${formatQuantity(onHand)}</span> <span class="qty-unit">${units(onHand, unit)}</span>${item?.openUnits ? html`<span class="cell-sub">${sealedLine(onHand, item.openUnits, item.openCondition)}</span>` : ""}`}</td>`;
 const levelCell = (item: StockItem, name = "Reorder level") => html`<td class="col-level"><span class="cell-label">${name}: </span>${item.reorderThreshold > 0 ? formatQuantity(item.reorderThreshold) : html`<span class="muted">Not set</span>`}</td>`;
 
@@ -183,9 +183,24 @@ export async function stockWorkspace(): Promise<void> {
     openPanel.render();
     const card = document.querySelector("#record-card")!;
     if (!item) { mount(card, html`<p class="muted">Choose an item to see what is on the shelf.</p>`); movement.refresh(); return; }
-    mount(card, html`<p class="record-card__name">${item.name} <span class="mono muted">${item.id}</span></p>
-      <p class="record-card__meta"><strong>${formatQuantity(item.onHand)}</strong> ${units(item.onHand, item.unit)} on hand${item.openUnits ? ` (${sealedLine(item.onHand, item.openUnits, item.openCondition)})` : ""} · ${placeOf(item)} · reorder level ${item.reorderThreshold > 0 ? formatQuantity(item.reorderThreshold) : "not set"}</p>
-      ${reasons(item).length || item.reorderStatus ? whyTags(item) : ""}`);
+    const openReorder = stock?.reorders.find((reorder) => reorder.itemId === item.id && isOpen(reorder)) ?? null;
+    mount(card, html`<div class="record-card__head">
+        <div>
+          <p class="record-card__name">${item.name} <span class="mono muted">${item.id}</span></p>
+          <p class="record-card__meta"><strong>${formatQuantity(item.onHand)}</strong> ${units(item.onHand, item.unit)} on hand${item.openUnits ? ` (${sealedLine(item.onHand, item.openUnits, item.openCondition)})` : ""} · ${placeOf(item)} · minimum ${item.reorderThreshold > 0 ? formatQuantity(item.reorderThreshold) : "not set"}${item.expiresOn ? ` · expires ${formatDate(item.expiresOn)}` : ""}</p>
+        </div>
+        <a class="text-link record-card__full" href="/staff/items?item=${item.id}" data-route>Full details</a>
+      </div>
+      ${reasons(item).length || item.reorderStatus ? whyTags(item) : ""}
+      <div class="record-card__actions" role="group" aria-label="Quick stock actions">
+        <button type="button" class="button button--secondary button--sm" data-quick-preset="use">Use −1</button>
+        <button type="button" class="button button--secondary button--sm" data-quick-preset="restock">Restock</button>
+        <button type="button" class="button button--secondary button--sm" data-quick-preset="count">Count</button>
+        ${openReorder
+          ? html`<button type="button" class="button button--secondary button--sm" data-quick-reorder-status="${openReorder.status === "PLANNED" ? "NEEDS_RESTOCK" : "PLANNED"}" data-reorder="${openReorder.id}">${openReorder.status === "PLANNED" ? "Unmark planned" : "Mark planned"}</button>
+              <button type="button" class="button button--ghost button--sm" data-quick-reorder-status="DISMISSED" data-reorder="${openReorder.id}">Remove from restock</button>`
+          : html`<button type="button" class="button button--secondary button--sm" data-quick-restock="${item.id}">Add to restock</button>`}
+      </div>`);
     movement.refresh();
   }
 
@@ -230,15 +245,10 @@ export async function stockWorkspace(): Promise<void> {
           html`<button type="button" class="chip" data-focus="${key}" aria-pressed="${key === focus}">${text}<span class="chip__count">${count}</span></button>`)}
       </div>
       ${unset ? html`<p class="hint-line">${icon("info")}<span>${plural(unset, "active item")} ${unset === 1 ? "has" : "have"} no reorder level, so ${unset === 1 ? "it is" : "they are"} never called low. Set a level in the item's Stock settings, under Edit details in <a class="text-link" href="/staff/items" data-route>Items</a>.</span></p>` : ""}
-      ${shown.length ? html`<div class="data-table-wrap data-table-wrap--responsive"><table class="data-table data-table--static">
+      ${shown.length ? html`<div class="data-table-wrap data-table-wrap--responsive"><table class="data-table">
         <caption class="visually-hidden">Items that need attention</caption>
-        <thead><tr><th scope="col" class="col-item">Item</th><th scope="col" class="col-qty">On hand</th><th scope="col" class="col-level">Reorder level</th><th scope="col">Why</th><th scope="col" class="col-actions"><span class="visually-hidden">Actions</span></th></tr></thead>
-        <tbody>${page.rows.map((item) => html`<tr data-key="${item.id}">${itemCell(item)}${qtyCell(item.onHand, item.unit, item)}${levelCell(item)}<td>${whyTags(item)}</td>
-          <td class="col-actions"><span class="row-actions">
-            ${reasons(item)[0] === "open" ? html`<button type="button" class="button button--secondary button--sm" data-open-units="${item.id}">Open units</button>`
-              : html`<button type="button" class="button button--secondary button--sm" data-record-item="${item.id}" data-reason="${reasons(item)[0] === "count" ? "COUNT" : "DELIVERY"}">${reasons(item)[0] === "count" ? "Count" : "Stock in"}</button>`}
-            ${item.reorderStatus ? "" : rowActionMenu(`attention-actions-${item.id}`, item.name, html`<li><button type="button" class="menu__item" data-restock="${item.id}">Add to restock</button></li>`)}
-          </span></td></tr>`)}</tbody></table></div>${page.footer}`
+        <thead><tr><th scope="col" class="col-item">Item</th><th scope="col" class="col-qty">On hand</th><th scope="col" class="col-level">Reorder level</th><th scope="col">Why</th></tr></thead>
+        <tbody>${page.rows.map((item) => html`<tr data-key="${item.id}" data-open-stock="${item.id}">${itemCell(item)}${qtyCell(item.onHand, item.unit, item)}${levelCell(item)}<td>${whyTags(item)}</td></tr>`)}</tbody></table></div>${page.footer}`
         : emptyState(focus === "all" ? "Nothing needs attention" : `No items: ${FOCUS[focus as keyof typeof FOCUS]}`, focus === "all" ? "Every active item is in stock, above its reorder level, counted where needed, and not near expiry." : "Try another filter.")}`;
   }
 
@@ -250,18 +260,14 @@ export async function stockWorkspace(): Promise<void> {
     const suggestions = data.items.filter((item) => item.status !== "INACTIVE" && item.reorderThreshold > 0 && ["OUT", "LOW"].includes(stockState(item)) && !item.reorderStatus);
     const page = pager.slice(open);
     return html`
-      ${open.length ? html`<div class="data-table-wrap data-table-wrap--responsive"><table class="data-table data-table--static">
+      ${open.length ? html`<div class="data-table-wrap data-table-wrap--responsive"><table class="data-table">
         <caption class="visually-hidden">Restock list</caption>
-        <thead><tr><th scope="col" class="col-item">Item</th><th scope="col" class="col-qty">On hand</th><th scope="col" class="col-desired">Restock qty</th><th scope="col">Status</th><th scope="col" class="col-actions"><span class="visually-hidden">Actions</span></th></tr></thead>
+        <thead><tr><th scope="col" class="col-item">Item</th><th scope="col" class="col-qty">On hand</th><th scope="col" class="col-desired">Restock qty</th><th scope="col">Status</th></tr></thead>
         <tbody>${page.rows.map((reorder) => {
           const item = byId.get(reorder.itemId);
-          return html`<tr data-key="${reorder.id}">${itemCell({ ...item, id: reorder.itemId, name: reorder.itemName, locationId: item?.locationId ?? null })}${qtyCell(item?.onHand ?? null, reorder.unit)}
+          return html`<tr data-key="${reorder.id}" data-open-stock="${reorder.itemId}" data-open-reorder="${reorder.id}">${itemCell({ ...item, id: reorder.itemId, name: reorder.itemName, locationId: item?.locationId ?? null })}${qtyCell(item?.onHand ?? null, reorder.unit)}
             <td class="col-desired"><label class="visually-hidden" for="desired-${reorder.id}">Restock quantity for ${reorder.itemName}</label><input class="input-compact" id="desired-${reorder.id}" type="text" inputmode="numeric" autocomplete="off" spellcheck="false" value="${reorder.desiredQuantity ?? ""}" placeholder="—" data-desired="${reorder.id}" /></td>
-            <td><span class="tag ${reorder.status === "PLANNED" ? "tag--gold" : "tag--warn"}">${label(reorder.status)}</span><span class="cell-sub">${reorder.note ?? ""}${reorder.note && reorder.updatedBy ? " · " : ""}${reorder.updatedBy ?? ""}</span></td>
-            <td class="col-actions"><span class="row-actions">
-              <button type="button" class="button button--primary button--sm" data-receive="${reorder.id}">Receive</button>
-              ${rowActionMenu(`restock-actions-${reorder.id}`, reorder.itemName, html`<li><button type="button" class="menu__item" data-status="${reorder.status === "PLANNED" ? "NEEDS_RESTOCK" : "PLANNED"}" data-reorder="${reorder.id}">${reorder.status === "PLANNED" ? "Not planned" : "Mark planned"}</button></li><li><button type="button" class="menu__item" data-status="DISMISSED" data-reorder="${reorder.id}">Dismiss</button></li>`)}
-            </span></td></tr>`;
+            <td><span class="tag ${reorder.status === "PLANNED" ? "tag--gold" : "tag--warn"}">${label(reorder.status)}</span><span class="cell-sub">${reorder.note ?? ""}${reorder.note && reorder.updatedBy ? " · " : ""}${reorder.updatedBy ?? ""}</span></td></tr>`;
         })}</tbody></table></div>${page.footer}`
         : emptyState("The restock list is empty", "Add items from Needs attention, or from the suggestions below when stock drops to its reorder level.")}
       ${suggestions.length ? html`<section class="subsection" aria-labelledby="suggested-title"><h2 class="subsection__title" id="suggested-title">Suggested from reorder levels</h2>
@@ -272,8 +278,7 @@ export async function stockWorkspace(): Promise<void> {
 
   /**
    * Pantry is the stock list kept to the Pantry stock area (V1.16.4 §4.3), with the figures a pantry is run by: on hand, the minimum
-   * (its reorder level), how far short of it, what was used in the last 30 days and expiry. It writes nothing of its own: Use, Restock
-   * and Count post ledger movements, and open units keep their own records.
+   * (its reorder level), how far short of it, what was used in the last 30 days and expiry. Clicking any row opens the item in-place.
    */
   function pantryMarkup(data: Stock): Html {
     const pantry = data.items.filter((item) => item.stockArea === "Pantry" && item.status !== "INACTIVE")
@@ -281,16 +286,13 @@ export async function stockWorkspace(): Promise<void> {
     if (!pantry.length) return emptyState("No pantry items", "Set an item's stock area to Pantry in its Stock settings, under Edit details in Items, to track it here.");
     const shortage = (item: StockItem) => item.reorderThreshold > 0 ? item.reorderThreshold - item.onHand : 0;
     const page = pager.slice(pantry);
-    return html`<div class="data-table-wrap data-table-wrap--responsive"><table class="data-table data-table--static data-table--pantry">
+    return html`<div class="data-table-wrap data-table-wrap--responsive"><table class="data-table data-table--pantry">
       <caption class="visually-hidden">Pantry items</caption>
-      <thead><tr><th scope="col" class="col-item">Item</th><th scope="col" class="col-qty">On hand</th><th scope="col" class="col-level">Minimum</th><th scope="col" class="col-short">Shortage</th><th scope="col" class="col-used">Used, 30 days</th><th scope="col">Expiry</th><th scope="col" class="col-actions"><span class="visually-hidden">Actions</span></th></tr></thead>
-      <tbody>${page.rows.map((item) => html`<tr data-key="${item.id}">${itemCell(item)}${qtyCell(item.onHand, item.unit, item)}${levelCell(item, "Minimum")}
+      <thead><tr><th scope="col" class="col-item">Item</th><th scope="col" class="col-qty">On hand</th><th scope="col" class="col-level">Minimum</th><th scope="col" class="col-short">Shortage</th><th scope="col" class="col-used">Used, 30 days</th><th scope="col">Expiry</th></tr></thead>
+      <tbody>${page.rows.map((item) => html`<tr data-key="${item.id}" data-open-stock="${item.id}">${itemCell(item)}${qtyCell(item.onHand, item.unit, item)}${levelCell(item, "Minimum")}
         <td class="col-short"><span class="cell-label">Shortage: </span>${shortage(item) > 0 ? html`<span class="tag tag--warn">${formatQuantity(shortage(item))} short</span>` : html`<span class="muted">${item.reorderThreshold > 0 && item.onHand === item.reorderThreshold ? "At the minimum" : "None"}</span>`}</td>
         <td class="col-used"><span class="cell-label">Used, last 30 days: </span>${data.used ? formatQuantity(data.used[item.id] ?? 0) : html`<span class="muted">—</span>`}</td>
-        <td>${expiryTag(item)}</td>
-        <td class="col-actions"><span class="row-actions">${tracked(item)
-          ? html`<button type="button" class="button button--secondary button--sm" data-open-units="${item.id}">Open units</button>`
-          : html`<button type="button" class="button button--secondary button--sm" data-record-item="${item.id}" data-reason="CONSUMED" data-delta="-1">Use</button>`}${rowActionMenu(`pantry-actions-${item.id}`, item.name, html`<li><button type="button" class="menu__item" data-record-item="${item.id}" data-reason="DELIVERY">Restock</button></li><li><button type="button" class="menu__item" data-record-item="${item.id}" data-reason="COUNT">Count</button></li>`)}</span></td></tr>`)}</tbody></table></div>${page.footer}`;
+        <td>${expiryTag(item)}</td></tr>`)}</tbody></table></div>${page.footer}`;
   }
 
   function activityMarkup(data: Stock): Html {
@@ -300,10 +302,10 @@ export async function stockWorkspace(): Promise<void> {
     return html`<div class="sort-toggle activity-range" role="group" aria-label="Period">
         <button type="button" data-range="today" aria-pressed="${todayOnly}">Today</button><button type="button" data-range="recent" aria-pressed="${!todayOnly}">Recent</button>
       </div>
-      ${entries.length ? html`<ol class="activity-list">${page.rows.map((entry) => html`<li class="activity-row activity-row--plain ${entry.change > 0 ? "is-in" : entry.change < 0 ? "is-out" : ""}">
+      ${entries.length ? html`<ol class="activity-list">${page.rows.map((entry) => html`<li class="activity-row activity-row--plain ${entry.change > 0 ? "is-in" : entry.change < 0 ? "is-out" : ""}" data-open-stock="${entry.itemId}">
           <p class="activity-row__change">${signed(entry.change)}</p>
           <div class="activity-row__main">
-            <p><a class="row-link" href="/staff/items?item=${entry.itemId}" data-route>${entry.itemName}</a> <span class="muted">· ${movementTitle(entry.related === "OPEN_UNIT" ? "UNIT_EMPTIED" : entry.movementType, entry.change, entry.reason)}</span></p>
+            <p><button type="button" class="row-link row-link--button" data-open-stock="${entry.itemId}">${entry.itemName}</button> <span class="muted">· ${movementTitle(entry.related === "OPEN_UNIT" ? "UNIT_EMPTIED" : entry.movementType, entry.change, entry.reason)}</span></p>
             <p class="cell-sub">${entry.afterQuantity - entry.change} → ${entry.afterQuantity} ${units(entry.afterQuantity, entry.unit)} · ${entry.actor ?? "Unknown"} · <time datetime="${entry.createdAt}">${todayOnly ? formatTime(entry.createdAt) : formatDateTime(entry.createdAt)}</time>${entry.notes ? ` · ${entry.notes}` : ""}</p>
           </div></li>`)}</ol>${page.footer}`
         : emptyState(todayOnly ? "No stock changes today" : "No stock activity yet", todayOnly ? "Movements recorded today appear here as they happen." : "Stock in, stock out and counts appear here.")}`;
@@ -326,7 +328,6 @@ export async function stockWorkspace(): Promise<void> {
       ? `${plural(today.length, "stock movement")} today · last by ${today[0]!.actor ?? "staff"} at ${formatTime(today[0]!.createdAt)}`
       : "No stock movements recorded today yet.";
     preservingFocus(results, () => mount(results, view === "attention" ? attentionMarkup(stock!) : view === "restock" ? restockMarkup(stock!) : view === "pantry" ? pantryMarkup(stock!) : activityMarkup(stock!)));
-    bindRowActionMenus(results);
   };
 
   const poll = live<Stock>("/api/staff/stock", {
@@ -376,40 +377,78 @@ export async function stockWorkspace(): Promise<void> {
     if (button) { view = button.dataset.view as View; render(); }
   });
   document.querySelector("[data-record]")!.addEventListener("click", showRecord);
+
+  /* Quick actions inside the in-place item stock sheet. */
+  panelNode.addEventListener("click", (event) => {
+    const target = event.target as HTMLElement;
+    const presetBtn = target.closest<HTMLButtonElement>("[data-quick-preset]");
+    if (presetBtn && selected) {
+      const mode = presetBtn.dataset.quickPreset;
+      if (mode === "use") movement.preset({ reason: "CONSUMED", delta: -1 });
+      else if (mode === "restock") movement.preset({ reason: "DELIVERY" });
+      else if (mode === "count") movement.preset({ reason: "COUNT" });
+      form.querySelector<HTMLInputElement>("input[name=total]")?.focus();
+      return;
+    }
+    const addBtn = target.closest<HTMLButtonElement>("[data-quick-restock]");
+    if (addBtn) {
+      const done = working(addBtn);
+      void restock(addBtn.dataset.quickRestock!).finally(done);
+      return;
+    }
+    const statusBtn = target.closest<HTMLButtonElement>("[data-quick-reorder-status]");
+    if (statusBtn) {
+      const reorder = stock?.reorders.find((entry) => entry.id === statusBtn.dataset.reorder);
+      const nextStatus = statusBtn.dataset.quickReorderStatus;
+      if (reorder && nextStatus && (nextStatus !== "DISMISSED" || window.confirm(`Remove ${reorder.itemName} from the restock list?`))) {
+        const done = working(statusBtn);
+        void patchReorder(reorder, { status: nextStatus }).finally(done);
+      }
+    }
+  });
+
+  function openStockItem(itemId: string, reorderId?: string): void {
+    const item = stock?.items.find((entry) => entry.id === itemId);
+    if (!item) return;
+    if (reorderId) {
+      const reorder = stock?.reorders.find((entry) => entry.id === reorderId);
+      if (reorder) {
+        startRecord(item.id, {
+          delta: reorder.desiredQuantity ?? undefined,
+          reorderId: reorder.id,
+          reason: "DELIVERY",
+          context: `Receiving the restock of ${reorder.itemName}. Saving the added stock closes the entry.`
+        });
+        return;
+      }
+    }
+    if (view === "pantry" && !tracked(item)) {
+      startRecord(item.id, { reason: "CONSUMED", delta: -1 });
+    } else if (reasons(item)[0] === "count") {
+      startRecord(item.id, { reason: "COUNT" });
+    } else if (reasons(item)[0] === "open") {
+      startRecord(item.id, {});
+    } else {
+      startRecord(item.id, { reason: "DELIVERY" });
+    }
+  }
+
   results.addEventListener("click", (event) => {
     const target = event.target as HTMLElement;
     const turned = pager.handle(target);
     if (turned) { render(); landOn(results, turned, () => [...results.querySelectorAll<HTMLElement>("tbody tr .row-link, tbody tr button, .activity-row .row-link")]); return; }
-    const menuAction = target.closest<HTMLButtonElement>(".menu--row .menu__item");
-    if (menuAction) {
-      const menu = menuAction.closest<HTMLElement>(".menu--row")!;
-      const trigger = results.querySelector<HTMLButtonElement>(`[aria-controls="${menu.id}"]`);
-      if ("hidePopover" in menu && menu.matches(":popover-open")) menu.hidePopover();
-      else menu.hidden = true;
-      trigger?.setAttribute("aria-expanded", "false");
-      trigger?.focus({ preventScroll: true });
-    }
     const chip = target.closest<HTMLButtonElement>("[data-focus]");
     if (chip) { focus = chip.dataset.focus as Focus; render(); results.querySelector<HTMLElement>(`[data-focus="${focus}"]`)?.focus(); return; }
     const range = target.closest<HTMLButtonElement>("[data-range]");
     if (range) { todayOnly = range.dataset.range === "today"; render(); return; }
-    const record = target.closest<HTMLButtonElement>("[data-record-item]");
-    if (record) return startRecord(record.dataset.recordItem!, { reason: record.dataset.reason, delta: record.dataset.delta ? Number(record.dataset.delta) : undefined });
-    const openUnitsButton = target.closest<HTMLButtonElement>("[data-open-units]");
-    if (openUnitsButton) return startRecord(openUnitsButton.dataset.openUnits!, {});
     const add = target.closest<HTMLButtonElement>("[data-restock]");
     if (add) { const done = working(add); void restock(add.dataset.restock!).finally(done); return; }
-    const receive = target.closest<HTMLButtonElement>("[data-receive]");
-    const reorderOf = (id: string | undefined) => stock?.reorders.find((entry) => entry.id === id);
-    if (receive) {
-      const reorder = reorderOf(receive.dataset.receive);
-      if (reorder) startRecord(reorder.itemId, { delta: reorder.desiredQuantity ?? undefined, reorderId: reorder.id, reason: "DELIVERY", context: `Receiving the restock of ${reorder.itemName}. Saving the added stock closes the entry.` });
+    /* Don't hijack clicks on the inline restock quantity input. */
+    if (target.closest("input, select, textarea, a")) return;
+    const rowEl = target.closest<HTMLElement>("[data-open-stock]");
+    if (rowEl?.dataset.openStock) {
+      openStockItem(rowEl.dataset.openStock, rowEl.dataset.openReorder);
       return;
-    }
-    const status = target.closest<HTMLButtonElement>("[data-status]");
-    if (status) {
-      const reorder = reorderOf(status.dataset.reorder);
-      if (reorder && (status.dataset.status !== "DISMISSED" || window.confirm(`Remove ${reorder.itemName} from the restock list?`))) { const done = working(status); void patchReorder(reorder, { status: status.dataset.status }).finally(done); }
     }
   });
   results.addEventListener("change", (event) => {
