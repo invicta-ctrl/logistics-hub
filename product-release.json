@@ -1,10 +1,10 @@
 {
-  "version": "V2.2.8",
-  "sourceCommit": "e273c8cbf647fe2c992f6080d28b6a8978c6d691",
-  "record": "docs/road-to-v2/releases/v2.2.8.md",
+  "version": "V2.2.9",
+  "sourceCommit": "b3906b6841f820cafe7cd93b36dec628d88cce06",
+  "record": "docs/road-to-v2/releases/v2.2.9.md",
   "changes": [
-    "Stops the mobile blinking reload loop after deployments by clearing the reload guard only after a route mounts cleanly and adding a 30-second reload cooldown.",
-    "Activates any waiting service worker before reloading on a stale route chunk so mobile devices immediately switch to the latest build.",
-    "Adds a Worker browser regression test confirming permanently failing route chunks trigger at most one reload and never loop."
+    "Allows selecting and applying any number of Smart Assist suggestions at once by automatically processing sequential 25-item chunks within Worker and D1 limits.",
+    "Adds a live progress bar with a Stop button so staff can pause cleanly between chunks while completed items stay saved and unselected.",
+    "Batches dismissed-key cleanup on the server and adds `content-visibility: auto` to Assist cards so hundreds of items scroll smoothly without lag."
   ]
 }

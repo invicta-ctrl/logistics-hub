@@ -4,7 +4,7 @@ A concise index of what changed in each product version/revision and accepted sp
 
 ## V2.2.9 — Chunked Smart Assist Bulk Apply with Live Progress
 
-[Release record](docs/road-to-v2/releases/v2.2.9.md) · V2.2.9 candidate on `fix/v229-assist-chunked-bulk-apply`.
+[Release record](docs/road-to-v2/releases/v2.2.9.md) · V2.2.9 candidate (`b3906b6`) on `fix/v229-assist-chunked-bulk-apply`.
 
 ### What's new
 
