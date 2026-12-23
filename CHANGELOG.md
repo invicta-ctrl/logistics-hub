@@ -4,7 +4,7 @@ A concise index of what changed in each product version/revision and accepted sp
 
 ## V2.2.8 — Fix Mobile Post-Deploy Reload Loop
 
-[Release record](docs/road-to-v2/releases/v2.2.8.md) · V2.2.8 hotfix on `fix/v228-mobile-reload-loop`.
+[Release record](docs/road-to-v2/releases/v2.2.8.md) · V2.2.8 hotfix (`e273c8c`) on `fix/v228-mobile-reload-loop`.
 
 ### What's new
 

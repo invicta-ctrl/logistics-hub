@@ -14,6 +14,7 @@ Results / evidence / unrun checks: Local lint, typecheck, build, perf budget, Wo
 Next exact action and stop condition: Push CI hardening updates to PR #136, verify all hosted checks pass, and merge PR #136 to `main`.
 Release status: V2.2.6 merged on `origin/main` (`6e2e359`); V2.2.7 PR #136 in active CI verification.
 
+- Reviewed unchanged: README.md — V2.2.8 release metadata (`e273c8c`) alignment does not alter setup, scripts, or test commands.
 - Reviewed unchanged: ARCHITECTURE.md — moving `reloaded-for-update` cleanup to `useLegacyView` and activating waiting service workers before reload preserve Worker, D1, and R2 boundaries.
 - Reviewed unchanged: DESIGN.md — no visual token or layout changes in the V2.2.8 reload-loop hotfix.
 - Reviewed unchanged: README.md — V2.2.8 hotfix does not alter setup, scripts, or test commands.
