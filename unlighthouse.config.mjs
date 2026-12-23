@@ -11,7 +11,7 @@ export default {
     budget: {
       performance: 90,
       accessibility: 95,
-      "best-practices": 85,
+      "best-practices": 90,
       seo: 90
     }
   }
