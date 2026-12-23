@@ -51,12 +51,12 @@ export const TEAM_EVENT_COLORS = ["maroon", "gold", "forest", "cobalt", "plum", 
 export type TeamEventColor = typeof TEAM_EVENT_COLORS[number];
 
 export const TEAM_EVENT_COLOR_META: Record<TeamEventColor, { label: string; dot: string; chip: string; bar: string }> = {
-  maroon: { label: "Maroon", dot: "bg-[#7a1d24]", chip: "bg-[#7a1d24]/12 text-[#5a1419] border-[#7a1d24]/25", bar: "bg-[#7a1d24]" },
-  gold: { label: "Gold", dot: "bg-[#b45309]", chip: "bg-[#b45309]/12 text-[#92400e] border-[#b45309]/25", bar: "bg-[#b45309]" },
-  forest: { label: "Forest", dot: "bg-[#1f5c3a]", chip: "bg-[#1f5c3a]/12 text-[#164229] border-[#1f5c3a]/25", bar: "bg-[#1f5c3a]" },
-  cobalt: { label: "Cobalt", dot: "bg-[#1d4ed8]", chip: "bg-[#1d4ed8]/12 text-[#1e3a8a] border-[#1d4ed8]/25", bar: "bg-[#1d4ed8]" },
-  plum: { label: "Plum", dot: "bg-[#6d28d9]", chip: "bg-[#6d28d9]/12 text-[#4c1d95] border-[#6d28d9]/25", bar: "bg-[#6d28d9]" },
-  slate: { label: "Slate", dot: "bg-[#475569]", chip: "bg-[#475569]/12 text-[#1e293b] border-[#475569]/25", bar: "bg-[#475569]" }
+  maroon: { label: "Maroon", dot: "bg-[#7a1d24] dark:bg-[#ef7480]", chip: "bg-[#7a1d24]/12 text-[#5a1419] border-[#7a1d24]/25 dark:bg-[#ef7480]/20 dark:text-[#ffb4bc] dark:border-[#ef7480]/40", bar: "bg-[#7a1d24] dark:bg-[#ef7480]" },
+  gold: { label: "Gold", dot: "bg-[#b45309] dark:bg-[#f7cf73]", chip: "bg-[#b45309]/12 text-[#92400e] border-[#b45309]/25 dark:bg-[#f7cf73]/20 dark:text-[#fde6a6] dark:border-[#f7cf73]/40", bar: "bg-[#b45309] dark:bg-[#f7cf73]" },
+  forest: { label: "Forest", dot: "bg-[#1f5c3a] dark:bg-[#7be8b1]", chip: "bg-[#1f5c3a]/12 text-[#164229] border-[#1f5c3a]/25 dark:bg-[#7be8b1]/20 dark:text-[#b2f5d3] dark:border-[#7be8b1]/40", bar: "bg-[#1f5c3a] dark:bg-[#7be8b1]" },
+  cobalt: { label: "Cobalt", dot: "bg-[#1d4ed8] dark:bg-[#7ab3ff]", chip: "bg-[#1d4ed8]/12 text-[#1e3a8a] border-[#1d4ed8]/25 dark:bg-[#7ab3ff]/20 dark:text-[#bfdbfe] dark:border-[#7ab3ff]/40", bar: "bg-[#1d4ed8] dark:bg-[#7ab3ff]" },
+  plum: { label: "Plum", dot: "bg-[#6d28d9] dark:bg-[#c4a1ff]", chip: "bg-[#6d28d9]/12 text-[#4c1d95] border-[#6d28d9]/25 dark:bg-[#c4a1ff]/20 dark:text-[#e2d2ff] dark:border-[#c4a1ff]/40", bar: "bg-[#6d28d9] dark:bg-[#c4a1ff]" },
+  slate: { label: "Slate", dot: "bg-[#475569] dark:bg-[#cbd5e1]", chip: "bg-[#475569]/12 text-[#1e293b] border-[#475569]/25 dark:bg-[#cbd5e1]/20 dark:text-[#e2e8f0] dark:border-[#cbd5e1]/40", bar: "bg-[#475569] dark:bg-[#cbd5e1]" }
 };
 
 export function parseEventTags(raw: unknown): string[] {

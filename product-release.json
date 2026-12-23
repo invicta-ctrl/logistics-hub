@@ -1,11 +1,12 @@
 {
-  "version": "V2.2.6",
-  "sourceCommit": "89dbe5f202ff6d1a3f79def83534fb5cc047d477",
-  "record": "docs/road-to-v2/releases/v2.2.6.md",
+  "version": "V2.2.7",
+  "sourceCommit": "2be7ed53af7ef17b2040eacd6f1555b4e5b9fcfd",
+  "record": "docs/road-to-v2/releases/v2.2.7.md",
   "changes": [
-    "Turns printing into a five-step guided flow with a progress bar, remembered details, file drop zone, page stepper, and edit links before sending.",
-    "Ships a standalone printing web app with its own manifest, offline page cache, install prompt, and links between the borrowing and printing apps.",
-    "Adds a dismissible four-step guided tour and cross-app printing link to Self-Service without blocking item links or search.",
-    "Adds a live progress bar inside borrow, take, use, and return sheets so people can see how many steps remain before review."
+    "Fixes Self-Service hero backdrop clipping, edge fade reach, mobile spacing, and full-width bottom status cards with clearer data hierarchy across desktop and mobile.",
+    "Upgrades dark mode text, border, surface, badge, and event chip contrast across both internal Staff and external Self-Service views.",
+    "Keeps dismissed Smart Assist suggestions accessible under a Dismissed tab with restore controls, plus Select all and multi-select bulk apply.",
+    "Makes Stock rows clickable in place to open the item stock sheet directly without switching to All items, removing row-level Use and More actions clutter.",
+    "Separates Home and Team workspaces with linked calendars, adds dashboards, and hardens CI with 5-run private Lighthouse, asset budgets, and D1 query-plan guards."
   ]
 }

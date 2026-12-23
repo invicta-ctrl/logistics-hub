@@ -20,46 +20,61 @@
   color: var(--text);
 }
 .is-self-service[data-theme="dark"] {
-  --canvas: #140609;
+  --canvas: #12080a;
   --bg: var(--canvas);
-  --surface: #211015;
-  --subtle: rgb(255 236 214 / 6%);
-  --hover: rgb(255 236 214 / 7%);
-  --line: rgb(255 226 196 / 10%);
-  --line-strong: rgb(255 226 196 / 20%);
-  --line-field: rgb(255 226 196 / 42%);
-  --text: #f7ece1;
-  --text-2: rgb(247 236 225 / 76%);
-  --text-3: rgb(247 236 225 / 60%);
-  --brand: #c23a45;
-  --brand-hover: #d34651;
-  --brand-tint: rgb(194 58 69 / 16%);
-  --gold: #e7bd62;
-  --ok: #6fdca5;
+  --surface: #1e1114;
+  --subtle: #28181c;
+  --hover: #321f24;
+  --line: rgb(255 228 206 / 16%);
+  --line-strong: rgb(255 228 206 / 28%);
+  --line-field: rgb(255 228 206 / 48%);
+  --text: #fbf3ec;
+  --text-2: #dfd0c4;
+  --text-3: #c2afa1;
+  --brand: #f0717c;
+  --brand-hover: #f78a94;
+  --brand-tint: rgb(240 113 124 / 18%);
+  --gold: #ecc468;
+  --ok: #7be8b1;
   --ok-dot: #3ecf8e;
-  --ok-tint: rgb(62 207 142 / 12%);
-  --warn: #f2c565;
+  --ok-tint: rgb(62 207 142 / 14%);
+  --warn: #f7cf73;
   --warn-dot: #f0b43c;
-  --warn-tint: rgb(240 180 60 / 12%);
-  --bad: #ff9aa4;
-  --bad-dot: #ff5d6e;
-  --bad-tint: rgb(255 93 110 / 12%);
-  --field: rgb(255 238 220 / 5%);
-  --scrim: rgb(8 2 4 / 60%);
-  --accent: #f6d990;
+  --warn-tint: rgb(240 180 60 / 14%);
+  --bad: #ffa6af;
+  --bad-dot: #ff6b7a;
+  --bad-tint: rgb(255 107 122 / 15%);
+  --field: #26161a;
+  --scrim: rgb(8 2 4 / 68%);
+  --accent: #f8de96;
   --accent-line: var(--gold);
-  --on-accent: #2a0a0c;
+  --on-accent: #24080a;
   --primary: var(--gold);
   --primary-hover: var(--accent);
   --on-primary: var(--on-accent);
-  --action: #7d1a24;
+  --action: #8b1e29;
   --on-action: var(--text);
-  --on-action-2: rgb(247 236 225 / 78%);
+  --on-action-2: #e7d9ce;
   --focus: 0 0 0 2px var(--canvas), 0 0 0 4px var(--accent);
-  --shadow-sm: 0 1px 2px rgb(0 0 0 / 30%);
-  --shadow-md: 0 10px 30px rgb(0 0 0 / 35%), 0 2px 6px rgb(0 0 0 / 25%);
-  --photo-wash: linear-gradient(180deg, rgb(20 6 9 / 80%) 0%, rgb(20 6 9 / 72%) 9%, rgb(20 6 9 / 44%) 22%, rgb(20 6 9 / 46%) 32%, rgb(20 6 9 / 74%) 44%, rgb(20 6 9 / 88%) 70%, var(--canvas) 100%);
+  --shadow-sm: 0 1px 2px rgb(0 0 0 / 38%);
+  --shadow-md: 0 10px 30px rgb(0 0 0 / 45%), 0 2px 6px rgb(0 0 0 / 30%);
+  --photo-wash: linear-gradient(180deg, rgb(18 8 10 / 82%) 0%, rgb(18 8 10 / 72%) 12%, rgb(18 8 10 / 48%) 28%, rgb(18 8 10 / 72%) 56%, rgb(18 8 10 / 94%) 82%, var(--canvas) 100%);
   color-scheme: dark;
+}
+.is-self-service[data-theme="dark"] .ss-find .search-field input {
+  border-color: var(--line-strong);
+  background: var(--surface);
+  color: var(--text);
+}
+.is-self-service[data-theme="dark"] .ss-ready--ok {
+  border-color: rgb(62 207 142 / 36%);
+}
+.is-self-service[data-theme="dark"] .ss-ready--bad {
+  border-color: rgb(255 107 122 / 36%);
+}
+.is-self-service[data-theme="dark"] .ss-card__visual,
+.is-self-service[data-theme="dark"] .ss-item__visual {
+  box-shadow: inset 0 0 0 1px var(--line);
 }
 .is-self-service #app { position: relative; z-index: 0; min-height: 100dvh; }
 .is-self-service ::selection { background: var(--brand-tint); }
@@ -87,8 +102,8 @@
 .is-self-service #app { overflow-x: clip; }
 
 /* ---------- The campus, behind the top of home ---------- */
-/* Full width, from the top of the page to well below the search, where it has faded into the page: no edge cuts the photograph. */
-.ss-band { position: absolute; top: -12rem; bottom: calc(-1 * min(42dvh, 26rem)); left: 0; z-index: -1; width: 100%; background: var(--band-wash), url("/brand/hau-campus-dusk.webp") center 42% / cover no-repeat; pointer-events: none; }
+/* Full-bleed edge-to-edge across the viewport so desktop never clips the photo box; fades to solid --canvas by 68% so section headings always sit on clean paper/dark canvas. */
+.ss-band { position: absolute; top: -12rem; bottom: -10.5rem; left: 50%; z-index: -1; width: 100vw; transform: translateX(-50%); background: linear-gradient(180deg, color-mix(in srgb, var(--band) 84%, transparent) 0%, color-mix(in srgb, var(--band) 64%, transparent) 16%, color-mix(in srgb, var(--band-2) 48%, transparent) 34%, color-mix(in srgb, var(--band-2) 78%, transparent) 52%, var(--canvas) 68%, var(--canvas) 100%), url("/brand/hau-campus-dusk.webp") center 34% / cover no-repeat; pointer-events: none; }
 
 /* ---------- App bar ---------- */
 .ss-bar { position: sticky; top: 0; z-index: 30; padding-top: env(safe-area-inset-top); background: var(--band); color: var(--band-ink); }
@@ -136,13 +151,13 @@
 .ss-screen, .ss-home { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; }
 
 /* ---------- Home ---------- */
-.ss-hero { position: relative; display: grid; min-height: clamp(10rem, 26dvh, 13rem); align-content: end; gap: .375rem; padding: .75rem .125rem 0; color: var(--band-ink); }
+.ss-hero { position: relative; display: grid; min-height: clamp(9.5rem, 22dvh, 12rem); align-content: end; gap: .5rem; padding: .875rem 0 .5rem; color: var(--band-ink); }
 /* At 200% text a long word ("maintenance") is wider than a 320 px phone: it breaks rather than widening the column and being cut off. */
-.ss-hero h1 { font-family: var(--serif); font-size: clamp(2.25rem, 10vw, 3.25rem); font-weight: 500; letter-spacing: -.03em; line-height: 1; overflow-wrap: anywhere; }
+.ss-hero h1 { font-family: var(--serif); font-size: clamp(2rem, 8.5vw, 3.125rem); font-weight: 500; letter-spacing: -.03em; line-height: 1.04; overflow-wrap: anywhere; }
 .ss-hero__hello { color: var(--band-ink-2); font-size: var(--text-base); }
 
 /* The four doors: two by two on a phone, one row where there is room; each a tall, plain target with its icon on a tinted disc. */
-.ss-tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .625rem; margin-top: .5rem; }
+.ss-tiles { position: relative; z-index: 1; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem; margin-top: .25rem; }
 .ss-tile { position: relative; display: grid; min-height: 6.25rem; align-content: space-between; gap: .75rem; padding: .875rem; border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--surface); color: var(--text); box-shadow: var(--shadow-sm); text-decoration: none; -webkit-tap-highlight-color: transparent; transition: border-color var(--dur-2), transform var(--dur-1) var(--ease); }
 .ss-tile:focus-visible { outline: none; box-shadow: var(--focus); }
 .ss-tile__icon { display: grid; width: 2.5rem; height: 2.5rem; flex: none; place-items: center; border-radius: 50%; background: var(--brand-tint); color: var(--accent); }
@@ -348,14 +363,15 @@
 .ss-sync .button, .ss-housekeeping .button { min-height: 2.75rem; }
 
 /* ---------- Home groups and cards ---------- */
-.ss-home__body { display: grid; gap: 1.25rem; }
-.ss-groups { display: grid; gap: 1.5rem; }
-.ss-group { display: grid; gap: .625rem; }
-.ss-group__head { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; }
-.ss-group__head h2 { font-family: var(--serif); font-size: var(--text-xl); font-weight: 500; letter-spacing: -.01em; }
-.ss-group__all { display: inline-flex; min-height: 2.75rem; align-items: center; color: var(--accent); font-size: var(--text-sm); font-weight: 600; }
+.ss-home__body { display: grid; gap: 1.75rem; }
+.ss-groups { display: grid; gap: 2rem; margin-top: .25rem; }
+.ss-group { display: grid; gap: .75rem; }
+.ss-group__head { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; padding-bottom: .5rem; border-bottom: 1px solid var(--line); }
+.ss-group__head h2 { font-family: var(--sans); font-size: 1.0625rem; font-weight: 600; letter-spacing: -.015em; color: var(--text); }
+.ss-group__all { display: inline-flex; min-height: 2.5rem; align-items: center; color: var(--accent); font-size: var(--text-sm); font-weight: 600; text-decoration: none; font-variant-numeric: tabular-nums; }
+.ss-group__all:hover { text-decoration: underline; }
 /* Two across: four per group make two tidy rows, and nothing scrolls sideways. */
-.ss-cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .625rem; }
+.ss-cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem; }
 /* The picture fills the card's top edge to edge (V1.16.11); the words sit under it with their own margin. */
 .ss-card { display: grid; height: 100%; align-content: start; gap: .25rem; overflow: hidden; padding: 0 0 .75rem; border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--surface); color: var(--text); box-shadow: var(--shadow-sm); text-decoration: none; -webkit-tap-highlight-color: transparent; transition: border-color var(--dur-2), transform var(--dur-1) var(--ease); }
 .ss-card:focus-visible { outline: none; box-shadow: var(--focus); }
@@ -621,13 +637,34 @@
   .ss-bar__inner { gap: .5rem; }
   .ss-pill { gap: .375rem; padding-inline: .625rem; }
 }
-/* Wide screens use the width: four cards across on home and a wider column for the lists. */
+/* Wide screens use the width: four cards across on home, full-width utility strip, and a wider column for the lists. */
 @media (min-width: 48rem) {
   [data-ss-screen="home"] .ss, [data-ss-screen="home"] .ss-bar__inner { max-width: 62rem; }
-  [data-ss-screen="home"] .ss-cards { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-  [data-ss-screen="home"] .ss-hero { min-height: 12rem; }
-  [data-ss-screen="home"] .ss-tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-  [data-ss-screen="home"] :is(.ss-find, .ss-status) { max-width: 36rem; }
+  [data-ss-screen="home"] .ss-cards { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .875rem; }
+  [data-ss-screen="home"] .ss-hero { min-height: 11.5rem; padding-bottom: .75rem; }
+  [data-ss-screen="home"] .ss-band { bottom: -10.5rem; }
+  [data-ss-screen="home"] .ss-tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .875rem; }
+  [data-ss-screen="home"] .ss-find { max-width: 38rem; }
+  [data-ss-screen="home"] .ss-status {
+    max-width: none;
+    grid-template-columns: repeat(auto-fit, minmax(17.5rem, 1fr));
+    align-items: stretch;
+    gap: .875rem;
+    padding-top: .75rem;
+    border-top: 1px solid var(--line);
+  }
+  [data-ss-screen="home"] .ss-status > * { height: 100%; align-content: space-between; }
+}
+@media (max-width: 47.99rem) {
+  .ss-band { bottom: -10.5rem; }
+  .ss-bar__inner { gap: .5rem; }
+  .ss-tile { min-height: 5.5rem; padding: .75rem; gap: .5rem; }
+  .ss-tile__name { font-size: var(--text-base); }
+  .ss-tile__detail { font-size: .75rem; }
+  .ss-card > :not(.ss-card__visual) { margin-inline: .625rem; }
+  .ss-companion, .ss-tour-banner { padding: .875rem; }
+  .ss-companion__actions, .ss-tour-banner__actions { width: 100%; }
+  .ss-companion__actions > *, .ss-tour-banner__actions > * { flex: 1 1 auto; justify-content: center; }
 }
 
 /* V2.2.0 — Tactile Self-Service polish & crisp spacing */

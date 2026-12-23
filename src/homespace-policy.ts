@@ -2,10 +2,10 @@
 
 export const HOMESPACE_WIDGETS = [
   { id: "attention", label: "Needs attention", description: "Live queue of items, loans, and checks waiting on staff." },
-  { id: "team_tasks", label: "Team tasks", description: "Shared DoL tasks assigned to you and the team." },
-  { id: "team_calendar", label: "Team schedule", description: "Upcoming team events, task due dates, and loan returns." },
-  { id: "team_pages", label: "Pinned team pages", description: "Shared Team workspace notes pinned for quick access." },
-  { id: "quick_actions", label: "Quick shortcuts", description: "One-tap jumps to your most-used workspaces." },
+  { id: "team_tasks", label: "My tasks", description: "Open tasks assigned to you." },
+  { id: "team_calendar", label: "Personal schedule", description: "Your upcoming due dates with a jump to Personal calendar." },
+  { id: "team_pages", label: "Pinned team pages", description: "Shared Team workspace notes (moved to Team workspace)." },
+  { id: "quick_actions", label: "Quick shortcuts", description: "Redundant with sidebar navigation." },
   { id: "my_id", label: "My USC ID", description: "Your linked USC profile and instant 3D ID card." },
   { id: "assist", label: "Assist & cleanup", description: "Consolidation suggestions across Catalog, Loans, and Printing." },
   { id: "resumable", label: "Continue work", description: "Open place checks you can resume." },

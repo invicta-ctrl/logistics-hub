@@ -259,8 +259,6 @@ test.describe("Responsive data tables", () => {
     expect(byName.get("items-container-1000")?.idColumnVisible).toBe(true);
     for (const viewport of [320, 390, 768, 1024, 1440]) {
       const stock = byName.get(`stock-${viewport}`)!;
-      expect(stock.actionInside).toBe(true);
-      expect(stock.moreInside).toBe(true);
       expect(stock.pageOverflow).toBe(0);
     }
     expect(byName.get("items-container-1000")?.headerPosition).toBe("sticky");
@@ -268,100 +266,60 @@ test.describe("Responsive data tables", () => {
   });
 });
 
-test("Stock row menus keep one primary action and restore focus after Escape", async ({ page }) => {
+test("Stock rows open the in-place item sheet without navigating away and restore focus on Escape", async ({ page }) => {
   await openStock(page);
-  await page.setViewportSize({ width: 390, height: 400 });
+  await page.setViewportSize({ width: 390, height: 600 });
   await page.goto("/staff/stock");
 
-  const more = page.getByRole("button", { name: `More actions for ${stockItem.name}` });
-  await expect(page.getByRole("button", { name: "Stock in" })).toBeVisible();
-  await expect(more).toBeVisible();
-  await more.evaluate((trigger) => {
-    const menu = document.getElementById(trigger.getAttribute("aria-controls") ?? "")!;
-    const observer = new MutationObserver(() => {
-      if (trigger.getAttribute("aria-expanded") !== "true") return;
-      const rect = menu.getBoundingClientRect();
-      trigger.setAttribute("data-menu-diagnostics", JSON.stringify({ top: menu.style.top, left: menu.style.left, rect: rect.toJSON(), viewport: [innerWidth, innerHeight], transform: getComputedStyle(menu).transform }));
-      trigger.setAttribute("data-positioned-at-expand", String(Boolean(menu.style.top && menu.style.left) && rect.left >= 0 && rect.top >= 0 && rect.right <= innerWidth && rect.bottom <= innerHeight));
-      observer.disconnect();
-    });
-    observer.observe(trigger, { attributes: true, attributeFilter: ["aria-expanded"] });
-  });
-  await more.click();
-  await expect(more).toHaveAttribute("aria-expanded", "true");
-  await expect(more).toHaveAttribute("data-positioned-at-expand", "true");
-  const menu = page.locator(`#attention-actions-${stockItem.id}`);
-  await expect(menu).toBeVisible();
-  expect(await menu.evaluate((element) => {
-    const rect = element.getBoundingClientRect();
-    return rect.left >= 0 && rect.top >= 0 && rect.right <= window.innerWidth && rect.bottom <= window.innerHeight;
-  })).toBe(true);
-  await expect(page.getByRole("button", { name: "Add to restock" })).toBeVisible();
+  const rowBtn = page.getByRole("button", { name: stockItem.name });
+  await expect(rowBtn).toBeVisible();
+  await expect(page.getByRole("button", { name: /More actions/ })).toHaveCount(0);
+  await rowBtn.click();
+  await expect(page).toHaveURL(/\/staff\/stock$/);
+  await expect(page.locator("#record-sheet")).toBeVisible();
+  await expect(page.locator("#record-card").getByRole("button", { name: "Restock", exact: true })).toBeVisible();
+  await expect(page.locator("#record-card").getByRole("button", { name: "Mark planned" })).toBeVisible();
   await page.keyboard.press("Escape");
-  await expect(more).toBeFocused();
-  await expect(more).toHaveAttribute("aria-expanded", "false");
+  await expect(page.locator("#record-sheet")).toBeHidden();
+  await expect(rowBtn).toBeFocused();
 
   await page.locator("#stock-views").getByRole("button", { name: /^Restock/ }).click();
-  await expect(page.getByRole("button", { name: "Receive" })).toBeVisible();
-  const restockMore = page.getByRole("button", { name: `More actions for ${stockItem.name}` });
-  await expect(restockMore).toBeVisible();
-  await restockMore.click();
-  await expect(page.getByRole("button", { name: "Mark planned" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Dismiss" })).toBeVisible();
-  await page.keyboard.press("Escape");
-  await expect(restockMore).toBeFocused();
   await expect(page.getByLabel(`Restock quantity for ${stockItem.name}`)).toBeVisible();
+  const restockRowBtn = page.getByRole("button", { name: stockItem.name });
+  await restockRowBtn.click();
+  await expect(page.locator("#record-sheet")).toBeVisible();
+  await expect(page.locator("#record-card").getByRole("button", { name: "Mark planned" })).toBeVisible();
+  await expect(page.locator("#record-card").getByRole("button", { name: "Remove from restock" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(restockRowBtn).toBeFocused();
 
   await page.getByRole("button", { name: /Pantry/ }).click();
-  await expect(page.getByRole("button", { name: "Use" })).toBeVisible();
-  const pantryMore = page.getByRole("button", { name: `More actions for ${stockItem.name}` });
-  await expect(pantryMore).toBeVisible();
-  await pantryMore.click();
-  await page.getByRole("button", { name: "Restock", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Use", exact: true })).toHaveCount(0);
+  const pantryRowBtn = page.getByRole("button", { name: stockItem.name });
+  await pantryRowBtn.click();
   await expect(page.locator("#record-sheet")).toBeVisible();
+  await expect(page.locator("#record-card").getByRole("button", { name: "Restock", exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Close" }).click();
-  await expect(pantryMore).toBeFocused();
+  await expect(pantryRowBtn).toBeFocused();
 });
 
-test("Stock More actions stays reachable without the Popover API and disables a pending action", async ({ page }) => {
+test("Stock in-place sheet disables a pending restock action without horizontal overflow", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 700 });
-  await page.addInitScript(() => { delete (HTMLElement.prototype as { showPopover?: unknown }).showPopover; });
   await openStock(page);
   let posts = 0;
   let release: () => void = () => {};
   const held = new Promise<void>((resolve) => { release = resolve; });
-  await page.route("**/api/staff/reorders", async (route) => {
+  await page.route("**/api/staff/reorders/**", async (route) => {
     posts += 1;
     await held;
     await route.fulfill({ contentType: "application/json", body: JSON.stringify({}) });
   });
   await page.goto("/staff/stock");
-  const more = page.getByRole("button", { name: `More actions for ${stockItem.name}` });
-  await more.click();
-  const fallbackMenu = page.locator(`#attention-actions-${stockItem.id}`);
-  await expect(more).not.toHaveAttribute("popovertarget");
-  await expect(more).toHaveAttribute("aria-controls", `attention-actions-${stockItem.id}`);
-  await expect(fallbackMenu).not.toHaveAttribute("popover");
-  await expect(more).toHaveAttribute("aria-expanded", "true");
-  const add = page.getByRole("button", { name: "Add to restock" });
+  await page.getByRole("button", { name: stockItem.name }).click();
+  await expect(page.locator("#record-sheet")).toBeVisible();
+  const add = page.locator("#record-card").getByRole("button", { name: "Mark planned" });
   await expect(add).toBeVisible();
-  expect(await more.evaluate((element) => {
-    const rect = element.getBoundingClientRect();
-    const row = element.closest<HTMLElement>(".row-actions")!.getBoundingClientRect();
-    return rect.left >= row.left && rect.right <= row.right;
-  })).toBe(true);
-  expect(await fallbackMenu.evaluate((element) => {
-    const rect = element.getBoundingClientRect();
-    const row = element.closest<HTMLElement>(".row-actions")!.getBoundingClientRect();
-    return rect.left >= row.left && rect.right <= row.right;
-  })).toBe(true);
   expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
-  await page.keyboard.press("Tab");
-  await expect(add).toBeFocused();
-  await page.keyboard.press("Escape");
-  await expect(more).toBeFocused();
-  await expect(more).toHaveAttribute("aria-expanded", "false");
-  await more.click();
   const submit = add.click();
   await expect(add).toBeDisabled();
   release();

@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "preview": "vite preview --host 127.0.0.1 --port 4173",
+    "preview": "vite preview --host 127.0.0.1 --port 4173 --strictPort",
     "dev:live": "node scripts/run-live-dev.mjs",
     "preview:sync-cloud": "node scripts/sync-cloud-preview.mjs",
     "dev:worker": "npm run build && wrangler dev --local",

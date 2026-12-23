@@ -31,6 +31,12 @@ export type CalendarLoan = {
   returnBy: string | null;
   status: string;
 };
+export type PersonalCalendarTask = {
+  id: string;
+  title: string;
+  status: string;
+  dueDate: string | null;
+};
 export type CoordinatorState = {
   view: Exclude<HomeView, "list">;
   source: string;
@@ -142,11 +148,11 @@ function renderBoard(entries: CoordinatorEntry[], checks: CoordinatorCheck[], st
   return html`
     <div class="home-group__head">
       <div>
-        <h2>Team coordinator tasking board</h2>
-        <p class="muted home-coord__sub">Organized by urgency and active place checks.</p>
+        <h2>Personal tasking board</h2>
+        <p class="muted home-coord__sub">Organized by urgency and your active place checks.</p>
       </div>
       <div class="home-group__tools">
-        <a class="button button--secondary button--sm" href="/staff/attention" data-route>Open team queue ${icon("next")}</a>
+        <a class="button button--secondary button--sm" href="/staff/attention" data-route>Open attention queue ${icon("next")}</a>
       </div>
     </div>
     ${filterToolbar(entries, state)}
@@ -178,7 +184,7 @@ function renderBoard(entries: CoordinatorEntry[], checks: CoordinatorCheck[], st
     </div>`;
 }
 
-/* ---------- 3. Team Coordinator Calendar ---------- */
+/* ---------- 3. Personal Calendar ---------- */
 
 type CalendarEvent = {
   id: string;
@@ -190,7 +196,13 @@ type CalendarEvent = {
   action: string;
 };
 
-function renderCalendar(entries: CoordinatorEntry[], checks: CoordinatorCheck[], loans: CalendarLoan[], state: CoordinatorState): Html {
+function renderCalendar(
+  entries: CoordinatorEntry[],
+  checks: CoordinatorCheck[],
+  loans: CalendarLoan[],
+  state: CoordinatorState,
+  personalTasks: PersonalCalendarTask[] = []
+): Html {
   const byDay = new Map<string, CalendarEvent[]>();
   const push = (day: string | null, event: CalendarEvent) => {
     if (!day) return;
@@ -200,6 +212,18 @@ function renderCalendar(entries: CoordinatorEntry[], checks: CoordinatorCheck[],
   };
 
   let undatedCount = 0;
+  for (const task of personalTasks) {
+    if (task.status === "DONE" || !task.dueDate) continue;
+    push(toManilaDay(task.dueDate), {
+      id: `task-${task.id}`,
+      kind: "now",
+      label: "My task",
+      title: task.title,
+      meta: "Assigned to you",
+      href: "/staff/team",
+      action: "Open task"
+    });
+  }
   for (const entry of entries) {
     const day = toManilaDay(entry.since);
     if (!day) { undatedCount += 1; continue; }
@@ -258,14 +282,15 @@ function renderCalendar(entries: CoordinatorEntry[], checks: CoordinatorCheck[],
   return html`
     <div class="home-group__head">
       <div>
-        <h2>Team coordinator calendar</h2>
-        <p class="muted home-coord__sub">Scheduled loan returns, dated tasks, and active place checks.</p>
+        <h2>Personal calendar</h2>
+        <p class="muted home-coord__sub">Your assigned tasks, active place checks, and upcoming follow-ups.</p>
       </div>
       <div class="home-group__tools">
+        <a class="button button--secondary button--sm" href="/staff/team" data-route>Shared team calendar ${icon("next")}</a>
         <button type="button" class="button button--secondary button--sm" data-cal-nav="-1" aria-label="Previous month">Previous</button>
         <strong class="coord-cal__month">${MONTH_FMT.format(firstDay)}</strong>
         <button type="button" class="button button--secondary button--sm" data-cal-nav="1" aria-label="Next month">Next</button>
-        <button type="button" class="button button--ghost button--sm" data-cal-today>Current month</button>
+        <button type="button" class="button button--ghost button--sm" data-cal-today>Today</button>
       </div>
     </div>
     <div class="coord-cal">
@@ -300,13 +325,14 @@ export function renderCoordinatorView(
   checks: CoordinatorCheck[],
   loans: CalendarLoan[],
   state: CoordinatorState,
-  onStateChange: (patch: Partial<CoordinatorState>) => void
+  onStateChange: (patch: Partial<CoordinatorState>) => void,
+  personalTasks: PersonalCalendarTask[] = []
 ): void {
   const content = state.view === "table"
     ? renderTable(entries, state)
     : state.view === "board"
       ? renderBoard(entries, checks, state)
-      : renderCalendar(entries, checks, loans, state);
+      : renderCalendar(entries, checks, loans, state, personalTasks);
   mount(container, content);
 
   container.onclick = (event) => {

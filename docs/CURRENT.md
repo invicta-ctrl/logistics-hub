@@ -2,18 +2,36 @@
 Status: active
 
 Accepted specification: docs/specs/LH-V22-WORKSPACE-OVERHAUL.md
-Idle reason: V2.2.5 candidate (swarm batch: Smart Assist full classification/gradual-use/overrides, dead-export cleanup, D1 `0041` indexes + edge/HTTP caching, and docs sync) ready for PR checks and fast-forward merge to `main`.
-Target root/repo, branch and baseline SHA: invicta-ctrl/logistics-hub; branch `feat/v225-smart-assist-cleanup-cache-docs`; baseline `f116558` (`main`).
-Working tree / active writers / owned paths: Swarm integrated by coordinator; includes `src/assist-consolidate.ts`, `src/item-knowledge.ts`, `src/features/assist/AssistPage.tsx`, `tests/assist-consolidate.test.ts`, `migrations/0041_performance_indexes.sql`, `src/worker.ts`, `src/http.ts`, `public/_headers`, `licenses/assets.json`, `tests/migration-sql.test.ts`, dead-export removals (`src/item-cutout.ts`, `src/offline-sync.ts`, `src/printing-policy.ts`, `src/staff-shell.ts`, `src/ui.ts`), and synced docs (`README.md`, `ARCHITECTURE.md`, `DESIGN.md`, `TECHNICAL-OVERVIEW.md`, `docs/DOCUMENTATION_STATUS.md`, `docs/DATA_ARCHITECTURE.md`, `docs/PERFORMANCE_RELIABILITY_DOCTRINE.md`).
-PLAN.md / accepted scope and grilling evidence: Owner request (2026-12-18): fix nested card buttons, overhaul Homespace Personalize (live preview, auto-save on, "Save your work?" exit guard, Layout/Density/Theme visual selectors, drag-and-drop widgets, copy fixes), add Notion/AFFiNE Team workspace customization + nested pages/block editor, fix 3D USC ID viewer bug, optimize Worker/Edge caching + add Lighthouse CI, and refactor all 25 routes to React Router 8.
+Idle reason: V2.2.7 candidate (Self-Service hierarchy/mobile/clipping, internal & external dark mode contrast, Assist dismissed recovery & bulk apply, clickable Stock rows, separated Home/Team workspaces & unified calendars, plus CI hardening & performance guardrails) in PR #136.
+Target root/repo, branch and baseline SHA: invicta-ctrl/logistics-hub; branch `feat/v227-ui-hierarchy-darkmode-workspaces`; baseline `6e2e359` (`main`).
+Working tree / active writers / owned paths: PR #136 on `feat/v227-ui-hierarchy-darkmode-workspaces`.
+PLAN.md / accepted scope and grilling evidence: Owner requests (2026-12-23): fix Self-Service hierarchy/clipping/mobile, improve internal/external dark mode accessibility, apply Stripe/Linear data hierarchy, make Assist dismissed suggestions accessible with Select all + multi-select apply, make Stock rows clickable in-place without switching to All items, unify Team coordinator & Team schedule calendars into Shared calendar + Personal calendar, separate Home & Team workspaces without redundant quick links, add Home/Team dashboards, and harden CI with deterministic budgets, private Lighthouse artifacts, Worker dry-run, and D1 query-plan guardrails.
 Local preview command, URL, owned process and verified state (or reason unavailable/inapplicable): `npx wrangler dev --local --port 8791` at `http://127.0.0.1:8791` (isolated local D1/R2).
-Current objective and exclusions: Complete PR #130 on `feat/react-router-workspace-perf`: repair all remaining CI failures, verify the complete candidate, push the fixes, and merge to `main` under the owner's explicit 2026-12-18 authorization. Production Cloudflare D1/R2 writes and deployment remain excluded.
-Visual baseline if applicable: Public landing pixel baselines preserved (`tests/browser/governance-visual.spec.ts`) and React button WCAG AA contrast verified (`tests/browser/react-buttons.spec.ts`); this repair is navigation/runtime behavior only.
-Acceptance and verification: `npm test`, `npm run lint`, `npm run typecheck`, `npm run build`, `npm run test:license`, `npm run verify:privacy`, full `npm run test:browser`, full `npm run test:browser:worker`, `node scripts/check-governance.mjs`, `node scripts/check-release-metadata.mjs`, and `node scripts/check-docs.mjs --worktree`.
-Results / evidence / unrun checks: PASS lint, typecheck, build (25 code-split React Router routes), license audit (352 dependencies, 21 assets, 0 failures), privacy scan (1,402 files; 0 matches), governance check, and targeted navigation/audit browser regressions (6/6). Initial full unit run had one timing-threshold failure in the 600-item catalogue performance test; its isolated rerun passed 54/54. CI-only release metadata mode is not runnable locally without GitHub event environment; local release check and full hosted checks remain pending. Full browser and Worker E2E suites remain pending.
-Next exact action and stop condition: Finish full browser/Worker and unit reruns, release/doc checks; review the complete diff; commit and push only verified PR changes; verify hosted required checks; merge PR #130 using its exact current head SHA. Stop before production deployment.
-Release status: V2.2.1 merged on `origin/main` (`ebeb9bc`); V2.2.2 PR #130 is in active remediation and not yet merged.
+Current objective and exclusions: Complete PR #136, verify all hosted CI checks pass, and merge to `main` (which triggers Cloudflare Workers Builds).
+Visual baseline if applicable: Public landing pixel baselines preserved (`tests/browser/governance-visual.spec.ts`); dark mode tokens and Self-Service backdrop verified via Playwright.
+Acceptance and verification: `npm run lint`, `npm run typecheck`, `npm test`, `npm run build`, `npm run check:perf-budget`, `npx wrangler deploy --dry-run`, `npx vitest run tests/scale-hot-paths.test.ts`, `npm run test:license`, `npm run verify:privacy`, `node scripts/check-governance.mjs`, `node scripts/check-docs.mjs --worktree`, and full hosted CI on PR #136.
+Results / evidence / unrun checks: Local lint, typecheck, build, perf budget, Worker dry-run, scale hot-paths (31/31), license, privacy, and targeted Playwright suites passed. Hosted CI on PR #136 pending new push.
+Next exact action and stop condition: Push CI hardening updates to PR #136, verify all hosted checks pass, and merge PR #136 to `main`.
+Release status: V2.2.6 merged on `origin/main` (`6e2e359`); V2.2.7 PR #136 in active CI verification.
 
+- Reviewed unchanged: QUALITY.md — guarding `$GITHUB_STEP_SUMMARY` in `ci.yml` keeps `deploy-gate.test.ts` and all release gates passing.
+- Reviewed unchanged: README.md — keeping V2.2.7 release notes within five bullets does not alter setup, scripts, or test commands.
+- Reviewed unchanged: TECHNICAL-OVERVIEW.md — guarding `$GITHUB_STEP_SUMMARY` in `ci.yml` does not change runtime stack or bindings.
+- Reviewed unchanged: README.md — V2.2.7 release metadata (`2be7ed5`) alignment does not alter setup, scripts, or test commands.
+- Reviewed unchanged: QUALITY.md — CI hardening adds deterministic asset budgets, 5-run private Lighthouse artifacts, aligned Unlighthouse Best Practices (90), Worker dry-run, and D1 query-plan checks within the existing release-gate contract.
+- Reviewed unchanged: README.md — adding `--strictPort` to `preview` and expanding CI guardrails do not alter local setup or test commands.
+- Reviewed unchanged: TECHNICAL-OVERVIEW.md — CI workflow hardening does not alter runtime stack or Cloudflare bindings.
+
+- Reviewed unchanged: README.md — V2.2.7 release metadata (`b8f7778`) alignment does not alter setup, scripts, or test commands.
+- Reviewed unchanged: DESIGN.md — keeping `.ss-band` reach > 150 px below search while fading to solid `--canvas` by 68% satisfies the backdrop regression without overlapping section headings.
+- Reviewed unchanged: ARCHITECTURE.md — CSS backdrop reach adjustment and Stock row click test update do not alter Worker, D1, or R2 boundaries.
+- Reviewed unchanged: README.md — PR #136 CI fixes do not alter setup, scripts, or test commands.
+- Reviewed unchanged: README.md — V2.2.7 release metadata (`2dbc1ec`) alignment does not alter setup, scripts, or test commands.
+- Reviewed unchanged: README.md — V2.2.7 UI hierarchy, dark mode contrast, Assist bulk apply, Stock in-place rows, and Home/Team workspace separation do not alter setup, scripts, or test commands.
+- Reviewed unchanged: ARCHITECTURE.md — V2.2.7 adds RESTORE, RESTORE_ALL, and APPLY_BATCH inside existing Smart Assist consolidation routes without altering Worker, D1, or R2 boundaries.
+- Reviewed unchanged: DESIGN.md — V2.2.7 refines Self-Service backdrop framing, dark mode WCAG AA tokens, clickable Stock rows, and Stripe/Linear Home and Team dashboards using existing institutional tokens.
+- Reviewed unchanged: QUALITY.md — V2.2.7 preserves all release gates, bundle budgets, license checks, privacy scans, and Playwright coverage.
+- Reviewed unchanged: TECHNICAL-OVERVIEW.md — V2.2.7 preserves the React 19, React Router 8, Tailwind CSS, and Cloudflare Workers/D1/R2 runtime stack.
 - Reviewed unchanged: README.md — V2.2.6 release metadata (`89dbe5f`) alignment does not alter setup, scripts, or test commands.
 - Reviewed unchanged: DESIGN.md — sentence-case `"Install printing app"` label fixes the wording audit without changing visual layout or tokens.
 - Reviewed unchanged: ARCHITECTURE.md — removing the out-of-scope `/print` shortcut from `public/manifest.webmanifest` keeps both manifests strictly scoped to their own paths without affecting Worker, D1, or R2 boundaries.

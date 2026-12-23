@@ -431,7 +431,7 @@ test("coordinator views: Table, Board, and Calendar render live data and switch 
   // Board view (tasking board + place checks)
   await page.getByRole("group", { name: "Home layout" }).getByRole("button", { name: "Board" }).click();
   await expect(page).toHaveURL(/\?view=board$/);
-  await expect(page.getByRole("heading", { level: 2, name: "Team coordinator tasking board" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 2, name: "Personal tasking board" })).toBeVisible();
   await expect(page.getByRole("heading", { level: 3, name: "Act now" })).toBeVisible();
   await expect(page.getByRole("heading", { level: 3, name: "In progress · Place checks" })).toBeVisible();
   await expect(page.locator("#home-coord")).toContainText("Check of Storeroom");
@@ -439,7 +439,7 @@ test("coordinator views: Table, Board, and Calendar render live data and switch 
   // Calendar view (lazily loads open loans and plots today's return)
   await page.getByRole("group", { name: "Home layout" }).getByRole("button", { name: "Calendar" }).click();
   await expect(page).toHaveURL(/\?view=calendar$/);
-  await expect(page.getByRole("heading", { level: 2, name: "Team coordinator calendar" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 2, name: "Personal calendar" })).toBeVisible();
   await expect(page.locator(".coord-cal__agenda")).toContainText("Projector - portable");
   expect(await sideways(page)).toBe(0);
 

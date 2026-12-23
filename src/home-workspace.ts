@@ -1,7 +1,7 @@
 import "./home.css";
 import * as React from "react";
 import { type HomespacePrefs } from "./homespace-policy";
-import type { CalendarLoan, CoordinatorCheck, CoordinatorState, HomeView } from "./home-views";
+import type { CalendarLoan, CoordinatorCheck, CoordinatorState, HomeView, PersonalCalendarTask } from "./home-views";
 import { type AttentionGroup, ageOf, loadSession, shell, supplyAttention } from "./staff-shell";
 import { ApiError, type Html, api, emptyState, expired, failure, formatDateTime, html, icon, live, mount, navigate, onLeave, plural, prefetchLive } from "./ui";
 
@@ -228,14 +228,7 @@ async function homePage(): Promise<void> {
           </div>
         </div>
       </header>
-      <div class="home-kpis" id="home-kpis" aria-label="Operational summary">${KPI_SKELETON}</div>
-      <nav class="home-quickbar" id="home-quickbar" aria-label="Quick views">
-        <a class="home-quickbar__link home-quickbar__link--active" href="/staff/attention" data-route>Needs attention<span class="home-quickbar__count" id="home-quick-urgent"></span></a>
-        <a class="home-quickbar__link" href="/staff/items" data-route>All items</a>
-        <a class="home-quickbar__link" href="/staff/team" data-route>Team</a>
-        <a class="home-quickbar__link" href="/staff/loans" data-route>Loans</a>
-        <a class="home-quickbar__link" href="/staff/assist" data-route>Assist</a>
-      </nav>
+      <div class="home-kpis" id="home-kpis" aria-label="Personal operational summary">${KPI_SKELETON}</div>
       <section class="home-modular" id="home-modular" aria-label="Personal workspace widgets"></section>
       <section class="home-group home-coord" id="home-coord" hidden aria-label="Coordinator view"></section>
       <section class="home-group" id="home-list-attn" aria-labelledby="home-attn-title">
@@ -272,6 +265,7 @@ async function homePage(): Promise<void> {
   let latestAnswer: Answer | null = null;
   let latestChecks: CoordinatorCheck[] = [];
   let calendarLoans: CalendarLoan[] = [];
+  let personalTasks: PersonalCalendarTask[] = [];
   let loansLoaded = false;
   const coordState: Omit<CoordinatorState, "view" | "onViewChange"> = {
     source: "All",
@@ -295,7 +289,8 @@ async function homePage(): Promise<void> {
         (patch) => {
           Object.assign(coordState, patch);
           renderCoord();
-        }
+        },
+        personalTasks
       );
     });
   };
@@ -342,17 +337,18 @@ async function homePage(): Promise<void> {
       latestAnswer = data;
       supplyAttention(data.groups);
       const urgentTotal = data.groups.reduce((sum, group) => sum + toAct(group), 0);
+      const nowTotal = data.groups.reduce((sum, group) => sum + group.byUrgency.NOW, 0);
+      const soonTotal = data.groups.reduce((sum, group) => sum + group.byUrgency.SOON, 0);
       mount(lede, ledeMarkup(session.displayName, urgentTotal));
-      const quickUrgent = document.querySelector<HTMLElement>("#home-quick-urgent");
-      if (quickUrgent) quickUrgent.textContent = urgentTotal ? ` (${urgentTotal.toLocaleString()})` : "";
       const countFor = (pattern: RegExp) => data.groups.filter((g) => pattern.test(g.reason) || pattern.test(g.label)).reduce((sum, g) => sum + g.total, 0);
+      const stockTotal = countFor(/out.?of.?stock|low.?stock|stock|expir/i);
       const kpis: Array<{ label: string; sub: string; value: number; href: string; accent?: boolean }> = [
-        { label: "Urgent actions", sub: "Needs action now", value: urgentTotal, href: "/staff/attention", accent: urgentTotal > 0 },
-        { label: "Out of stock", sub: "Zero inventory", value: countFor(/out.?of.?stock/i), href: "/staff/items?view=out" },
-        { label: "Unclassified", sub: "Needs classification", value: countFor(/unclassified|classify|missing.*class/i), href: "/staff/attention?reason=CLASSIFY" },
-        { label: "Needs a place", sub: "Needs physical place", value: countFor(/place|location/i), href: "/staff/attention?reason=NO_PLACE" }
+        { label: "Needs action", sub: urgentTotal ? `${nowTotal} now · ${soonTotal} soon` : "All caught up", value: urgentTotal, href: "/staff/attention", accent: urgentTotal > 0 },
+        { label: "Stock alerts", sub: "Low, out, or expiring", value: stockTotal, href: "/staff/stock" },
+        { label: "Unclassified", sub: "Ready for Smart Assist", value: countFor(/unclassified|classify|missing.*class/i), href: "/staff/assist" },
+        { label: "Place checks", sub: latestChecks.length ? "Open or paused" : "No active checks", value: latestChecks.length, href: "/staff/locations" }
       ];
-      mount(document.querySelector("#home-kpis")!, html`${kpis.map((kpi) => html`<a class="home-kpi ${kpi.accent ? "home-kpi--accent" : ""}" href="${kpi.href}" data-route><span class="home-kpi__value">${kpi.value.toLocaleString()}</span><span class="home-kpi__label">${kpi.label}</span><span class="home-kpi__sub">${kpi.sub}</span></a>`)}`);
+      mount(document.querySelector("#home-kpis")!, html`${kpis.map((kpi) => html`<a class="home-kpi ${kpi.accent ? "home-kpi--accent" : ""}" href="${kpi.href}" data-route><span class="home-kpi__label">${kpi.label}</span><span class="home-kpi__value">${kpi.value.toLocaleString()}</span><span class="home-kpi__sub">${kpi.sub}</span></a>`)}`);
       // The date moves on with the greeting, so a Home left open overnight does not keep yesterday.
       const day = new Date();
       if (dateline && dateline.dateTime !== isoDay.format(day)) { dateline.dateTime = isoDay.format(day); dateline.textContent = today.format(day); }
@@ -405,7 +401,12 @@ async function homePage(): Promise<void> {
         React.createElement(HomespaceModular, {
           session,
           todayStr,
-          onPrefsApplied: applyPrefs
+          onPrefsApplied: applyPrefs,
+          onOpenPersonalCalendar: () => setView("calendar"),
+          onPersonalTasksLoaded: (tasks: PersonalCalendarTask[]) => {
+            personalTasks = tasks;
+            if (currentView === "calendar") renderCoord();
+          }
         })
       );
     }

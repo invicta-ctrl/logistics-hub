@@ -5,7 +5,7 @@
    and each page sits in a rounded work panel inside the frame; --app-bar is then the panel's top inset, so every sticky offset that reads it
    stays right. On phones header.app-bar is a top bar and the sections move to a bottom bar. */
 :root { --frame: #f7f4f0; --rail: 15rem; --rail-border: rgb(43 24 22 / 9%); --rail-hover: rgb(43 24 22 / 6%); --rail-active: rgb(118 22 40 / 10%); --rail-search-bg: #ffffff; --rail-current: var(--brand); --rail-current-icon: var(--brand); }
-:root[data-theme="dark"] { --frame: #140d0c; --rail-border: rgb(255 232 214 / 10%); --rail-hover: rgb(255 232 214 / 7%); --rail-active: rgb(255 232 214 / 12%); --rail-search-bg: rgb(255 232 214 / 6%); --rail-current: var(--text); --rail-current-icon: var(--gold-action); }
+:root[data-theme="dark"] { --frame: #140d0c; --rail-border: rgb(255 236 220 / 13%); --rail-hover: rgb(255 236 220 / 9%); --rail-active: rgb(239 116 128 / 18%); --rail-search-bg: #211816; --rail-current: #faf5f0; --rail-current-icon: var(--gold-action); }
 .app-bar { position: sticky; top: 0; z-index: 30; container-type: inline-size; border-bottom: 1px solid var(--line); background: var(--frame); color: var(--text); }
 .app-bar__inner { display: flex; min-height: var(--app-bar); align-items: center; gap: var(--space-6); max-width: 90rem; margin-inline: auto; padding-inline: max(var(--gutter), env(safe-area-inset-left, 0px)) max(var(--gutter), env(safe-area-inset-right, 0px)); }
 .app-bar :focus-visible { outline-color: var(--brand); }
@@ -157,6 +157,13 @@
 .data-table:not(.data-table--static) tbody tr:active { background: var(--brand-tint); transition-duration: 0s; }
 .data-table tbody tr.is-inactive .row-link, .data-table tbody tr.is-inactive .qty { color: var(--text-3); }
 .data-table tbody tr:last-child td { border-bottom: 0; }
+.row-link--button { padding: 0; border: 0; background: none; color: var(--text); font: inherit; font-weight: 500; text-align: left; cursor: pointer; }
+.row-link--button:hover { color: var(--brand); }
+.record-card__head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: var(--space-2); }
+.record-card__full { flex: none; font-size: var(--text-sm); font-weight: 500; }
+.record-card__actions { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-top: var(--space-3); padding-top: var(--space-3); border-top: 1px solid var(--line); }
+.activity-row[data-open-stock] { cursor: pointer; transition: background-color var(--dur-1); }
+.activity-row[data-open-stock]:hover { background: var(--hover); }
 /* A list on the page ends on a rule like every row; a table inside a boxed panel keeps the panel's edge. */
 .data-table-wrap > .data-table tbody tr:last-child td { border-bottom: 1px solid var(--line); }
 /* Inside a sheet the sticky header takes the sheet's surface, not the page's paper. */
@@ -607,6 +614,13 @@ th.col-qty .sort-button { margin-right: calc(-1 * var(--space-2)); margin-left: 
   .data-table-wrap--responsive .data-table tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--space-1) var(--space-4); padding: var(--space-4) 0; border-bottom: 1px solid var(--line); }
   .data-table-wrap--responsive .data-table tbody tr:last-child { border-bottom: 1px solid var(--line); }
   .data-table-wrap--responsive .data-table tbody tr:last-child td { border-bottom: 0; }
+.row-link--button { padding: 0; border: 0; background: none; color: var(--text); font: inherit; font-weight: 500; text-align: left; cursor: pointer; }
+.row-link--button:hover { color: var(--brand); }
+.record-card__head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: var(--space-2); }
+.record-card__full { flex: none; font-size: var(--text-sm); font-weight: 500; }
+.record-card__actions { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-top: var(--space-3); padding-top: var(--space-3); border-top: 1px solid var(--line); }
+.activity-row[data-open-stock] { cursor: pointer; transition: background-color var(--dur-1); }
+.activity-row[data-open-stock]:hover { background: var(--hover); }
   /* LH-IP02-S04 · A narrow row keeps only the picture, the name (with its reference and kind), and the quantity over the status. */
   .data-table-wrap--responsive .data-table--items :is(.cell-place, .cell-alias) { display: none; }
   /* V1.16.12: an Items card out of sight skips layout and paint, so "Show 25 more" stays as quick on the tenth press as on the first.

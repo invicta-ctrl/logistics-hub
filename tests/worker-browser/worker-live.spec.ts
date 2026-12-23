@@ -531,15 +531,17 @@ test("stock workspace: record a delivery, restock and receive, then read it in a
   await closeRecord();
 
   const ketchup = page.locator("tr", { hasText: "Banana Ketchup" });
-  await ketchup.getByRole("button", { name: "More actions for Banana Ketchup" }).click();
-  await ketchup.getByRole("button", { name: "Add to restock" }).click();
+  await ketchup.click();
+  await expect(page.locator("#record-sheet")).toBeVisible();
+  await panel.locator("#record-card").getByRole("button", { name: "Add to restock" }).click();
   await expect(page.getByText("Banana Ketchup added to the restock list.")).toBeVisible();
+  await closeRecord();
   await page.locator("#stock-views").getByRole("button", { name: /^Restock/ }).click();
   const entry = page.locator("tr", { hasText: "Banana Ketchup" });
-  await entry.getByRole("button", { name: "More actions for Banana Ketchup" }).click();
-  await entry.getByRole("button", { name: "Mark planned" }).click();
+  await entry.click();
+  await expect(page.locator("#record-sheet")).toBeVisible();
+  await panel.locator("#record-card").getByRole("button", { name: "Mark planned" }).click();
   await expect(entry.getByText("Planned", { exact: true })).toBeVisible();
-  await entry.getByRole("button", { name: "Receive" }).click();
   await expect(panel.getByText("Receiving the restock of Banana Ketchup.", { exact: false })).toBeVisible();
   await expect(panel.getByRole("radio", { name: "New stock received" })).toBeHidden();
   await panel.getByLabel("Quantity on hand").fill("6");
@@ -561,7 +563,7 @@ test("counting records the observed quantity, and pantry lists the catalog's pan
   await signIn(page);
   await page.goto("/staff/stock?show=count");
   const flour = page.locator("tr", { hasText: "All Purpose Flour" });
-  await flour.getByRole("button", { name: "Count" }).click();
+  await flour.click();
   const panel = page.locator("#record-panel");
   await expect(panel.getByRole("radio", { name: "Physical count" })).toBeChecked();
   await expect(panel.getByRole("button", { name: "Confirm count" })).toBeVisible();
