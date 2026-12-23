@@ -102,8 +102,8 @@
 .is-self-service #app { overflow-x: clip; }
 
 /* ---------- The campus, behind the top of home ---------- */
-/* Full-bleed edge-to-edge across the viewport so desktop never clips the photo box; fades cleanly into --canvas behind the action tiles before section headings. */
-.ss-band { position: absolute; top: -12rem; bottom: -4.25rem; left: 50%; z-index: -1; width: 100vw; transform: translateX(-50%); background: linear-gradient(180deg, color-mix(in srgb, var(--band) 84%, transparent) 0%, color-mix(in srgb, var(--band) 64%, transparent) 18%, color-mix(in srgb, var(--band-2) 48%, transparent) 44%, color-mix(in srgb, var(--band-2) 72%, transparent) 70%, var(--canvas) 100%), url("/brand/hau-campus-dusk.webp") center 38% / cover no-repeat; pointer-events: none; }
+/* Full-bleed edge-to-edge across the viewport so desktop never clips the photo box; fades to solid --canvas by 68% so section headings always sit on clean paper/dark canvas. */
+.ss-band { position: absolute; top: -12rem; bottom: -10.5rem; left: 50%; z-index: -1; width: 100vw; transform: translateX(-50%); background: linear-gradient(180deg, color-mix(in srgb, var(--band) 84%, transparent) 0%, color-mix(in srgb, var(--band) 64%, transparent) 16%, color-mix(in srgb, var(--band-2) 48%, transparent) 34%, color-mix(in srgb, var(--band-2) 78%, transparent) 52%, var(--canvas) 68%, var(--canvas) 100%), url("/brand/hau-campus-dusk.webp") center 34% / cover no-repeat; pointer-events: none; }
 
 /* ---------- App bar ---------- */
 .ss-bar { position: sticky; top: 0; z-index: 30; padding-top: env(safe-area-inset-top); background: var(--band); color: var(--band-ink); }
@@ -642,7 +642,7 @@
   [data-ss-screen="home"] .ss, [data-ss-screen="home"] .ss-bar__inner { max-width: 62rem; }
   [data-ss-screen="home"] .ss-cards { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .875rem; }
   [data-ss-screen="home"] .ss-hero { min-height: 11.5rem; padding-bottom: .75rem; }
-  [data-ss-screen="home"] .ss-band { bottom: -5.25rem; }
+  [data-ss-screen="home"] .ss-band { bottom: -10.5rem; }
   [data-ss-screen="home"] .ss-tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .875rem; }
   [data-ss-screen="home"] .ss-find { max-width: 38rem; }
   [data-ss-screen="home"] .ss-status {
@@ -656,7 +656,7 @@
   [data-ss-screen="home"] .ss-status > * { height: 100%; align-content: space-between; }
 }
 @media (max-width: 47.99rem) {
-  .ss-band { bottom: -3.5rem; }
+  .ss-band { bottom: -10.5rem; }
   .ss-bar__inner { gap: .5rem; }
   .ss-tile { min-height: 5.5rem; padding: .75rem; gap: .5rem; }
   .ss-tile__name { font-size: var(--text-base); }

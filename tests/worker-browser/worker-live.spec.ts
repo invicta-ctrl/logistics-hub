@@ -563,7 +563,7 @@ test("counting records the observed quantity, and pantry lists the catalog's pan
   await signIn(page);
   await page.goto("/staff/stock?show=count");
   const flour = page.locator("tr", { hasText: "All Purpose Flour" });
-  await flour.getByRole("button", { name: "Count" }).click();
+  await flour.click();
   const panel = page.locator("#record-panel");
   await expect(panel.getByRole("radio", { name: "Physical count" })).toBeChecked();
   await expect(panel.getByRole("button", { name: "Confirm count" })).toBeVisible();

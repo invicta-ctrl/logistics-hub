@@ -8,7 +8,7 @@ A concise index of what changed in each product version/revision and accepted sp
 
 ### What's new
 
-- Fixes Self-Service hero backdrop clipping, mobile spacing, and full-width bottom status cards with clearer data hierarchy across desktop and mobile.
+- Fixes Self-Service hero backdrop clipping, edge fade reach, mobile spacing, and full-width bottom status cards with clearer data hierarchy across desktop and mobile.
 - Upgrades dark mode text, border, surface, badge, and event chip contrast across both internal Staff and external Self-Service views.
 - Keeps dismissed Smart Assist suggestions accessible under a Dismissed tab with restore controls, plus Select all and multi-select bulk apply.
 - Makes Stock rows clickable in place to open the item stock sheet directly without switching to All items, removing row-level Use and More actions clutter.
