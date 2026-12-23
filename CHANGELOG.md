@@ -4,7 +4,7 @@ A concise index of what changed in each product version/revision and accepted sp
 
 ## V2.2.7 — Self-Service Hierarchy, Dark Mode Contrast, Assist Bulk Apply, Clickable Stock & Unified Calendars
 
-[Release record](docs/road-to-v2/releases/v2.2.7.md) · V2.2.7 candidate on `feat/v227-ui-hierarchy-darkmode-workspaces`.
+[Release record](docs/road-to-v2/releases/v2.2.7.md) · V2.2.7 candidate (`2dbc1ec`) on `feat/v227-ui-hierarchy-darkmode-workspaces`.
 
 ### What's new
 
