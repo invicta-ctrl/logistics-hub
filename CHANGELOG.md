@@ -4,7 +4,7 @@ A concise index of what changed in each product version/revision and accepted sp
 
 ## V2.2.6 — Guided Printing and Self-Service Onboarding & Dual Web Apps
 
-[Release record](docs/road-to-v2/releases/v2.2.6.md) · V2.2.6 candidate on `feat/v226-duolingo-onboarding-dual-pwa`.
+[Release record](docs/road-to-v2/releases/v2.2.6.md) · V2.2.6 candidate (`57d7f09`) on `feat/v226-duolingo-onboarding-dual-pwa`.
 
 ### What's new
 

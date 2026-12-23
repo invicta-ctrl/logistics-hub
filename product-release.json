@@ -1,11 +1,11 @@
 {
-  "version": "V2.2.5",
-  "sourceCommit": "5d55104a6cb7f4eb4c7db2e3696a2526882b4312",
-  "record": "docs/road-to-v2/releases/v2.2.5.md",
+  "version": "V2.2.6",
+  "sourceCommit": "57d7f09b6799f82e213c02a97a14230bc9a52759",
+  "record": "docs/road-to-v2/releases/v2.2.6.md",
   "changes": [
-    "Upgrades Smart Assist to classify items fully, detect gradual use versus whole-unit use, and let staff edit and apply overrides with audit logging.",
-    "Adds sixteen additive database composite indexes and expands safe edge and static asset caching without caching private data.",
-    "Removes six unused exports across core source modules while preserving all active routes, scripts, and governance contracts.",
-    "Updates core technical guides and documentation maps to match the current architecture, testing gates, and caching boundaries."
+    "Turns printing into a five-step guided flow with a progress bar, remembered details, file drop zone, page stepper, and edit links before sending.",
+    "Ships a standalone printing web app with its own manifest, offline page cache, install prompt, and shortcut from the borrowing web app.",
+    "Adds a dismissible four-step guided tour and cross-app printing link to Self-Service without blocking item links or search.",
+    "Adds a live progress bar inside borrow, take, use, and return sheets so people can see how many steps remain before review."
   ]
 }
